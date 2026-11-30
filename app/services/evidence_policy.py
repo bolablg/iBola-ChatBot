@@ -320,6 +320,7 @@ def confirmed_non_use(documents):
 def experience_resolution_failures(answer, documents, subjects):
     """Require a confirmed absence when proven, otherwise an evidence limit."""
     confirmed = {s.casefold() for s in confirmed_non_use(documents)}
+    comparison = _normalize_non_use_reference(answer, documents)
     missing = []
     for subject in subjects:
         if subject.casefold() not in confirmed:
@@ -336,7 +337,7 @@ def experience_resolution_failures(answer, documents, subjects):
         )
         if not any(
             negative.search(clause) and not _UNCERTAIN.search(clause)
-            for clause in _claim_clauses(_fold(answer))
+            for clause in _claim_clauses(_fold(comparison))
         ):
             missing.append(subject)
     return missing
@@ -353,6 +354,8 @@ def _normalize_non_use_reference(answer, documents):
         absence = (
             rf"(?:no\s+{tool}\s+experience(?:\s+at\s+all)?|"
             rf"no\s+experience\s+(?:with|in)\s+{tool}|"
+            rf"(?:(?:explicit|confirmed|owner[ -]confirmed)\s+){{1,2}}"
+            rf"non[ -]use\s+of\s+{tool}|"
             rf"(?:an?\s+)?(?:(?:explicit|confirmed|owner[ -]confirmed)\s+){{0,2}}"
             rf"absence\s+of\s+experience\s+(?:with|in)\s+{tool})"
         )
@@ -712,6 +715,22 @@ def _project_role_claims(text, rule, supporting=False):
     return claims
 
 
+def _matches_detail_query(rule, query):
+    """A scoped detail needs an unambiguous local project request."""
+    query = _fold(query)
+    if not re.search(rule["query_pattern"], query):
+        return False
+    scope = rule.get("query_scope")
+    if not scope:
+        return True
+    return any(
+        re.search(scope["subject_pattern"], part)
+        and re.search(scope["detail_pattern"], part)
+        and not re.search(scope["competing_subject_pattern"], part)
+        for part in re.split(r"[.!?;\n]", query)
+    )
+
+
 def constraint_failures(
     answer: str, documents: List[Document], query: str = ""
 ) -> List[str]:
@@ -1062,7 +1081,7 @@ def constraint_failures(
                 for doc in documents
             )
         )
-        if applicable and re.search(rule["query_pattern"], _fold(query)):
+        if applicable and _matches_detail_query(rule, query):
             if rule.get("answer_activation_pattern"):
                 if not _has_detail_activation(answer, rule):
                     continue

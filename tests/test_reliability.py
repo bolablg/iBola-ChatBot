@@ -1,6 +1,7 @@
 """Regression tests for provider retries, cache fallback, and eval diagnostics."""
 
 import asyncio
+import os
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -9,7 +10,51 @@ import pytest
 from app.graph.nodes import _invoke_with_retry, _StructuredOutput
 from app.graph.prompts import GENERATE_SYSTEM_PROMPTS, PROMPT_VERSIONS
 from app.graph.state import AgentCategory, GeneratedAnswer, GroundingVerdict
+from app.settings import LLMSettings
 from scripts.run_eval import _extract_workflow_error, _extract_workflow_warning
+
+
+@pytest.fixture
+def isolated_llm_settings_env(monkeypatch):
+    for name in list(os.environ):
+        if name.startswith("LLM_"):
+            monkeypatch.delenv(name)
+
+
+def test_verifier_candidate_default_preserves_generation_and_routing(
+    isolated_llm_settings_env,
+):
+    settings = LLMSettings()
+    assert settings.model_name == "gemini-3.5-flash-lite"
+    assert settings.verifier_parameters() == {
+        "model": "gemini-3.5-flash-lite",
+        "thinking_level": "medium",
+    }
+    assert settings.thinking_parameters(generation=True) == {"thinking_level": "low"}
+    assert settings.routing_parameters() == {"thinking_level": "minimal"}
+
+
+def test_explicit_verifier_override_keeps_configuration_precedence(
+    isolated_llm_settings_env, monkeypatch
+):
+    monkeypatch.setenv("LLM_VERIFIER_THINKING_LEVEL", "low")
+    assert LLMSettings().verifier_parameters()["thinking_level"] == "low"
+    settings = LLMSettings(verifier_thinking_level="high")
+    assert settings.verifier_parameters()["thinking_level"] == "high"
+    assert settings.thinking_parameters(generation=True) == {"thinking_level": "low"}
+    assert settings.routing_parameters() == {"thinking_level": "minimal"}
+
+
+def test_legacy_generation_family_retains_its_separate_budget(
+    isolated_llm_settings_env,
+):
+    settings = LLMSettings(model_name="gemini-2.5-flash")
+    assert settings.thinking_parameters(generation=True) == {"thinking_budget": 256}
+    assert settings.routing_parameters() == {"thinking_budget": 0}
+    assert settings.verifier_parameters() == {
+        "model": "gemini-3.5-flash-lite",
+        "thinking_level": "medium",
+    }
 
 
 def test_transient_gemini_failure_is_retried_once():
@@ -169,5 +214,5 @@ def test_cache_service_without_cachetools_is_safe():
 def test_professional_prompt_requires_complete_multipart_answers():
     prompt = GENERATE_SYSTEM_PROMPTS[AgentCategory.PROFESSIONAL]
 
-    assert PROMPT_VERSIONS["generate_professional"] == "3.20"
+    assert PROMPT_VERSIONS["generate_professional"] == "3.26"
     assert "include every requested number, title, date, and category" in prompt

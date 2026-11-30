@@ -61,7 +61,7 @@ def test_actual_sdk_routes_verify_repair_and_final_verification(
     for call in (calls[0], calls[2]):
         conf = call["config"]
         assert conf.max_output_tokens == 4096
-        assert str(conf.thinking_config.thinking_level).lower().endswith("low")
+        assert str(conf.thinking_config.thinking_level).lower().endswith("medium")
         assert conf.thinking_config.thinking_budget is None
     assert calls[1]["config"].thinking_config.thinking_budget is None
     assert (
@@ -120,7 +120,7 @@ def test_provenance_records_effective_verifier_settings(monkeypatch, model):
     )
     result = provenance.runtime_provenance()
     assert result["verifier_model"] == model
-    assert result["verifier_thinking_level"] == ("low" if "3.5" in model else None)
+    assert result["verifier_thinking_level"] == ("medium" if "3.5" in model else None)
     assert result["verifier_thinking_budget"] == (0 if "2.5" in model else None)
 
 

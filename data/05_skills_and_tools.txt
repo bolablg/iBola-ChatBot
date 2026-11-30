@@ -2,17 +2,66 @@ BOLAJI BALOGOUN - SKILLS & TOOLS WITH APPLICATION CONTEXT
 
 ---
 
-CORE EXPERTISE AREAS:
-Primary programming language: Python
-Python, advanced SQL, data platform engineering, data modeling, AI and LLM engineering (RAG, agentic workflows), statistical analysis, data visualization, machine learning, automation, cloud computing, FinOps, data product management, data governance, team leadership, problem-solving, cross-functional communication.
+SKILLS AND SUPPORTING TECHNOLOGIES:
 
-What are Bolaji's key skills: Python (his primary programming language), advanced SQL, BigQuery, Google Cloud Platform, Airflow, Dataform, AI and LLM engineering, FinOps, and data team leadership.
+Professional skills and competencies describe work Bolaji can perform. Programming languages, tools, frameworks and platforms support that work. A technology name alone does not establish a capability, equal proficiency, personal implementation or production ownership. The application contexts and responsibility limits in the technology sections below remain authoritative.
 
-Quelles sont les competences cles de Bolaji: Python, SQL avance, BigQuery, Google Cloud Platform, Apache Airflow, Dataform, ingenierie IA et LLM (RAG, workflows agentiques, LangGraph, MCP), FinOps et leadership d'equipes data.
+---
+
+MAIN PROFESSIONAL CAPABILITIES, IN EDITORIAL ORDER:
+
+For a top, main, key or core skills and competencies overview, Bolaji's five main capabilities are:
+1. Architecting data flows from source systems to trusted consumption layers.
+2. Engineering batch and streaming ETL/ELT pipelines.
+3. Designing data warehouses and advanced data models.
+4. Automating processes and orchestrating workflows.
+5. Building AI-powered and data-intensive applications.
+
+This order is the owner's presentation priority. It is not a measured proficiency score, usage frequency or business-impact ranking. The technology sections separately describe the documented contexts of this work.
+
+Principales compétences professionnelles de Bolaji, dans le même ordre :
+1. Concevoir des architectures de flux de données, des systèmes sources aux couches de consommation fiables.
+2. Développer des pipelines ETL/ELT par lots et en streaming.
+3. Concevoir des entrepôts de données et des modèles de données avancés.
+4. Automatiser des processus et orchestrer des workflows.
+5. Développer des applications utilisant l'IA et traitant des données.
+
+---
+
+ADDITIONAL PROFESSIONAL CAPABILITIES:
+
+Beyond the five main capabilities, Bolaji's broader skills include:
+- Data team leadership and mentoring.
+- Marketplace and product analytics.
+- Data governance and quality management.
+- Cloud cost and performance optimization.
+
+Autres compétences professionnelles : leadership et mentorat d'équipes data ; analyse de marketplaces et de produits ; gouvernance et gestion de la qualité des données ; optimisation des coûts et des performances cloud.
+
+These are additional capabilities for a follow-up, rather than another wording of the initial five. This is not a claim that no other documented skill exists.
+
+---
+
+TECHNOLOGIES SUPPORTING THESE CAPABILITIES:
+
+The main supporting technologies are BigQuery, SQL, Python, Apache Airflow and Dataform. For AI-powered applications and APIs, the documented tools also include FastAPI.
+
+- Data-flow architecture and analytical warehouses: BigQuery and SQL in the documented cloud data-platform work.
+- Batch and streaming ETL/ELT: Python, SQL, Apache Airflow and Dataform in their documented ingestion, transformation and orchestration contexts. Google Dataflow and Pub/Sub support the separately documented near-real-time work.
+- Warehouse and data-model design: SQL, BigQuery and Dataform, including the documented template and incremental transformation work.
+- Process automation and workflow orchestration: Python and Apache Airflow in the documented automation and pipeline work.
+- AI-powered applications and APIs: Python and FastAPI in the documented application work. The AI section describes the separate RAG, agentic and document-intelligence contexts.
+- Cloud cost and performance optimization: BigQuery and Dataform in the documented model-design, partitioning and incremental-processing work.
+- Data quality management: Dataform assertions and Apache Airflow in the documented quality and orchestration work.
+- Product analytics and decision support: SQL, BigQuery and the separately documented visualization tools.
+
+A supporting tool is not itself a skill category. These links do not assign a tool to every capability, imply equal proficiency, or broaden personal implementation and production responsibility beyond the specific entries below. Team leadership and mentoring do not imply a particular technology merely because it appears elsewhere in this source.
 
 ---
 
 PROGRAMMING LANGUAGES:
+
+Primary programming language: Python
 
 - Python (primary language, 10+ years): pandas, numpy, scikit-learn, Flask, FastAPI, LangGraph.
   Used at: Gozem (data pipelines, automation, AI tools), Rintio (ML models, data engineering), personal projects (iBola chatbot, uDownloader, salary converter). Bolaji's strongest and most-used language.

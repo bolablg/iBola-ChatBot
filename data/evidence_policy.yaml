@@ -1,4 +1,4 @@
-version: 23
+version: 24
 source_types:
   21_production_service_inventory.txt: candidate_confirmed
   20_owner_confirmed_production_scope.txt: candidate_confirmed
@@ -886,22 +886,30 @@ required_details:
 - sources:
   - 13_gozem_internal_projects.txt
   support_pattern: automated (?:data.)?quality checks
-  query_pattern: (?i)quality checks
+  query_pattern: '(?i)(?=.*(?:pipeline observability|250\+?\s+(?:production\s+)?pipelines?))(?=.*quality checks)'
+  query_scope:
+    subject_pattern: '(?i)pipeline observability|250\+?\s+(?:production\s+)?pipelines?'
+    competing_subject_pattern: '(?i)enterprise metrics|metrics? (?:framework|governance|definitions)|KPI framework|Data Hub|MongoDB CDC|Dataform framework'
+    detail_pattern: '(?i)quality checks'
   id: requested_documented_quality_checks_missing
   answer_pattern: (?i)(?:quality checks|automated.{0,15}checks|discrepanc|duplicate|incomplete|completeness|controle.{0,20}qualite)
   restore_quote:
     language: en
-    label: Quality checks
+    label: Pipeline quality checks
     pattern: '(?<=- Action: )Bolaji built observability[^\n]+'
 - id: requested_report_user_outcome_missing
   sources:
   - 11_leadership_style.txt
   support_pattern: closed long-standing reporting disputes
-  query_pattern: (?i)(?=.*(?:metric|governance|report))(?=.*what changed)
+  query_pattern: '(?i)(?=.*(?:pipeline observability|250\+?\s+(?:production\s+)?pipelines?))(?=.*what changed)'
+  query_scope:
+    subject_pattern: '(?i)pipeline observability|250\+?\s+(?:production\s+)?pipelines?'
+    competing_subject_pattern: '(?i)enterprise metrics|metrics? (?:framework|governance|definitions)|KPI framework|Data Hub|MongoDB CDC|Dataform framework'
+    detail_pattern: '(?i)what changed'
   answer_pattern: (?i)(?:reporting disputes|closed.{0,30}disputes|resolved.{0,30}disputes)
   restore_quote:
     language: en
-    label: Effect on report users
+    label: Pipeline governance outcome
     pattern: The governance bar[^\n]*closed long-standing reporting disputes[^\n]*\.
 - id: self_service_active_manager_population_missing
   scope_id: self_service_adoption

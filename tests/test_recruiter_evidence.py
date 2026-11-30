@@ -7,6 +7,7 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import _grading_snippet, verify_grounding_node
+from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
 from app.graph.state import GroundingVerdict
 from app.services.evidence_policy import constraint_failures, prepare_evidence
 from pipeline.chunker import IntelligentChunker
@@ -569,6 +570,21 @@ def governance_retrieval():
     return raw, [Document(**doc) for doc in raw["documents"]]
 
 
+@pytest.fixture
+def exact_pipeline_quotes(governance_retrieval):
+    _raw, docs = governance_retrieval
+    quotes = (
+        "Bolaji built observability across the pipelines with automated data-quality "
+        "checks, discrepancy alerts catching incomplete data and duplicates, "
+        "performance tracking on exceptional events, and a data-exploration MCP.",
+        "The governance bar he later set across 250+ production pipelines made the "
+        "platform the single source of truth that closed long-standing reporting "
+        "disputes between Finance, Operations, and Product.",
+    )
+    assert all(any(quote in doc.page_content for doc in docs) for quote in quotes)
+    return quotes
+
+
 def test_missing_requested_details_restore_exact_scoped_quotes_and_are_idempotent(
     governance_retrieval,
 ):
@@ -578,10 +594,10 @@ def test_missing_requested_details_restore_exact_scoped_quotes_and_are_idempoten
     answer, restored = preserve_requested_evidence(
         raw["draft"], docs, raw["query"], "English"
     )
-    assert len(restored) == 3
+    assert restored == ["requested_IAM_access_boundary_missing"]
     assert "IAM permissions" in answer and "Claude" in answer
-    assert "data-quality checks" in answer and "reporting disputes" in answer
-    assert "DATA DIRECTOR ERA" in answer
+    assert "data-quality checks" not in answer and "reporting disputes" not in answer
+    assert "Enterprise metrics governance & AI-ready semantic layer" in answer
     again, changed = preserve_requested_evidence(answer, docs, raw["query"], "English")
     assert again == answer and not changed
     assert preserve_requested_evidence(raw["draft"], [], raw["query"], "English") == (
@@ -591,6 +607,86 @@ def test_missing_requested_details_restore_exact_scoped_quotes_and_are_idempoten
     assert preserve_requested_evidence(raw["draft"], docs, raw["query"], "French") == (
         raw["draft"],
         [],
+    )
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "For pipeline observability, describe quality checks and what changed for report users.",
+        "For 250+ production pipelines, describe quality checks and what changed for report users.",
+        "For pipeline observability, describe quality checks and what changed. Separately, describe the enterprise metrics framework.",
+    ],
+)
+def test_pipeline_quotes_remain_available_for_their_own_explicit_request(
+    governance_retrieval, exact_pipeline_quotes, query
+):
+    from app.services.evidence_policy import preserve_requested_evidence
+
+    _raw, docs = governance_retrieval
+    draft = "He built pipeline observability."
+    answer, added = preserve_requested_evidence(draft, docs, query, "en")
+    assert added == [
+        "requested_documented_quality_checks_missing",
+        "requested_report_user_outcome_missing",
+    ]
+    assert "Pipeline quality checks" in answer
+    assert "Pipeline governance outcome" in answer
+    assert "data-quality checks" in answer and "reporting disputes" in answer
+    assert all('"' + quote + '"' in answer for quote in exact_pipeline_quotes)
+    assert preserve_requested_evidence(answer, docs, query, "en") == (answer, [])
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "Compare pipeline observability and the enterprise metrics framework: what quality checks and what changed for the framework?",
+        "For pipeline observability, describe architecture. For the enterprise metrics framework, describe quality checks and what changed.",
+        "For enterprise metrics governance, describe quality checks; for pipeline observability, describe architecture and what changed in metric definitions.",
+    ],
+)
+def test_mixed_project_mentions_do_not_bind_framework_details_to_pipeline_quotes(
+    governance_retrieval, query
+):
+    from app.services.evidence_policy import preserve_requested_evidence
+
+    _raw, docs = governance_retrieval
+    draft = "The enterprise metrics framework standardized definitions."
+    answer, added = preserve_requested_evidence(draft, docs, query, "en")
+    assert "requested_documented_quality_checks_missing" not in added
+    assert "requested_report_user_outcome_missing" not in added
+    assert "data-quality checks" not in answer and "reporting disputes" not in answer
+
+
+@pytest.mark.parametrize("accepted", [True, False])
+def test_exact_pipeline_restorations_require_final_independent_approval(
+    governance_retrieval, exact_pipeline_quotes, accepted
+):
+    _raw, docs = governance_retrieval
+    query = "For pipeline observability, describe quality checks and what changed for report users."
+    model = Mock()
+    invoke = model.with_structured_output.return_value.invoke
+    invoke.side_effect = [
+        GroundingVerdict(
+            is_grounded=False, corrected_answer="He built pipeline observability."
+        ),
+        GroundingVerdict(is_grounded=accepted),
+    ]
+    with patch("app.graph.nodes._get_llm", return_value=model):
+        result = verify_grounding_node(
+            {
+                "query": query,
+                "answer": "An unsupported project claim.",
+                "context_documents": docs,
+                "agent_type": "professional",
+            }
+        )
+    assert invoke.call_count == 2
+    checked = invoke.call_args.args[0][-1].content.rsplit("Answer to verify:\n", 1)[1]
+    assert all('"' + quote + '"' in checked for quote in exact_pipeline_quotes)
+    assert result["grounding_checked"] is accepted
+    assert result["answer"] == (
+        checked if accepted else INSUFFICIENT_EVIDENCE_ANSWERS["en"]
     )
 
 
@@ -631,12 +727,13 @@ def test_restoration_does_not_rescue_unrelated_unsupported_claim(governance_retr
     assert "Nobel" not in result["answer"]
 
 
-def test_restored_correction_is_rechecked_as_delivered(governance_retrieval):
+@pytest.mark.parametrize("accepted", [True, False])
+def test_restored_correction_is_rechecked_as_delivered(governance_retrieval, accepted):
     raw, docs = governance_retrieval
     model = Mock()
     model.with_structured_output.return_value.invoke.side_effect = [
         GroundingVerdict(is_grounded=False, corrected_answer=raw["draft"]),
-        GroundingVerdict(is_grounded=True),
+        GroundingVerdict(is_grounded=accepted),
     ]
     with patch("app.graph.nodes._get_llm", return_value=model):
         result = verify_grounding_node(
@@ -647,15 +744,18 @@ def test_restored_correction_is_rechecked_as_delivered(governance_retrieval):
                 "agent_type": "professional",
             }
         )
-    assert result["grounding_checked"]
-    assert (
-        "IAM permissions" in result["answer"]
-        and "data-quality checks" in result["answer"]
-    )
+    assert result["grounding_checked"] is accepted
     final_prompt = model.with_structured_output.return_value.invoke.call_args.args[0][
         -1
     ].content
-    assert result["answer"] in final_prompt
+    checked_answer = final_prompt.rsplit("Answer to verify:\n", 1)[1]
+    assert "IAM permissions" in checked_answer and "Claude" in checked_answer
+    assert "data-quality checks" not in checked_answer
+    assert "reporting disputes" not in checked_answer
+    assert result["answer"] == (
+        checked_answer if accepted else INSUFFICIENT_EVIDENCE_ANSWERS["en"]
+    )
+    assert model.with_structured_output.return_value.invoke.call_count == 2
 
 
 @pytest.mark.parametrize(

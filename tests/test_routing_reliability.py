@@ -240,7 +240,7 @@ def test_effective_routing_is_model_aware_and_does_not_change_other_thinking(
 ):
     settings = LLMSettings(model_name=model, routing_thinking_level=configured)
     assert settings.routing_parameters() == expected
-    assert settings.verifier_parameters()["thinking_level"] == "low"
+    assert settings.verifier_parameters()["thinking_level"] == "medium"
     if not model.startswith("gemini-2.5"):
         assert settings.thinking_parameters(generation=True) == {
             "thinking_level": "low"
@@ -301,7 +301,7 @@ def test_real_sdk_boundary_limits_minimal_thinking_to_guard_and_batch_grade(
     assert [
         str(c["config"].thinking_config.thinking_level).lower().split(".")[-1]
         for c in calls
-    ] == ["minimal", "minimal", "low", "low"]
+    ] == ["minimal", "minimal", "low", "medium"]
     assert [c["config"].max_output_tokens for c in calls] == [750, 750, 2048, 4096]
     assert all(c["config"].temperature is None for c in calls)
     assert "iSheero" not in GUARDRAIL_PROMPT.messages[0].prompt.template

@@ -1,4 +1,4 @@
-"""Keep an explicitly retrieved primary language in broad skills summaries."""
+"""Restore requested language and credential details from retrieved proof."""
 
 from __future__ import annotations
 
@@ -10,14 +10,12 @@ from langchain_core.documents import Document
 
 from app.graph.prompts import PRIMARY_LANGUAGE_CLARIFICATION_TEMPLATES
 
-_SKILLS_OVERVIEW = re.compile(
-    r"\b(?:key|core|main|technical)\s+(?:skills|competenc\w*)\b|"
-    r"\bwhat\s+are\s+(?:(?:\w+['’]s|his|her|their|your)\s+)?skills\b|"
-    r"\bwhat\s+skills\s+does\s+(?:\w+|the candidate)\s+have\b|"
-    r"\bskill\s*set\b|\bprogramming\s+languages?\b|"
-    r"\bcompetences\s+(?:cles|principales|techniques)\b|"
-    r"\bquelles\s+sont\s+ses\s+competences\s*[?]?\s*$|"
-    r"\blangages?\s+de\s+programmation\b"
+_PRIMARY_LANGUAGE_QUERY = re.compile(
+    r"\b(?:primary|main|preferred)\s+programming\s+language\b|"
+    r"\bprogramming\s+languages?\b|"
+    r"\blangages?\s+de\s+programmation\b|"
+    r"\blangage\s+de\s+programmation\s+principal\b|"
+    r"\bprincipal\s+langage\s+de\s+programmation\b"
 )
 _PRIMARY_LANGUAGE = re.compile(
     r"^Primary programming language:\s*([A-Za-z][A-Za-z0-9+#. -]{0,40})\s*$",
@@ -62,13 +60,13 @@ _DEGREE_REFUSAL = re.compile(
 def preserve_primary_language(
     answer: str, documents: List[Document], query: str, reply_language: str
 ) -> Tuple[str, bool]:
-    """Restore one explicit primary language, never infer it from a tool list."""
+    """Restore a requested language, never inject tools into capability answers."""
     folded_query = "".join(
         c
         for c in unicodedata.normalize("NFKD", query.casefold())
         if not unicodedata.combining(c)
     )
-    if not _SKILLS_OVERVIEW.search(folded_query):
+    if not _PRIMARY_LANGUAGE_QUERY.search(folded_query):
         return answer, False
     languages = {}
     for doc in documents:

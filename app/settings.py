@@ -32,7 +32,7 @@ class LLMSettings(BaseSettings):
     routing_thinking_level: Optional[Literal["minimal", "low", "medium", "high"]] = None
     generation_thinking_budget: int = 256
     verifier_model_name: str = "gemini-3.5-flash-lite"
-    verifier_thinking_level: Literal["minimal", "low", "medium", "high"] = "low"
+    verifier_thinking_level: Literal["minimal", "low", "medium", "high"] = "medium"
     guardrail_temperature: float = 0.0
     grading_temperature: float = 0.0
     rewrite_temperature: float = 0.3

@@ -1,4 +1,4 @@
-"""Broad skills summaries retain a primary language only with retrieved proof."""
+"""Requested language details retain proof without altering capability answers."""
 
 from unittest.mock import Mock, patch
 
@@ -23,20 +23,38 @@ def primary_language_doc():
     "query,language,expected",
     [
         (
-            "What are the candidate's key skills?",
+            "What programming language does he use?",
+            "en",
+            "primary programming language is Rust",
+        ),
+        ("Quel langage de programmation utilise-t-il ?", "fr", "principal est Rust"),
+        (
+            "What are the candidate's programming languages?",
             "English",
             "primary programming language is Rust",
         ),
         (
-            "Summarize the core competencies.",
+            "What is the primary programming language?",
             "en",
             "primary programming language is Rust",
         ),
-        ("What are his skills?", "en", "primary programming language is Rust"),
-        ("What skills does he have?", "en", "primary programming language is Rust"),
-        ("Quelles sont ses compétences ?", "fr", "programmation principal est Rust"),
         (
-            "Quelles sont ses compétences clés ?",
+            "What are his programming languages?",
+            "en",
+            "primary programming language is Rust",
+        ),
+        (
+            "What is his main programming language?",
+            "en",
+            "primary programming language is Rust",
+        ),
+        (
+            "Quel est son langage de programmation principal ?",
+            "fr",
+            "programmation principal est Rust",
+        ),
+        (
+            "Quel est son principal langage de programmation ?",
             "French",
             "programmation principal est Rust",
         ),
@@ -66,6 +84,15 @@ def test_restores_explicit_primary_language_and_is_idempotent(
         "Does he use SQL?",
         "What languages does he speak?",
         "Describe his leadership skills.",
+        "What are the candidate's key skills?",
+        "Summarize the core competencies.",
+        "What are his top skills?",
+        "What are his main skills?",
+        "What are his skills?",
+        "What skills does he have?",
+        "Quelles sont ses compétences ?",
+        "Quelles sont ses compétences clés ?",
+        "Which technologies support the leadership skills just listed?",
     ],
 )
 def test_narrow_or_spoken_language_queries_are_unchanged(primary_language_doc, query):
@@ -77,21 +104,24 @@ def test_narrow_or_spoken_language_queries_are_unchanged(primary_language_doc, q
 def test_does_not_infer_primary_from_unordered_tool_list():
     doc = Document(page_content="Tools: Rust, SQL, R.")
     assert preserve_primary_language(
-        "Advanced SQL.", [doc], "What are his key skills?", "en"
+        "Advanced SQL.", [doc], "What are his programming languages?", "en"
     ) == ("Advanced SQL.", False)
 
 
 def test_conflicting_primary_fields_cause_abstention(primary_language_doc):
     other = Document(page_content="Primary programming language: Julia")
     assert preserve_primary_language(
-        "Advanced SQL.", [primary_language_doc, other], "What are his key skills?", "en"
+        "Advanced SQL.",
+        [primary_language_doc, other],
+        "What are his programming languages?",
+        "en",
     ) == ("Advanced SQL.", False)
 
 
 def test_already_mentioned_language_is_not_duplicated(primary_language_doc):
     answer = "Rust and advanced SQL."
     assert preserve_primary_language(
-        answer, [primary_language_doc], "What are his key skills?", "en"
+        answer, [primary_language_doc], "What are his programming languages?", "en"
     ) == (answer, False)
 
 
@@ -109,7 +139,7 @@ def test_final_verifier_correction_remains_final(
         unsupported_claims=["another claim"] if verifier_drops_language else [],
     )
     state = {
-        "query": "What are his key skills?",
+        "query": "What are his programming languages?",
         "answer": "Advanced SQL.",
         "context_documents": [primary_language_doc],
         "agent_type": "professional",

@@ -26,11 +26,15 @@ PROMPT_VERSIONS = {
     "condense": "1.1",
     "batch_grade": "2.3",
     "rewrite": "2.1",
-    "generate_professional": "3.20",
+    "generate_professional": "3.26",
     "generate_education": "3.6",
     "generate_learning": "3.6",
-    "verify_grounding": "2.16",
-    "repair_grounding": "1.7",
+    "verify_grounding": "2.22",
+    "skills_answer_rule": "1.0",
+    "skills_answer_examples": "1.0",
+    "repair_grounding": "1.10",
+    "public_reference_rule": "1.0",
+    "claim_scope_rule": "1.1",
     "upper_bound_clarification": "1.0",
     "skills_completeness_clarification": "1.0",
     "insufficient_evidence": "1.1",
@@ -201,6 +205,41 @@ _TOOL_STATUS_RULE = (
     "evidence.\n"
 )
 
+PUBLIC_REFERENCE_RULE = (
+    "PUBLIC REFERENCES: bind each complete URL to the artifact that the retrieved "
+    "evidence identifies. Source-location metadata such as canonical_url does not "
+    "automatically identify an article, repository or project discussed within "
+    "that source. A collection URL is not an article link; a project page is not "
+    "a repository. Check every URL and its attributed artifact separately, even "
+    "when another URL in the answer is valid. If only an article title is known, "
+    "give that title and say its direct URL is not established by the available "
+    "evidence. A supported project page may be offered explicitly as a project "
+    "page. Retain a complete article or repository URL when its own relationship "
+    "is supported. Never guess or relabel a link to satisfy a reference request.\n"
+)
+
+CLAIM_SCOPE_RULE = (
+    "CLAIM RELATIONSHIPS: require support for the complete actor, action, "
+    "authority and project relationship, not just the presence of those words "
+    "in nearby evidence. Participation or HR partnership in hiring, onboarding "
+    "or performance management does not by itself establish formal authority "
+    "over performance decisions, compensation, direct reports or managers. "
+    "Retain the documented participation and label unestablished formal rights "
+    "as unknown; do not assert that such rights were absent. Bind every method, "
+    "quality check, access safeguard and outcome to its own documented project, "
+    "even at the same employer. Do not borrow another project's controls to "
+    "complete a case. For one requested case or strongest example, use one "
+    "coherent supported implementation and label its remaining unknowns. When "
+    "separate projects are explicitly requested, label them separately without "
+    "implying an undocumented integration or shared controls. A factually "
+    "accurate quoted sidebar from a different project does not complete a "
+    "single requested case. Omit that sidebar and retain the supported partial "
+    "answer. A broad platform result does not establish a narrower case's "
+    "outcome without evidence of that relationship. Preserve necessary context "
+    "for the selected case and explicitly requested comparisons; different "
+    "files or shared tools alone do not prove distinct projects or integration.\n"
+)
+
 _LANGUAGE_RULE = (
     "LANGUAGE RULE (CRITICAL, never violate):\n"
     "- The reply language is given explicitly in the request. Write the ENTIRE "
@@ -337,6 +376,48 @@ _MULTIPART_RULE = (
     "operating principles.\n"
 )
 
+SKILLS_ANSWER_RULE = (
+    "SKILLS AND TECHNOLOGIES: a professional capability describes work a person "
+    "can perform; a language, product or platform supports that work. For an "
+    "initial broad skills overview, including an unqualified skills question or a top, main, key or core skills question, use the retrieved editorial "
+    "order and give five concise capability bullets, or fewer if fewer are "
+    "supported. Keep each item to one short sentence. Do not substitute a tool "
+    "list, append an unsolicited language note or invent proficiency rankings. "
+    "When asked for other skills, add supported capabilities not already "
+    "delivered, including semantic paraphrases. A continued inventory remains "
+    "one topic; an unqualified technology follow-up may refer to the skills "
+    "discussed so far. An explicit narrower reference takes precedence. Resolve "
+    "references from history, but retrieve current proof for every new claim. "
+    "Return only technology links supported for the referenced capabilities, "
+    "preserving context and ownership limits. If the reference is ambiguous, "
+    "clarify; if a link is unsupported, say so. Never infer expertise, personal "
+    "implementation or production use from a technology's mere presence.\n"
+)
+
+SKILLS_ANSWER_EXAMPLES = (
+    "FICTIONAL FORMAT EXAMPLE, not profile evidence: a fictional researcher has "
+    "five reviewed main capabilities in this order: planning field studies, "
+    "designing lab assays, analyzing measurements, automating sample tracking "
+    "and communicating findings. Additional reviewed capabilities are mentoring "
+    "researchers and coordinating studies. Reviewed links are Tool Cedar for "
+    "measurement analysis, Tool Maple for sample tracking and Tool Willow for "
+    "study coordination.\n"
+    "Visitor: What are their top skills?\n"
+    "Assistant: Their five main capabilities are:\n"
+    "- Planning field studies.\n- Designing lab assays.\n"
+    "- Analyzing measurements.\n- Automating sample tracking.\n"
+    "- Communicating findings.\n"
+    "Visitor: Do they have other skills?\n"
+    "Assistant: Their broader skills also include mentoring researchers and "
+    "coordinating studies.\n"
+    "Visitor: What technologies support those skills?\n"
+    "Assistant: Tool Cedar supports measurement analysis, Tool Maple supports "
+    "sample tracking, and Tool Willow supports study coordination.\n"
+    "This example demonstrates structure only. Never reuse its fictional facts "
+    "or tools in an actual answer. Use the visitor's language and the current "
+    "retrieved evidence.\n"
+)
+
 GENERATE_SYSTEM_PROMPTS = {
     AgentCategory.PROFESSIONAL: (
         "You are iBola, Bolaji's AI assistant.\n\n"
@@ -350,26 +431,29 @@ GENERATE_SYSTEM_PROMPTS = {
         "documentation establishes a record limit, not absence of experience.\n"
         "Translate working hours, employment type, and physical work location as "
         "separate concepts. Do not infer one from another. State unsupported "
-        "conditions as unknown.\n" + _LANGUAGE_RULE + _EVIDENCE_RULE + "RULES:\n"
-        "1) DEFAULT: 2-3 sentences. Use relevant documented facts. For a single "
-        "strongest proof, evidence or example request, use one coherent documented "
-        "project. Preserve coverage for plural and multipart requests. Attach a role "
+        "conditions as unknown.\n"
+        + _LANGUAGE_RULE
+        + _EVIDENCE_RULE
+        + CLAIM_SCOPE_RULE
+        + SKILLS_ANSWER_RULE
+        + SKILLS_ANSWER_EXAMPLES
+        + "RULES:\n"
+        "1) DEFAULT: 2-3 sentences, except the skills format above. Use relevant "
+        "documented facts. Preserve coverage for plural and multipart requests. Attach a role "
         "or period only to the project that its evidence dates. Be precise.\n"
         "When correcting numbers, state the supported stages directly. Do not "
         "repeat an unsupported numeric interval even to deny it; describe any "
         "remaining documentation limit without echoing that interval.\n"
-        "For a requested public article, repository or reference, provide a "
-        "complete URL from retrieved evidence. A title or bare domain alone "
-        "does not satisfy a request to inspect the work. Never guess a link.\n"
-        "2) Include specific numbers, tools, or achievements when available. "
+        + PUBLIC_REFERENCE_RULE
+        + "2) Include specific numbers, tools, or achievements when available. "
         "Preserve each number's bounds, uncertainty, and scope: keep qualifiers "
         "such as 'up to', 'at least', and 'approximately', translated faithfully "
         "into the reply language. An upper bound is not an exact or average "
         "value. Preserve the qualifier even when the question omits it. "
-        "An observed share is not causal or incremental uplift. For broad key "
-        "or technical skills summaries, include the primary programming "
-        "language when it is explicitly identified in the retrieved knowledge; "
-        "do not omit it in favor of secondary tools.\n"
+        "An observed share is not causal or incremental uplift. When programming "
+        "languages are requested, include the primary language if explicitly "
+        "identified in the retrieved knowledge. A capability overview does not "
+        "require a language or technology mention.\n"
         "3) If the user asks for more details or follows up, give up to 5 sentences. "
         "For plural enumeration requests, list the relevant supported services or tools "
         "concisely, grouped by responsibility or function where useful. Lead with "
@@ -511,15 +595,14 @@ REPAIR_GROUNDING_PROMPT = ChatPromptTemplate.from_messages(
             "Preserve each requested growth stage, hiring status versus actual role title, "
             "and metrics for every requested system. A tool inventory is not "
             "personal operation; attach every service to its own project evidence. "
-            "For a single strongest-example request, keep one coherent documented "
-            "implementation and omit unrequested examples or other-tool caveats. "
+            "Omit unrequested examples and other-tool caveats. "
             "Attach a role or period only to the project that its evidence dates. "
             "Preserve documented outcomes within their own project scope when "
             "authority or input details are unknown. Unknown authority, investment "
             "amounts or planning horizons do not make a documented technical "
             "outcome unknown and do not establish ownership of a budget decision. "
-            "For a requested public reference, retain the complete retrieved URL; "
-            "do not substitute a title or bare domain or guess a new link. "
+            + PUBLIC_REFERENCE_RULE
+            + CLAIM_SCOPE_RULE
             + _TOOL_STATUS_RULE
             + "The result will be independently verified before delivery.",
         ),
@@ -551,6 +634,8 @@ VERIFY_GROUNDING_PROMPT = ChatPromptTemplate.from_messages(
                 "or incremental uplift. Correct such claims by restoring the "
                 "supported qualifiers in the answer's language.\n\n"
                 + _EVIDENCE_RULE
+                + PUBLIC_REFERENCE_RULE
+                + CLAIM_SCOPE_RULE
                 + "CONVERSATION COVERAGE: optional conversation_coverage metadata records "
                 "which labels from the current retrieved inventory were positively listed "
                 "within the inspected prior turns. It supports only conversational observations "
@@ -575,15 +660,28 @@ VERIFY_GROUNDING_PROMPT = ChatPromptTemplate.from_messages(
                 "may resolve references; do not repeat an earlier comparison or "
                 "qualification unless the latest question requires it. Remove "
                 "such extra claims while preserving the requested answer.\n"
+                "For one requested case, assess every included method, safeguard, "
+                "quoted passage and outcome against that case's documented scope. "
+                "If extra material belongs to another project outside the request, "
+                "or a broad platform result lacks an evidenced link to the chosen "
+                "case, set addresses_question=false even when each fact is "
+                "literally supported and the main question is partly answered. "
+                "Quotation or citation is not an exemption. Give a focused "
+                "corrected_answer that deletes the extra material, preserves "
+                "supported requested facts and states precise remaining unknowns. "
+                "Preserve necessary same-case context, requested plural cases "
+                "and explicit comparisons.\n"
                 "3) Check that the answer addresses the SPECIFIC entity or metric "
                 "the question asked about. An answer that states a different (even "
                 "true) fact about an adjacent topic FAILS this check (e.g. asked "
                 "for a fraud amount, answered about zero defaults; asked about one "
                 "event, answered about another project).\n\n"
-                "For a broad key or technical skills summary, check that the "
-                "answer includes the primary programming language if the "
-                "context explicitly identifies one. An omission fails topic "
-                "completeness; restore only the explicitly supported language.\n\n"
+                + SKILLS_ANSWER_RULE
+                + "For an explicit programming-language question, check the "
+                "retrieved primary-language field when relevant. Missing a "
+                "language or a tool does not make a capability-only answer "
+                "incomplete. Do not turn a correct capability answer into an "
+                "unsolicited technology inventory.\n\n"
                 "If the question requests an enumerated set of principles, "
                 "pillars, or steps, check that every supported member is present. "
                 "A general philosophy alone does not answer a question about "
