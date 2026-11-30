@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, validator
 from app.history_store import get_history, record_chat_turn
 from app.routes.feedback import router as feedback_router
 from app.routes.streaming import router as streaming_router
+from app.services.archive_capture import CaptureCleanupMiddleware, capture_request
 from app.services.cache_service import cache_service
 from app.services.google_chat_alert import google_chat_alert
 from app.services.language_detection import language_service
@@ -79,6 +80,8 @@ ALLOWED_ORIGIN_REGEX = os.getenv(
     "ALLOWED_ORIGIN_REGEX",
     r"https://(.+\.)?bolablg\.com|https://ibola-chatbot-.*\.run\.app",
 )
+
+app.add_middleware(CaptureCleanupMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
@@ -534,7 +537,7 @@ async def chat_options():
         headers={
             "Access-Control-Allow-Origin": "*",
             "Access-Control-Allow-Methods": "POST, OPTIONS",
-            "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Ibola-No-Trace, X-Ibola-No-Notifications",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Ibola-No-Trace, X-Ibola-No-Notifications, X-Ibola-No-Archive",
             "Access-Control-Max-Age": "86400",
         },
     )
@@ -542,6 +545,14 @@ async def chat_options():
 
 @app.post("/chat", tags=["Chat"], response_model=Dict[str, Any])
 async def chat(payload: ChatInput, request: Request):
+    """Chat with the multi-agent system (async with caching)."""
+    async with capture_request(
+        request, payload.session_id, payload.user_input, "/chat"
+    ) as capture:
+        return await _chat(payload, request, capture)
+
+
+async def _chat(payload: ChatInput, request: Request, capture):
     """Chat with the multi-agent system (async with caching)."""
     start_time = time.time()
     session_id = payload.session_id
@@ -585,7 +596,7 @@ async def chat(payload: ChatInput, request: Request):
             # Never replay another turn's trace_id on a cache hit (Codex #6)
             cached_response["trace_id"] = None
             record_chat_turn(session_id, user_input, cached_response)
-
+            await capture.complete(cached_response)
             return cached_response
 
         # Collect request information for logging
@@ -609,6 +620,7 @@ async def chat(payload: ChatInput, request: Request):
                 user_input, chat_history_tuples, session_id, user_language, request_info
             ),
         )
+        capture.observe(result)
 
         # Calculate response time
         response_time = time.time() - start_time
@@ -665,7 +677,7 @@ async def chat(payload: ChatInput, request: Request):
         # The service owns lead capture; do not rewrite a verified answer.
 
         record_chat_turn(session_id, user_input, result)
-
+        await capture.complete(response_for_frontend)
         return response_for_frontend
 
     except ValueError as ve:

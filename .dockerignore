@@ -19,5 +19,7 @@ _conf/
 .venv/
 venv/
 local/
+deploy/
+**/.dev.vars*
 **/__pycache__/
 **/*.pyc

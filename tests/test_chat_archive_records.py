@@ -382,3 +382,52 @@ def test_valid_conversation_wrapper_is_exported(tmp_path):
     source.write_text(json.dumps(group_archive_turns([record()])[0]))
     destination = tmp_path / "out.jsonl"
     assert export_archives(source, destination) == {"conversations": 1, "turns": 1}
+
+
+def test_downloaded_session_prefixes_reconstruct_multiple_conversations(tmp_path):
+    from scripts.inspect_chat_archives import export_archives
+
+    source = tmp_path / "downloaded"
+    a = record()
+    b = record(session_id="other-fictional-session", turn_id=UUID(int=2))
+    for item in [b, a]:
+        folder = source / "ibola" / "archives" / "v1" / item.conversation_id
+        folder.mkdir(parents=True)
+        (folder / (item.turn_id + ".json")).write_bytes(item.to_bytes())
+    destination = tmp_path / "conversations.jsonl"
+    assert export_archives(source, destination) == {"conversations": 2, "turns": 2}
+    assert {
+        json.loads(line)["conversation_id"]
+        for line in destination.read_text().splitlines()
+    } == {a.conversation_id, b.conversation_id}
+
+
+def test_nested_directory_symlink_is_rejected_without_following_it(tmp_path):
+    from scripts.inspect_chat_archives import export_archives
+
+    source = tmp_path / "input"
+    source.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "turn.json").write_bytes(record().to_bytes())
+    (source / "session-link").symlink_to(outside, target_is_directory=True)
+    destination = tmp_path / "conversations.jsonl"
+    with pytest.raises(ArchiveRecordError, match="symlink_input"):
+        export_archives(source, destination)
+    assert not destination.exists()
+
+
+def test_inspection_directory_entry_bound_is_enforced_before_output(
+    tmp_path, monkeypatch
+):
+    from scripts import inspect_chat_archives as cli
+
+    source = tmp_path / "input"
+    source.mkdir()
+    for i in range(4):
+        (source / str(i)).mkdir()
+    monkeypatch.setattr(cli, "MAX_ENTRIES", 3)
+    destination = tmp_path / "conversations.jsonl"
+    with pytest.raises(ArchiveRecordError, match="too_many_directory_entries"):
+        cli.export_archives(source, destination)
+    assert not destination.exists()

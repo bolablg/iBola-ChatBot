@@ -12,7 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List, Literal, Optional
 
-from pydantic import AliasChoices, Field, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from config import CALENDAR_BOOKING_URL
@@ -104,6 +104,21 @@ class HandoffSettings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="HANDOFF_")
     enabled: bool = False
+
+
+class ArchiveSettings(BaseSettings):
+    """Private analytics archives, inactive until explicitly configured."""
+
+    model_config = SettingsConfigDict(env_prefix="ARCHIVE_", hide_input_in_errors=True)
+    enabled: bool = False
+    auth_key: SecretStr | None = None
+    worker_version: str = ""
+    timeout_seconds: float = Field(default=1.8, ge=0.1, le=2.0)
+
+
+@lru_cache(maxsize=1)
+def get_archive_settings() -> ArchiveSettings:
+    return ArchiveSettings()
 
 
 class CacheSettings(BaseSettings):

@@ -23,6 +23,36 @@ from app.services.chat_archive import (  # noqa: E402
 
 MAX_INPUT_BYTES = 16_000_000
 MAX_TURNS = 1_000
+MAX_ENTRIES = 5_000
+
+
+def _record_files(source: Path) -> list[Path]:
+    """Include downloaded conversation prefixes without unbounded traversal."""
+    if not source.is_dir():
+        return [source]
+    pending = [source]
+    files = []
+    examined = 0
+    while pending:
+        directory = pending.pop()
+        if directory.is_symlink():
+            raise ArchiveRecordError("symlink_input")
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                examined += 1
+                if examined > MAX_ENTRIES:
+                    raise ArchiveRecordError("too_many_directory_entries")
+                if entry.is_symlink():
+                    raise ArchiveRecordError("symlink_input")
+                if entry.is_dir(follow_symlinks=False):
+                    pending.append(Path(entry.path))
+                elif entry.is_file(follow_symlinks=False) and entry.name.endswith(
+                    ".json"
+                ):
+                    files.append(Path(entry.path))
+                    if len(files) > MAX_TURNS:
+                        raise ArchiveRecordError("invalid_input_count")
+    return sorted(files)
 
 
 def _unique_object(pairs):
@@ -38,7 +68,7 @@ def read_archive_records(source: Path) -> list[ArchiveTurn]:
     """Read only explicit bounded JSON inputs, without following file symlinks."""
     if source.is_symlink():
         raise ArchiveRecordError("symlink_input")
-    files = sorted(source.glob("*.json")) if source.is_dir() else [source]
+    files = _record_files(source)
     if not files or len(files) > MAX_TURNS:
         raise ArchiveRecordError("invalid_input_count")
     records = []

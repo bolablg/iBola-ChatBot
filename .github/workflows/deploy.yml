@@ -1,4 +1,4 @@
-name: CI/CD Pipeline — Lint → Test → Stage → Security → Deploy
+name: 'CI/CD Pipeline: Lint → Test → Stage → Security → Deploy'
 
 # ============================================================
 # Flow:
@@ -100,6 +100,7 @@ jobs:
 
       - name: Run tests
         env:
+          ARCHIVE_ENABLED: 'false'
           GEMINI_API_KEY: test_key_placeholder
           GCHAT_WEBHOOK_URL: https://test-webhook.com
           GCP_PROJECT_ID: test-project
@@ -113,6 +114,22 @@ jobs:
         with:
           file: ./coverage.xml
           flags: unittests
+
+  # Native archive storage controls use only local provider fixtures.
+  archive-storage:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: deploy/r2-archive/package-lock.json
+      - name: Validate private archive storage locally
+        run: bash scripts/test-archive-backend.sh
 
   # ============================================================
   # JOB 1b: Golden-QA eval gate (all push/PR refs)
@@ -259,7 +276,7 @@ jobs:
   # JOB 2: Auto-merge to staging (if tests pass)
   # ============================================================
   merge-to-staging:
-    needs: [lint-and-test, eval-gate]
+    needs: [lint-and-test, eval-gate, archive-storage]
     if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/staging'
     runs-on: ubuntu-latest
 
@@ -379,7 +396,7 @@ jobs:
   # JOB 4: Auto-create PR to main from staging
   # ============================================================
   create-prod-pr:
-    needs: security-scan
+    needs: [security-scan, archive-storage]
     if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
 
@@ -521,7 +538,7 @@ jobs:
   # mid-canary/promote on a rapid second push.
   # ============================================================
   deploy:
-    needs: [lint-and-test, eval-gate]
+    needs: [lint-and-test, eval-gate, archive-storage]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     concurrency:
@@ -663,7 +680,7 @@ jobs:
 
           # Skip if this version was already released
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists — skipping"
+            echo "Release $TAG already exists, skipping"
             exit 0
           fi
 

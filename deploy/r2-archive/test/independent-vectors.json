@@ -1,0 +1,15 @@
+{
+  "request": {
+    "version": "00000000-0000-4000-8000-000000000001",
+    "method": "PUT",
+    "path": "/v1/archives/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "timestamp": "1795996800000",
+    "deadline": "1795996804900",
+    "nonce": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "bodyHash": "ee2b957e92f76773794fa0225d3ac7a8595aaa9b702eedf233376b4c55e3dc94"
+  },
+  "body_text": "{\"fictional\":\"independent-vector\"}",
+  "signature": "f1c8b369a7089e4f99ae4d1d3ac12b64ae4eaff8ff1a93eba194faeba88911d7",
+  "response_body": "{\"outcome\":\"stored\",\"digest\":\"ee2b957e92f76773794fa0225d3ac7a8595aaa9b702eedf233376b4c55e3dc94\"}",
+  "response_signature": "854cad66500cd9c161838dba1fe8643167e023f678a8c6346a39ff77bc908ae7"
+}

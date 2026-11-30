@@ -8,9 +8,11 @@ history or implement accounts, visitor archive browsing or chat restoration.
 ## Record contract
 
 `app.services.chat_archive` defines versioned, immutable turn records and local
-conversation reconstruction. It is a provider-independent component, not a
-configured or active R2 writer. Runtime capture, authenticated R2 transport,
-distributed capacity enforcement and hosted archive tests remain required.
+conversation reconstruction. Request capture and authenticated transport are now
+implemented, with archive capture disabled by default. The local Worker source
+provides capacity enforcement and retention. It has not been deployed or connected
+to the existing hosted bucket. Hosted controls and release acceptance remain
+required. See [the backend contract](../deploy/r2-archive/README.md).
 
 Each record contains an opaque domain-separated HMAC conversation identifier,
 a server-generated turn identifier, UTC-aware request/completion timestamps,
@@ -49,7 +51,8 @@ conversation:
 python scripts/inspect_chat_archives.py --input local/private-archive-input --output local/private-conversations.jsonl
 ```
 
-The helper accepts turn JSON files or validated conversation JSON documents. It
+The helper accepts turn JSON files or validated conversation JSON documents,
+including nested conversation-prefix folders downloaded from R2. It
 uses no network or model calls. It bounds input size/count, rejects duplicate
 JSON keys, validates all fields, sorts by recorded request time with an explicit
 turn-ID tie-break, deduplicates identical repeated turn IDs and rejects conflicting
@@ -58,8 +61,28 @@ created with owner-only permissions. A nonzero exit is not a successful export;
 an I/O failure can leave a partial output, which must not be treated as complete.
 The initial local helper accepts at most 1,000 turns and 16 MB per invocation;
 larger analysis sets should be selected into bounded batches.
+Directory discovery also stops after 5,000 entries and rejects directory
+symlinks, so selecting a parent download folder does not create an unbounded scan.
 
 ## Storage implementation requirements
+
+`ARCHIVE_ENABLED=false` is the default. Later activation requires
+`ARCHIVE_AUTH_KEY` (the canonical base64 32-byte server key shared with the
+Worker's `AUTH_KEY`) and `ARCHIVE_WORKER_VERSION` (the actual new deployed
+version). `ARCHIVE_TIMEOUT_SECONDS` defaults to 1.8 and cannot exceed 2 seconds
+per complete HTTP operation. Keep keys in the existing Secret Manager workflow,
+never browser configuration. The transport accepts only the existing fixed
+Worker hostname, refuses redirects and validates signed receipts and exact
+record digests. It makes no write retries.
+
+Capture registers before generation, publishes the final response once and
+leaves unknown writes protected. JSON, cache and streaming paths are covered.
+Interrupted streams can record the full generated final answer, labeled as
+interrupted; a failure before any final answer closes its registration without
+inventing an answer. `X-Ibola-No-Archive: 1`, `X-Ibola-No-Trace: 1` and
+`X-Ibola-No-Notifications: 1` bypass archive configuration and publication.
+Archive configuration, validation and network failures do not replace the chat
+response. Diagnostics contain bounded outcome labels and opaque IDs only.
 
 The existing Standard bucket is `ibola-state`. Read-only checks are recorded in
 `local/focused-skills-r2-20261129/cf-readonly/`. Existing objects are unrelated to

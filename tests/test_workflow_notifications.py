@@ -348,7 +348,17 @@ def test_workflow_conditions_preserve_gates_and_make_dispatch_validation_only():
         assert step["env"]["NOTIFY_GATE"] == "${{ steps.quality_gate.outcome }}"
         assert "ls -t" not in gate["run"]
     deploy = workflow["jobs"]["deploy"]
-    assert deploy["needs"] == ["lint-and-test", "eval-gate"]
+    assert deploy["needs"] == ["lint-and-test", "eval-gate", "archive-storage"]
+    for name in ("merge-to-staging", "create-prod-pr"):
+        assert "archive-storage" in workflow["jobs"][name]["needs"]
+    archive_job = workflow["jobs"]["archive-storage"]
+    assert archive_job["permissions"] == {"contents": "read"}
+    qa_step = next(
+        s
+        for s in workflow["jobs"]["lint-and-test"]["steps"]
+        if s.get("name") == "Run tests"
+    )
+    assert qa_step["env"]["ARCHIVE_ENABLED"] == "false"
     step = next(
         s for s in deploy["steps"] if s.get("name") == "Notify deployment outcome"
     )
