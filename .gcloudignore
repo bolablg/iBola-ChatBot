@@ -85,6 +85,12 @@ docker-compose.override.yml
 # Local development
 local/
 deploy/
+_chatbot_env/
+_docs_/
+.code-review-graph/
+.codex/
+.aws/
+_conf/
 **/.dev.vars*
 deploy_error.txt
 *.log
