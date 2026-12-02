@@ -11,13 +11,18 @@ on:
   workflow_dispatch:
     inputs:
       validation:
-        description: Validation to run without publishing or deploying
+        description: Validation or explicitly requested candidate release
         required: true
         default: full
         type: choice
         options:
           - full
           - production_smoke
+          - candidate_release
+      expected_sha:
+        description: Exact commit required for an explicitly dispatched candidate release
+        required: false
+        type: string
   push:
     branches:
       - '**'
@@ -33,7 +38,7 @@ on:
 
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}-${{ github.event.schedule || inputs.validation || 'code' }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !(github.event_name == 'workflow_dispatch' && inputs.validation == 'candidate_release') }}
 
 # ============================================================
 # JOB 1: Lint + Format + Test (ALL push/PR refs, PART 5 C2:
@@ -41,7 +46,7 @@ concurrency:
 # ============================================================
 jobs:
   lint-and-test:
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.validation == 'candidate_release' && github.ref == 'refs/heads/codex/prompt-release-1.2.12-20261201')
     runs-on: ubuntu-latest
 
     steps:
@@ -117,7 +122,7 @@ jobs:
 
   # Native archive storage controls use only local provider fixtures.
   archive-storage:
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.validation == 'candidate_release' && github.ref == 'refs/heads/codex/prompt-release-1.2.12-20261201')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -141,7 +146,7 @@ jobs:
   # ============================================================
   eval-gate:
     needs: lint-and-test
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.validation == 'candidate_release' && github.ref == 'refs/heads/codex/prompt-release-1.2.12-20261201')
     runs-on: ubuntu-latest
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -168,13 +173,21 @@ jobs:
           python -m pip install --upgrade "pip==26.2.1"
           python -m pip install --require-hashes -r requirements.lock
 
-      - name: Run golden-QA smoke eval
+      - name: Run golden-QA eval
         if: env.GEMINI_API_KEY != ''
+        run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ] && [ "${{ inputs.validation }}" = candidate_release ]; then
+            test "${{ github.sha }}" = "$EXPECTED_SHA"
+            python scripts/run_eval.py --concurrency 4
+          else
+            python scripts/run_eval.py --tags smoke --concurrency 4
+          fi
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GCHAT_WEBHOOK_URL: https://test-webhook.com
           GCP_PROJECT_ID: test-project
           REDIRECT_LOG_SHEET_ID: test_sheet_id_placeholder
-        run: python scripts/run_eval.py --tags smoke --concurrency 4
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
 
       - name: Gate against accepted baseline
         if: env.GEMINI_API_KEY != ''
@@ -277,7 +290,7 @@ jobs:
   # ============================================================
   merge-to-staging:
     needs: [lint-and-test, eval-gate, archive-storage]
-    if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/staging'
+    if: github.event_name == 'push' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/staging' && github.ref != 'refs/heads/codex/prompt-release-1.2.12-20261201'
     runs-on: ubuntu-latest
 
     steps:
@@ -529,6 +542,185 @@ jobs:
         with:
           name: notification-production-smoke-${{ github.run_id }}-${{ github.run_attempt }}
           path: local/workflow_notifications/production-smoke.json
+          if-no-files-found: warn
+
+  # Explicit release of the frozen prompt candidate. Regular feature pushes
+  # validate it but cannot merge it into staging or move production traffic.
+  candidate-release:
+    needs: [lint-and-test, eval-gate, archive-storage]
+    if: github.event_name == 'workflow_dispatch' && inputs.validation == 'candidate_release' && github.ref == 'refs/heads/codex/prompt-release-1.2.12-20261201'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+      GCP_PROJECT: ${{ secrets.GCP_PROJECT }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify explicitly requested candidate
+        run: |
+          test "$GITHUB_SHA" = "$EXPECTED_SHA"
+          git merge-base --is-ancestor 7c7013dd67c42d1e1d773e9d9aa44e431c11e16e HEAD
+          git diff --quiet 7c7013dd67c42d1e1d773e9d9aa44e431c11e16e HEAD -- app pipeline data chroma_db eval requirements.lock requirements-dev.lock config.py
+          test "$(cat VERSION)" = 1.2.12
+          test -n "$GEMINI_API_KEY"
+          mkdir -p local/candidate-release
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.14'
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - name: Install hash-checked dependencies
+        run: |
+          python -m pip install --upgrade "pip==26.2.1"
+          python -m pip install --require-hashes -r requirements-dev.lock
+      - name: Verify source identity and security
+        env:
+          GCHAT_WEBHOOK_URL: https://test-webhook.com
+          GCP_PROJECT_ID: test-project
+          REDIRECT_LOG_SHEET_ID: test_sheet_id_placeholder
+        run: |
+          python - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          report = json.loads(Path('eval/reports/prompt_compatibility_2026-12-01.json').read_text())
+          for name, expected in report['evaluated_files_sha256'].items():
+              if name.startswith('tests/'):
+                  continue
+              assert hashlib.sha256(Path(name).read_bytes()).hexdigest() == expected, name
+          for key in ('baseline', 'golden'):
+              item = report[key]
+              assert hashlib.sha256(Path(item['path']).read_bytes()).hexdigest() == item['sha256'], key
+          PY
+          bash scripts/security.sh
+          test -z "$(git status --porcelain --untracked-files=no)"
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: ${{ secrets.GCP_PROJECT }}
+      - name: Record rollback target and build immutable image
+        id: image
+        run: |
+          gcloud run services describe ibola-chatbot --region us-central1 --format='json(status.traffic)' > local/candidate-release/traffic-before.json
+          IMAGE="gcr.io/${GCP_PROJECT}/ibola-chatbot:prompt-${GITHUB_SHA}"
+          gcloud builds submit --tag "$IMAGE" --async --format=json > local/candidate-release/build.json
+          BUILD_ID=$(jq -r .id local/candidate-release/build.json)
+          for i in $(seq 1 120); do
+            STATUS=$(gcloud builds describe "$BUILD_ID" --format='value(status)')
+            echo "Build $BUILD_ID: $STATUS"
+            case "$STATUS" in
+              SUCCESS) break ;;
+              QUEUED|WORKING|PENDING) sleep 10 ;;
+              *) exit 1 ;;
+            esac
+          done
+          test "$STATUS" = SUCCESS
+          DIGEST=$(gcloud builds describe "$BUILD_ID" --format='value(results.images[0].digest)')
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "uri=gcr.io/${GCP_PROJECT}/ibola-chatbot@${DIGEST}" >> "$GITHUB_OUTPUT"
+          gcloud builds describe "$BUILD_ID" --format=json > local/candidate-release/build-completed.json
+      - name: Deploy candidate without production traffic
+        id: canary
+        env:
+          IMAGE_URI: ${{ steps.image.outputs.uri }}
+        run: |
+          REVISION="ibola-chatbot-p${GITHUB_SHA:0:12}"
+          TAG="prompt-${GITHUB_RUN_ID}"
+          gcloud run deploy ibola-chatbot --region us-central1 --image "$IMAGE_URI" \
+            --no-traffic --tag "$TAG" --revision-suffix "p${GITHUB_SHA:0:12}" \
+            --update-env-vars ARCHIVE_ENABLED=false \
+            --update-labels "candidate-sha=${GITHUB_SHA},release-version=1-2-12"
+          URL=$(gcloud run services describe ibola-chatbot --region us-central1 --format=json | jq -r --arg tag "$TAG" '.status.traffic[] | select(.tag == $tag) | .url')
+          test -n "$URL"
+          echo "revision=$REVISION" >> "$GITHUB_OUTPUT"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          curl --fail --silent --show-error --max-time 90 "$URL/health" > local/candidate-release/health-canary.json
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          h = json.loads(Path('local/candidate-release/health-canary.json').read_text())
+          assert h['status'] == 'healthy' and h['version'] == '1.2.12', h
+          p = h['provenance']
+          assert p['deployment_revision'] == 'ibola-chatbot-p' + os.environ['GITHUB_SHA'][:12]
+          assert not p['index_sync_pending'], p
+          assert p['prompt_versions']['generate_professional'] == '3.43', p
+          assert p['routing_thinking_config'] == {'thinking_level': 'low'}, p
+          PY
+          for i in 1 2 3; do
+            curl --fail --silent --show-error --output /dev/null --max-time 90 \
+              -X POST "$URL/ask-agentic" -H 'Content-Type: application/json' \
+              -H 'X-Ibola-No-Trace: 1' -H 'X-Ibola-No-Notifications: 1' \
+              -d '{"user_input":"What is Bolaji latest role?","session_id":"candidate-warmup","user_language":"en"}'
+          done
+      - name: Gate deployed smoke and recruiter conversations
+        env:
+          CANARY_URL: ${{ steps.canary.outputs.url }}
+        run: |
+          python scripts/run_eval.py --tags smoke --base-url "$CANARY_URL" --concurrency 2 --report-path local/candidate-release/smoke.json
+          python scripts/eval_gate.py --report local/candidate-release/smoke.json --strict
+          python scripts/run_eval.py --tags recruiter_regression --base-url "$CANARY_URL" --concurrency 2 --report-path local/candidate-release/recruiter.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r = json.loads(Path('local/candidate-release/recruiter.json').read_text())
+          rows = r['results']
+          expected = {x['id'] for x in map(json.loads, Path('eval/golden.jsonl').read_text().splitlines()) if 'recruiter_regression' in x.get('tags', [])}
+          assert len(rows) == len(expected) and {x['id'] for x in rows} == expected
+          failures = [x['id'] for x in rows if not x['fact_pass'] or x.get('error') or x.get('warning') or x.get('judge_error') or any((x.get('scores') or {}).get(k, -1) < 8 for k in ('accuracy', 'faithfulness'))]
+          assert not failures, failures
+          print(f'All {len(rows)} live recruiter gates passed. Smoke latency is gated separately; these timings include conversation replay.')
+          PY
+      - name: Promote the validated revision
+        id: promotion
+        env:
+          REVISION: ${{ steps.canary.outputs.revision }}
+        run: |
+          gcloud run services describe ibola-chatbot --region us-central1 --format='json(status.traffic)' > local/candidate-release/traffic-pre-promotion.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          def traffic(name):
+              d = json.loads(Path('local/candidate-release/' + name).read_text())
+              return sorted((x['revisionName'], x['percent']) for x in d['status']['traffic'] if x.get('percent', 0))
+          assert traffic('traffic-before.json') == traffic('traffic-pre-promotion.json'), 'Another rollout changed traffic'
+          PY
+          gcloud run services update-traffic ibola-chatbot --region us-central1 --to-revisions "${REVISION}=100"
+      - name: Verify production version and traffic
+        env:
+          REVISION: ${{ steps.canary.outputs.revision }}
+        run: |
+          gcloud run services describe ibola-chatbot --region us-central1 --format=json > local/candidate-release/service-after.json
+          URL=$(jq -r .status.url local/candidate-release/service-after.json)
+          curl --fail --silent --show-error --max-time 90 "$URL/health" > local/candidate-release/health-production.json
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path('local/candidate-release')
+          s = json.loads((p / 'service-after.json').read_text())
+          assert [(x['revisionName'], x['percent']) for x in s['status']['traffic'] if x.get('percent', 0)] == [(os.environ['REVISION'], 100)]
+          h = json.loads((p / 'health-production.json').read_text())
+          assert h['status'] == 'healthy' and h['version'] == '1.2.12'
+          assert h['provenance']['deployment_revision'] == os.environ['REVISION']
+          PY
+      - name: Restore previous traffic if post-promotion verification fails
+        if: failure() && steps.promotion.outcome == 'success'
+        run: |
+          TRAFFIC=$(jq -r '[.status.traffic[] | select(.percent > 0) | "\(.revisionName)=\(.percent)"] | join(",")' local/candidate-release/traffic-before.json)
+          gcloud run services update-traffic ibola-chatbot --region us-central1 --to-revisions "$TRAFFIC"
+      - name: Upload release inspection artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: local/candidate-release/
+          retention-days: 30
           if-no-files-found: warn
 
   # ============================================================

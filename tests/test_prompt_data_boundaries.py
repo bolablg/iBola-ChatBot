@@ -4,9 +4,9 @@ import ast
 import json
 from pathlib import Path
 from unittest.mock import Mock
-from xml.etree import ElementTree
 
 import pytest
+from defusedxml import ElementTree
 
 from app.graph import prompts
 from app.graph.answer_agents import KnowledgeBaseCritic, ResponseReviser
