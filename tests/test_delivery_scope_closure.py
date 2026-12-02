@@ -285,7 +285,7 @@ def test_falsely_approving_verifier_cannot_bypass_location_boundary(repair_valid
     )
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is CriticReport else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(WORK))

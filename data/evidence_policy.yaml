@@ -1,4 +1,4 @@
-version: 40
+version: 41
 source_types:
   21_production_service_inventory.txt: candidate_confirmed
   20_owner_confirmed_production_scope.txt: candidate_confirmed
@@ -1049,6 +1049,20 @@ required_details:
   support_pattern: 'grew from 4 to 14\+ during his Head of Data period \(October 2022 - March 2025\)'
   query_pattern: '(?i)(?:growth|croissance|developp).{0,180}(?:countries|pays)|(?:team|equipe).{0,100}\b(?:dates|limites|boundaries)\b'
   answer_pattern: '(?i)(?:4|quatre).{0,45}(?:14|quatorze).{0,150}2022.{0,60}2025|2022.{0,60}2025.{0,150}(?:4|quatre).{0,45}(?:14|quatorze)'
+  restore_quotes:
+    en:
+      language: en
+      section_pattern: '^GOZEM TEAM GROWTH AND ROLE PERIODS$'
+      label: Confirmed growth period
+      require_complete_detail: true
+      pattern: 'The organization then grew from [^.]+? during his Head of Data period \([^)]+\)\.'
+    fr:
+      language: fr
+      section_pattern: '^FRENCH SUMMARY OF CONFIRMED TEAM STAGES$'
+      label: Croissance et période confirmées
+      section_label: Chronologie confirmée de l'équipe
+      require_complete_detail: true
+      pattern: 'L.organisation est ensuite passée de [^.]+? durant le mandat Head of Data \([^)]+\)\.'
 - id: operating_markets_and_headquarters
   description: Retain the documented operating-market count and headquarters-only distinction. Headquarters does not establish an employee work location or another operating market.
   sources: [19_owner_confirmed_scope.txt]

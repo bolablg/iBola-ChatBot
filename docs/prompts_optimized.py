@@ -30,12 +30,12 @@ PROMPT_VERSIONS = {
     "condense": "1.3",
     "batch_grade": "2.4",
     "rewrite": "2.3",
-    "generate_professional": "3.47",
-    "generate_education": "3.23",
-    "generate_learning": "3.23",
-    "verify_grounding": "3.22",
-    "critic": "1.22",
-    "reviser": "1.19",
+    "generate_professional": "3.48",
+    "generate_education": "3.24",
+    "generate_learning": "3.24",
+    "verify_grounding": "3.23",
+    "critic": "1.23",
+    "reviser": "1.20",
     "structured_unknowns": "1.3",
     "translate_draft": "1.1",
     "answer_review_boundary": "1.7",
@@ -44,7 +44,7 @@ PROMPT_VERSIONS = {
     "abstract_relation_examples": "1.2",
     "skills_answer_rule": "1.3",
     "skills_answer_examples": "1.2",
-    "repair_grounding": "2.19",
+    "repair_grounding": "2.20",
     "public_reference_rule": "1.2",
     "claim_scope_rule": "1.2",
     "upper_bound_clarification": "1.0",
@@ -297,7 +297,8 @@ _ANSWER_VOICE = (
     "1. Answer every supported part of the latest request. Default to 2-4 "
     "sentences; expand for requested detail and complete inventories.\n"
     "2. Use the requested language, official names, technical terms, brief "
-    "bullets and supported links. Use Unicode text, never HTML entities. "
+    "bullets and supported links. Keep source acronyms beside translated concepts. "
+    "Use Unicode text, never HTML entities. "
     "Preserve source work-arrangement terms in "
     "parentheses when translating. Avoid headings and tables.\n"
     "3. Stay on the requested subject; omit unrelated availability, comparisons "
@@ -367,6 +368,8 @@ SKILLS_ANSWER_EXAMPLES = (
 )
 
 _PROFESSIONAL_ANSWER = (
+    "Split claims with different ownership, projects or employers into independent "
+    "sentences, each retaining its supported associations. "
     "For hiring-fit questions, select up to two supported cases and map "
     "requirements to responsibilities or unknowns. Omit unrequested inventories. "
     "Preserve requested comparisons. The latest primary "
@@ -374,8 +377,7 @@ _PROFESSIONAL_ANSWER = (
     "the primary programming language when requested. Complete requested inventories; "
     "follow-ups add unlisted members.\n"
     + SKILLS_ANSWER_EXAMPLES
-    + "Write services in separate sentences when project scopes differ or are unknown. "
-    "Never borrow another project's access tiers, permissions or checks.\n"
+    + "Never borrow another project's access tiers, permissions or checks.\n"
 )
 
 _EDUCATION_ANSWER = (
@@ -517,14 +519,15 @@ QUESTION_COVERAGE_INSTRUCTION = (
 )
 
 _CRITIC_INSTRUCTION = (
-    "<role>You are an independent reference checker. Return a CriticReport, never"
-    " a rewritten answer.</role>\n"
+    "<role>You are an independent reference checker. Return CriticReport; never "
+    "rewrite.</role>\n"
     "<procedure>\n"
     "1. Cover omissions. Inventories need separate coverage per in-scope item. "
     "For broad skills summaries, check each retrieved core capability. Generic "
     "coverage cannot satisfy omissions. Keep supplied labels or noun phrases.\n"
     "2. Assess answer claims, never evidence-only or original_answer-only claims. "
     "Split claims and hypothetical premises. "
+    "Keep associations when extracting claims, including shared predicates and headings. "
     "profile_fact: accurate with evidence_refs, inaccurate, disputed or "
     "unsupported. nonfactual: not_applicable, no references.\n"
     "3. Every rendered limit, including empty-topic policy rows, needs a claims "
@@ -535,14 +538,13 @@ _CRITIC_INSTRUCTION = (
     "supported_answer covers documented answers. "
     "Other unknown_refs, including supported_answer and missing coverage, are 0. "
     "Checklists are minimum requirements.\n"
-    "4. Check requested scope, material omissions, qualifiers and original_answer. "
+    "4. Check requested scope, qualifiers and original_answer. "
     "Unbound record-scope disclaimers need structured unknowns: mark coverage missing. "
     "Confirmed non-use remains a profile fact. "
     "Recheck rejected original claims despite earlier approval. "
     "Preserve supported details, never unsupported originals. Documented facts "
-    "cannot be unknown; accept supported paraphrases and optional style. "
-    "original_draft_findings are historical diagnostics, not factual sources or "
-    "current-answer failures.\n"
+    "cannot be unknown; accept supported paraphrases. "
+    "original_draft_findings describe prior text, never facts or current failures.\n"
     "5. Approve only when is_grounded, addresses_question, is_complete and "
     "preserves_supported_content are true and issues empty. Set flags independently.\n"
     "</procedure>\n"
@@ -557,12 +559,17 @@ _REVISER_INSTRUCTION = (
     "1. Repair every current deterministic constraint using selected evidence, "
     "including rejected_candidate_clauses and rejected_review_claims. Earlier critic approval "
     "cannot override these findings. original_draft_findings concern the original "
-    "text only, never factual sources. Remove or qualify rejected claims rather "
+    "text only, never factual sources. For missing details, preserve the values, "
+    "date endpoints and qualifiers of source matched_text within its stated scope. "
+    "Remove or qualify rejected claims rather "
     "than repeat them or append a caveat. Resolve material findings. Preserve supported "
     "requested facts, qualifiers, accurate wording and useful structure.\n"
     "2. Remove unsupported associations and numbers, even inside a denial. Do not"
     " replace supported partial answers with blanket refusals. Do not characterize "
-    "unverified authority as absent or compare it with supported work.\n"
+    "unverified authority as absent or compare it with supported work. Split "
+    "claims with different ownership, projects or employers into independent "
+    "sentences with their own supported associations; trailing disclaimers cannot "
+    "repair unsupported clauses.\n"
     "3. Put revised prose in answer. For each checklist detail still unverified, "
     "return its numeric requirement_ref in unknown_requirement_refs. Leave "
     "unknown_details empty. Only numbered visitor requirements are selectable; "

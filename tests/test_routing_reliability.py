@@ -155,7 +155,7 @@ def test_exact_missing_or_editorial_detail_requires_bounded_repair_and_final_ver
     repair.invoke.return_value = GeneratedAnswer(answer=good, confidence=0.9)
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is CriticReport else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = nodes.verify_grounding_node(

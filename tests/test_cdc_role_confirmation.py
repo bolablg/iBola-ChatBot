@@ -136,7 +136,7 @@ def test_role_period_does_not_bypass_verifier_rejection_of_project_overclaims(
     repair.invoke.return_value = GeneratedAnswer(answer="", confidence=0.0)
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is CriticReport else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(CONFIRMED + " " + overclaim, current_docs))

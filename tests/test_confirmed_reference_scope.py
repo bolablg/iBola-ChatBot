@@ -295,7 +295,7 @@ def test_synthetic_bounded_budget_repair_preserves_known_outcome_and_final_verif
     repair.invoke.return_value = GeneratedAnswer(answer=repaired, confidence=0.8)
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is CriticReport else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(BUDGET, initial(BUDGET)))
@@ -314,7 +314,7 @@ def test_synthetic_rejection_still_withholds_the_original_tool_status_text():
     repair.invoke.return_value = GeneratedAnswer(answer=answer, confidence=1)
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is CriticReport else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(STATUS, answer))
@@ -333,7 +333,7 @@ def test_synthetic_single_project_repair_cannot_inherit_a_wrong_cdc_role(valid):
     )
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is CriticReport else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(PIPELINE, initial(PIPELINE)))

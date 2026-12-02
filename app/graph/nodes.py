@@ -321,6 +321,9 @@ class _StructuredOutput:
         from google import genai
 
         system_instruction, contents = _gemini_messages(messages)
+        is_critic = isinstance(self._schema, type) and issubclass(
+            self._schema, CriticReport
+        )
 
         def generate(instruction):
             return _invoke_with_retry(
@@ -335,15 +338,19 @@ class _StructuredOutput:
                             {
                                 "response_json_schema": self._schema.provider_json_schema()
                             }
-                            if self._schema is CriticReport
+                            if is_critic
                             else {"response_schema": self._schema}
                         ),
                         **self._llm._sampling_config(),
                         max_output_tokens=(
                             max(
                                 self._llm._max_output_tokens,
-                                {GeneratedAnswer: 2048, CriticReport: 4096}.get(
-                                    self._schema, 0
+                                (
+                                    4096
+                                    if is_critic
+                                    else (
+                                        2048 if self._schema is GeneratedAnswer else 0
+                                    )
                                 ),
                             )
                         ),
@@ -370,7 +377,7 @@ class _StructuredOutput:
                 # The critic uses full JSON Schema on the wire. Validate the
                 # actual JSON text with the strict local model, regardless of
                 # whether the SDK also supplies a parsed object.
-                if self._schema is CriticReport:
+                if is_critic:
                     return CriticReport.model_validate_json(response.text)
 
                 # The Google GenAI SDK parses structured responses into the

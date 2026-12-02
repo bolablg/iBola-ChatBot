@@ -58,7 +58,13 @@ def coverage_rules(documents, query, limit=12):
                         continue
                     text = _excerpt(doc.page_content, match)
                     if text:
-                        excerpts.append({"evidence_ref": ref, "text": text})
+                        excerpts.append(
+                            {
+                                "evidence_ref": ref,
+                                "text": text,
+                                "matched_text": match.group(),
+                            }
+                        )
                 refs.append(ref)
             if refs:
                 selected.append(
@@ -94,6 +100,12 @@ def violation_context(identifiers, documents, *, answer="", query=""):
     }
     result = []
     assertion_ids = {rule["id"] for rule in policy.get("assertion_rules", [])}
+    scope_ids = {rule["id"] for rule in policy.get("request_scopes", [])}
+    detail_ids = {
+        rule["id"]
+        for group in ("required_details", "required_limits")
+        for rule in policy.get(group, [])
+    }
     clause_checks = {}
     for identifier in identifiers:
         rule = rules.get(identifier.split(":")[0], {})
@@ -137,6 +149,31 @@ def violation_context(identifiers, documents, *, answer="", query=""):
                     rejected.append({"claim": clause, "subjects": subjects})
                 if len(rejected) == 3:
                     break
+        elif answer and rule.get("id") in scope_ids and rule.get("subject_pattern"):
+            target = canonical(identifier.partition(":")[2].strip())
+            for clause in _claim_clauses(answer):
+                clause = clause.strip()
+                if (
+                    not target
+                    or not clause
+                    or len(clause) > 800
+                    or clause not in answer
+                ):
+                    continue
+                subjects = {
+                    canonical(value)
+                    for value in re.findall(rule["subject_pattern"], clause, re.I)
+                }
+                if target not in subjects:
+                    continue
+                if clause not in clause_checks:
+                    clause_checks[clause] = set(
+                        constraint_failures(clause, documents, query)
+                    )
+                if identifier in clause_checks[clause]:
+                    rejected.append({"claim": clause, "subjects": [target]})
+                if len(rejected) == 3:
+                    break
         pattern = rule.get("personal_support_pattern") or rule.get("support_pattern")
         excerpts = []
         proof_records = []
@@ -155,6 +192,11 @@ def violation_context(identifiers, documents, *, answer="", query=""):
                     and Path(meta.get("source", "")).name not in rule["sources"]
                 ):
                     continue
+                if (
+                    rule.get("scope_id")
+                    and (meta.get("metric_scope") or {}).get("id") != rule["scope_id"]
+                ):
+                    continue
                 if rule.get("section_pattern") and not re.search(
                     rule["section_pattern"], meta.get("section_header", "")
                 ):
@@ -164,6 +206,8 @@ def violation_context(identifiers, documents, *, answer="", query=""):
                     text = _excerpt(doc.page_content, match)
                     if text:
                         item = {"evidence_ref": ref, "text": text}
+                        if rule.get("id") in detail_ids:
+                            item["matched_text"] = match.group()
                         groups = rule.get("support_subject_groups", ())
                         proof_text = (
                             " ".join(match.groupdict().get(key) or "" for key in groups)

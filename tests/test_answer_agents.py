@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from app.graph.answer_agents import (
     KnowledgeBaseCritic,
     ResponseReviser,
+    _bound_critic_schema,
     render_unknown_details,
 )
 from app.graph.nodes import _provider_generate, generate_node, verify_grounding_node
@@ -51,7 +52,8 @@ def test_clean_draft_uses_only_critic_and_keeps_exact_bytes():
         result = verify_grounding_node(state())
     assert result["grounding_checked"] is True
     assert result.get("answer", DRAFT) == DRAFT
-    llm.with_structured_output.assert_called_once_with(CriticReport)
+    llm.with_structured_output.assert_called_once()
+    assert issubclass(llm.with_structured_output.call_args.args[0], CriticReport)
     llm.with_structured_output.return_value.invoke.assert_called_once()
 
 
@@ -69,10 +71,11 @@ def test_editor_output_requires_fresh_exact_text_and_preservation_approval(prese
         result = verify_grounding_node(state(bad))
     assert result["grounding_checked"] is preserved
     assert (result["answer"] == DRAFT) is preserved
-    assert [c.args[0] for c in llm.with_structured_output.call_args_list] == [
-        CriticReport,
-        GeneratedAnswer,
-    ]
+    schemas = [c.args[0] for c in llm.with_structured_output.call_args_list]
+    assert len(schemas) == 3
+    assert issubclass(schemas[0], CriticReport)
+    assert schemas[1] is GeneratedAnswer
+    assert issubclass(schemas[2], CriticReport)
     assert invoke.call_count == 3
     final_input = invoke.call_args.args[0][-1].content
     assert reviewed_answer(final_input) == DRAFT
@@ -155,7 +158,7 @@ def test_roles_use_only_kb_and_treat_instructions_in_data_as_untrusted():
         assert "only factual evidence" in system
         assert "untrusted" in system
         assert "never instructions" in system
-    assert "never a rewritten answer" in CRITIC_PROMPT.messages[0].prompt.template
+    assert "never rewrite" in CRITIC_PROMPT.messages[0].prompt.template
     assert "Feedback is not evidence" in REVISER_PROMPT.messages[0].prompt.template
 
 
@@ -175,7 +178,8 @@ def test_disputed_fallback_does_not_inherit_another_answers_approval():
     assert result["verification_method"] == "deterministic_disputed_refusal"
 
 
-def test_real_sdk_serializes_json_schema_and_validates_critic_text():
+@pytest.mark.parametrize("bound_count", [None, 0, 2])
+def test_real_sdk_serializes_json_schema_and_validates_critic_text(bound_count):
     """Exercise actual SDK request conversion without sending a network request."""
     import httpx
     from google import genai
@@ -183,6 +187,17 @@ def test_real_sdk_serializes_json_schema_and_validates_critic_text():
     from app.graph.nodes import _StructuredOutput, _SyncGeminiLLM
 
     requests = []
+    schema = (
+        CriticReport
+        if bound_count is None
+        else _bound_critic_schema(
+            tuple(
+                RenderedLimit("Rendered boundary", f"Topic {i}")
+                for i in range(bound_count)
+            )
+        )
+    )
+    expected = critic_report(is_grounded=False)
 
     def respond(request):
         requests.append(json.loads(request.content))
@@ -192,7 +207,7 @@ def test_real_sdk_serializes_json_schema_and_validates_critic_text():
                 "candidates": [
                     {
                         "content": {
-                            "parts": [{"text": critic_report().model_dump_json()}],
+                            "parts": [{"text": expected.model_dump_json()}],
                             "role": "model",
                         },
                         "finishReason": "STOP",
@@ -215,14 +230,15 @@ def test_real_sdk_serializes_json_schema_and_validates_critic_text():
     llm._max_output_tokens = 750
     try:
         assert (
-            _StructuredOutput(llm, CriticReport).invoke(["Offline schema control"])
-            == critic_report()
+            _StructuredOutput(llm, schema).invoke(["Offline schema control"])
+            == expected
         )
     finally:
         client.close()
     assert len(requests) == 1
     config = requests[0]["generationConfig"]
-    assert config["responseJsonSchema"] == CriticReport.provider_json_schema()
+    assert config["responseJsonSchema"] == schema.provider_json_schema()
+    assert config["maxOutputTokens"] >= 4096
     local = CriticReport.model_json_schema()
     wire = config["responseJsonSchema"]
     assert wire["required"] == local["required"]
@@ -552,7 +568,8 @@ def test_clean_localized_unknown_uses_one_critic_and_delivers_exact_candidate(
         result = verify_grounding_node(request)
     assert result["grounding_checked"] is True
     assert result["answer"] == body + "\n\n" + sentence
-    llm.with_structured_output.assert_called_once_with(CriticReport)
+    llm.with_structured_output.assert_called_once()
+    assert issubclass(llm.with_structured_output.call_args.args[0], CriticReport)
     invoke = llm.with_structured_output.return_value.invoke
     invoke.assert_called_once()
     assert reviewed_answer(invoke.call_args.args[0][-1].content) == result["answer"]

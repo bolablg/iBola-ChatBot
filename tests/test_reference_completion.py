@@ -298,7 +298,7 @@ def test_restored_reference_requires_verification_of_the_actual_final_text(accep
     repair.invoke.side_effect = ValueError("Synthetic repair failure")
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is CriticReport else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(LINK, LINK["answer"]))

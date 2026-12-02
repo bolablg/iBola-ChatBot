@@ -155,7 +155,7 @@ def test_actual_final_restored_text_requires_independent_verification(accepted):
     repair.invoke.side_effect = ValueError("Synthetic repair failure")
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is CriticReport else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     state = {
         "query": CASE["question"],

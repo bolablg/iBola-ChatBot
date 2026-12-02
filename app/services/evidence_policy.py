@@ -391,7 +391,7 @@ def experience_resolution_failures(answer, documents, subjects):
         nominal = re.compile(
             r"(?i)\b(?:Bolaji|he|il)\s+(?:has|had|a)\s+"
             + _nominal_absence_pattern(subject)
-            + r"\s*$"
+            + rf"(?:\s+with\s+no\s+{tool}\s+(?:use|usage)(?:\s+at\s+all)?)?\s*$"
         )
         if not any(
             not _UNCERTAIN.search(clause)
@@ -712,6 +712,10 @@ def preserve_requested_evidence(
             if len(matches) != 1:
                 continue
             quote = matches[0].group().strip()
+            if restoration.get("require_complete_detail") and not re.search(
+                rule["answer_pattern"], quote
+            ):
+                continue
             key = (meta.get("source"), meta.get("chunk_id"), quote)
             if len(quote) > 800 or quote in answer or key in used:
                 continue

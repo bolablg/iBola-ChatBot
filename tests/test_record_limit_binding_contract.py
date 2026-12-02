@@ -5,10 +5,81 @@ from unittest.mock import Mock
 import pytest
 from jsonschema import Draft202012Validator
 
-from app.graph.answer_agents import KnowledgeBaseCritic, collect_rendered_limits
+from app.graph.answer_agents import (
+    KnowledgeBaseCritic,
+    _assessment_claim,
+    _bound_critic_schema,
+    _coverage_identity,
+    collect_rendered_limits,
+)
 from app.graph.prompts import EXPERIENCE_RECORD_LIMIT_TEMPLATES
 from app.graph.state import CriticReport, RenderedLimit
 from tests.review_fixtures import scripted_review
+
+
+@pytest.mark.parametrize(
+    "status", ["accurate", "inaccurate", "disputed", "unsupported"]
+)
+def test_native_bound_claims_fix_identity_but_leave_verdict_independent(status):
+    limits = (
+        RenderedLimit("A rendered sentence", "funding period"),
+        RenderedLimit("A different rendered sentence", "approval scope"),
+    )
+    wire = _bound_critic_schema(limits).provider_json_schema()
+    claim = Draft202012Validator(wire["$defs"]["ClaimAssessment"])
+    coverage = Draft202012Validator(wire["$defs"]["QuestionCoverage"])
+    for ref, limit in enumerate(limits, 1):
+        value = {
+            "claim": _assessment_claim(limit),
+            "kind": "evidence_limit",
+            "status": status,
+            "unknown_ref": ref,
+            "evidence_refs": [],
+            "explanation": "Independent source assessment",
+        }
+        assert claim.is_valid(value)
+        assert not claim.is_valid({**value, "unknown_ref": 3 - ref})
+        assert not claim.is_valid({**value, "claim": limit.sentence})
+        row = {
+            "requirement": _coverage_identity(limit),
+            "resolution": "explicit_unknown",
+            "unknown_ref": ref,
+        }
+        assert coverage.is_valid(row)
+        assert not coverage.is_valid({**row, "unknown_ref": 3 - ref})
+        assert not coverage.is_valid({**row, "requirement": "Other requirement"})
+
+
+def test_native_bound_schema_is_request_local_and_empty_limits_cannot_be_referenced():
+    from concurrent.futures import ThreadPoolExecutor
+
+    topics = ["Topic " + str(i) for i in range(12)]
+
+    def build(topic):
+        return _bound_critic_schema((RenderedLimit("Rendered " + topic, topic),))
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        schemas = list(pool.map(build, topics))
+    for topic, schema in zip(topics, schemas):
+        wire = schema.provider_json_schema()
+        claims = wire["$defs"]["ClaimAssessment"]["anyOf"]
+        values = [
+            b["properties"]["claim"]["enum"]
+            for b in claims
+            if b["properties"]["kind"]["enum"] == ["evidence_limit"]
+        ]
+        assert values == [
+            [_assessment_claim(RenderedLimit("Rendered " + topic, topic))]
+        ]
+    empty = _bound_critic_schema(()).provider_json_schema()
+    assert all(
+        b["properties"]["kind"]["enum"] != ["evidence_limit"]
+        for b in empty["$defs"]["ClaimAssessment"]["anyOf"]
+    )
+    assert all(
+        b["properties"]["resolution"]["enum"] != ["explicit_unknown"]
+        for b in empty["$defs"]["QuestionCoverage"]["anyOf"]
+    )
 
 
 @pytest.mark.parametrize("tool", ["Tool Cedar", "financial forecasting", "Service-v2"])

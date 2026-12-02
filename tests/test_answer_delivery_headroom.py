@@ -93,7 +93,7 @@ def test_schema_headroom_preserves_routing_and_configured_limits(
 ):
     llm, generate = fake_llm([structured_sdk_response(parsed)], configured)
     ideal = nodes._StructuredOutput(llm, schema).invoke(["Fixture"])
-    if schema is CriticReport:
+    if issubclass(schema, CriticReport):
         assert ideal == parsed  # strict JSON validation creates a new instance
     else:
         assert ideal is parsed

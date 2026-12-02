@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 import unicodedata
+from copy import deepcopy
 from string import Formatter
 
 from app.graph.prompts import (
@@ -117,11 +118,49 @@ def _active_rendered_limits(answer, rendered_limits):
     return limits
 
 
+def _bound_critic_schema(limits):
+    """Constrain identity copying, never the critic's independent verdict.
+
+    Snapshot strings per review; neither another request nor a later revision
+    can change this grammar. Local identity/status validation stays mandatory.
+    """
+    bindings = tuple(
+        (_assessment_claim(limit), _coverage_identity(limit)) for limit in limits
+    )
+
+    class BoundCriticReport(CriticReport):
+        @classmethod
+        def provider_json_schema(cls):
+            schema = CriticReport.provider_json_schema()
+            for definition, discriminator, bound_value, value_index in (
+                ("ClaimAssessment", "kind", "evidence_limit", 0),
+                ("QuestionCoverage", "resolution", "explicit_unknown", 1),
+            ):
+                branches = []
+                for branch in schema["$defs"][definition]["anyOf"]:
+                    if branch["properties"][discriminator]["enum"] != [bound_value]:
+                        branches.append(branch)
+                        continue
+                    field = (
+                        "claim" if definition == "ClaimAssessment" else "requirement"
+                    )
+                    for ref, binding in enumerate(bindings, 1):
+                        bound = deepcopy(branch)
+                        bound["properties"][field]["enum"] = [binding[value_index]]
+                        bound["properties"]["unknown_ref"].pop("minimum", None)
+                        bound["properties"]["unknown_ref"]["enum"] = [ref]
+                        branches.append(bound)
+                schema["$defs"][definition]["anyOf"] = branches
+            return schema
+
+    return BoundCriticReport
+
+
 class KnowledgeBaseCritic:
     """Assess the exact candidate against one immutable evidence context."""
 
     def __init__(self, llm, context: str, evidence_count: int):
-        self._model = llm.with_structured_output(CriticReport)
+        self._llm = llm
         self._context = context
         self._evidence_count = evidence_count
 
@@ -136,7 +175,7 @@ class KnowledgeBaseCritic:
         rendered_limits=(),
     ):
         limits = _active_rendered_limits(answer, rendered_limits)
-        result = self._model.invoke(
+        result = self._llm.with_structured_output(_bound_critic_schema(limits)).invoke(
             format_data_prompt(
                 CRITIC_PROMPT,
                 question=question,
