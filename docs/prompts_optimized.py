@@ -31,8 +31,8 @@ PROMPT_VERSIONS = {
     "generate_professional": "3.44",
     "generate_education": "3.20",
     "generate_learning": "3.20",
-    "verify_grounding": "3.18",
-    "critic": "1.18",
+    "verify_grounding": "3.19",
+    "critic": "1.19",
     "reviser": "1.16",
     "structured_unknowns": "1.3",
     "translate_draft": "1.1",
@@ -510,11 +510,9 @@ _CRITIC_INSTRUCTION = (
 )
 
 _CRITIC_EXAMPLE = (
-    "\n"
-    'Fictional JSON binding: rendered_limit {{"unknown_ref":1,"topic":"launch '
-    'budget"}} requires coverage {{"requirement":"launch '
-    'budget","resolution":"explicit_unknown","unknown_ref":1}}. Use short noun '
-    "labels; unrendered unknowns are missing.\n"
+    "\nFictional absence example: 'This record does not add Tool Alder production "
+    "experience' warrants a documentation limit, never 'no Tool Alder experience'. "
+    "Missing claim assessments or coverage still reject.\n"
 )
 
 _REVISER_INSTRUCTION = (
