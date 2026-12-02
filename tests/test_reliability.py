@@ -216,5 +216,5 @@ def test_cache_service_without_cachetools_is_safe():
 def test_professional_prompt_requires_complete_multipart_answers():
     prompt = GENERATE_SYSTEM_PROMPTS[AgentCategory.PROFESSIONAL]
 
-    assert PROMPT_VERSIONS["generate_professional"] == "3.46"
+    assert PROMPT_VERSIONS["generate_professional"] == "3.47"
     assert "Answer every supported part of the latest request" in prompt

@@ -232,7 +232,7 @@ def test_prompt_is_compact_and_generator_verifier_share_skills_ontology():
     assert _EVIDENCE_RULE in prompt  # Existing evidence boundaries retained verbatim.
     assert _SKILLS_AND_TOOLS_RULE in prompt
     assert _SKILLS_AND_TOOLS_RULE in VERIFY_GROUNDING_PROMPT.messages[0].prompt.template
-    assert "technology names alone are not capabilities" in (
+    assert "Technologies support capabilities, never substitute for them" in (
         VERIFY_GROUNDING_PROMPT.messages[0].prompt.template
     )
     assert "third person" in prompt
