@@ -1,3 +1,5 @@
+from tests.review_fixtures import structured_sdk_response
+
 """Captured release failures, with independent SDK-budget and scope controls."""
 
 import json
@@ -16,6 +18,7 @@ from app.services.evidence_policy import (
     prepare_evidence,
 )
 from scripts.run_eval import check_facts
+from tests.review_fixtures import captured_critic_report, critic_report
 
 FIXTURE = json.loads(Path("tests/fixtures/grounding_scope_failures.json").read_text())
 CASES = {c["id"]: c for c in FIXTURE["cases"]}
@@ -58,7 +61,16 @@ def sdk(monkeypatch, responses):
     llm._max_output_tokens = 750
     llm._thinking_budget = None
     llm._thinking_level = "low"
-    generate = Mock(side_effect=[SimpleNamespace(parsed=r, text="") for r in responses])
+    generate = Mock(
+        side_effect=[
+            structured_sdk_response(
+                captured_critic_report(r).model_dump()
+                if isinstance(r, dict) and "is_grounded" in r
+                else r
+            )
+            for r in responses
+        ]
+    )
     llm._client = SimpleNamespace(models=SimpleNamespace(generate_content=generate))
     monkeypatch.setattr(nodes, "_get_llm", lambda **kwargs: llm)
     return generate
@@ -71,7 +83,10 @@ def test_actual_separate_project_repair_survives_and_is_independently_verified(
     c = CASES[cid]
     repaired = response(c, 5)["answer"]
     assert not constraint_failures(repaired, docs(c), c["question"])
-    generate = sdk(monkeypatch, [response(c, 4), response(c, 5), {"is_grounded": True}])
+    generate = sdk(
+        monkeypatch,
+        [response(c, 4), response(c, 5), critic_report(is_grounded=True).model_dump()],
+    )
     result = nodes.verify_grounding_node(state(c))
     assert result["grounding_checked"]
     if cid == "recruiter-sda-05-t2":
@@ -96,10 +111,17 @@ def test_actual_topic_introduction_does_not_hide_the_local_migration_role(monkey
     c = CASES["recruiter-sde-01-t1"]
     correction = response(c, 4)["corrected_answer"]
     assert not constraint_failures(correction, docs(c), c["question"])
-    generate = sdk(monkeypatch, [response(c, 4), {"is_grounded": True}])
+    generate = sdk(
+        monkeypatch,
+        [
+            response(c, 4),
+            {"answer": correction},
+            critic_report(is_grounded=True).model_dump(),
+        ],
+    )
     result = nodes.verify_grounding_node(state(c))
     assert result["grounding_checked"] and result["answer"].startswith(correction)
-    assert generate.call_count == 2
+    assert generate.call_count == 3
     for bad in [
         correction.replace("Global Data Analyst", "Head of Data"),
         "Regarding the Google Cloud migration, Bolaji migrated 10+ TB within a single quarter. His CV lists Global Data Analyst.",
@@ -127,7 +149,11 @@ def test_actual_spark_absence_claim_is_repaired_into_a_documentation_boundary(
     repaired = "Bolaji has never used Kafka. Personal production deployment of Spark Structured Streaming is not documented, and no named production project proves that deployment."
     generate = sdk(
         monkeypatch,
-        [response(c, 4), {"answer": repaired, "confidence": 1}, {"is_grounded": True}],
+        [
+            response(c, 4),
+            {"answer": repaired, "confidence": 1},
+            critic_report(is_grounded=True).model_dump(),
+        ],
     )
     result = nodes.verify_grounding_node(state(c))
     assert result["grounding_checked"] and result["answer"] == repaired
@@ -171,8 +197,10 @@ def test_actual_french_second_correction_needs_a_third_independent_approval(
         monkeypatch,
         [
             response(c, 4),
-            response(c, 5),
-            {"is_grounded": grounded, "addresses_question": on_topic},
+            {"answer": response(c, 5)["corrected_answer"]},
+            critic_report(
+                is_grounded=grounded, addresses_question=on_topic
+            ).model_dump(),
         ],
     )
     result = nodes.verify_grounding_node(state(c))
@@ -187,7 +215,9 @@ def test_actual_french_second_correction_needs_a_third_independent_approval(
 
 
 @pytest.mark.parametrize("mutation", ["empty", "unchanged", "whitespace", "invalid"])
-def test_unapproved_second_correction_cannot_spend_an_extra_call(monkeypatch, mutation):
+def test_empty_unchanged_or_invalid_editor_output_cannot_escape_final_gate(
+    monkeypatch, mutation
+):
     c = CASES["skill-003-fr"]
     second = dict(response(c, 5))
     second["corrected_answer"] = {
@@ -196,9 +226,18 @@ def test_unapproved_second_correction_cannot_spend_an_extra_call(monkeypatch, mu
         "whitespace": response(c, 4)["corrected_answer"].replace(" ", "  "),
         "invalid": "Bolaji has never used Spark Structured Streaming.",
     }[mutation]
-    generate = sdk(monkeypatch, [response(c, 4), second])
+    generate = sdk(
+        monkeypatch,
+        [
+            response(c, 4),
+            {"answer": second["corrected_answer"]},
+            critic_report(is_grounded=False).model_dump(),
+        ],
+    )
     result = nodes.verify_grounding_node(state(c))
-    assert not result["grounding_checked"] and generate.call_count == 2
+    assert not result["grounding_checked"]
+    assert generate.call_count == (3 if mutation in {"unchanged", "whitespace"} else 2)
+    assert result["reasoning_steps"][-1].action == "withheld"
 
 
 def test_parse_recovery_consumes_the_spare_verifier_call(monkeypatch):
@@ -209,7 +248,7 @@ def test_parse_recovery_consumes_the_spare_verifier_call(monkeypatch):
         [SimpleNamespace(parsed=None, text="not JSON"), *list(original)]
     )
     result = nodes.verify_grounding_node(state(c))
-    assert not result["grounding_checked"] and generate.call_count == 3
+    assert not result["grounding_checked"] and generate.call_count == 2
 
 
 def test_unconfirmed_pronoun_and_other_tool_never_borrow_kafka_non_use():
@@ -247,7 +286,15 @@ def test_captured_scope_phrasing_retains_exact_final_independent_verification(
     responses = [response(c, 4)]
     if cid == "recruiter-hda-01-t1":
         assert not constraint_failures(response(c, 5)["answer"], docs(c), c["question"])
-        responses += [response(c, 5), {"is_grounded": True}]
+        responses += [
+            response(c, 5),
+            critic_report(
+                checked_limits=(
+                    ("manager layers and direct-report counts", 1),
+                    ("clinical-domain leadership", 2),
+                )
+            ),
+        ]
     generate = sdk(monkeypatch, responses)
     result = nodes.verify_grounding_node(state(c))
     assert result["grounding_checked"]

@@ -98,9 +98,8 @@ class TestIdentityIntent:
 class TestInstructionEchoDetector:
     def test_detects_verbatim_prompt_echo(self):
         leaked = (
-            "You are iBola, Bolaji's AI assistant. The user asked something "
-            "outside your scope. Politely decline in 1-2 sentences. MATCH THE "
-            "USER'S LANGUAGE."
+            "Say briefly and kindly that you only cover Bolaji's professional "
+            "profile. Offer one or two concrete topics: experience, projects, skills."
         )
         assert answer_echoes_prompt(leaked)
 

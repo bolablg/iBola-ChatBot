@@ -1,0 +1,303 @@
+"""KB-only review and minimal revision using the existing Gemini adapter.
+
+The critic cannot edit an answer. The caller owns the shared SDK budget and
+must obtain a new critic approval after normalizing any revision.
+"""
+
+import hashlib
+import json
+
+from app.graph.prompts import (
+    CRITIC_PROMPT,
+    DOCUMENTATION_LIMIT_TEMPLATES,
+    QUESTION_COVERAGE_INSTRUCTION,
+    REVISER_PROMPT,
+    format_data_prompt,
+)
+from app.graph.state import (
+    MAX_CRITIC_ISSUES,
+    CriticReport,
+    GeneratedAnswer,
+    RenderedLimit,
+)
+
+
+def render_unknown_details(answer, topics, language):
+    """Render model topic labels as data in a single server-owned sentence."""
+    if not topics:
+        return answer, ()
+    french = language == "French"
+    labels = [f"« {topic} »" if french else f"“{topic}”" for topic in topics]
+    conjunction = " et " if french else " and "
+    detail = (
+        conjunction.join((", ".join(labels[:-1]), labels[-1]))
+        if len(labels) > 1
+        else labels[0]
+    )
+    sentence = DOCUMENTATION_LIMIT_TEMPLATES["fr" if french else "en"].format(
+        detail=detail
+    )
+    candidate = "\n\n".join(filter(None, (answer, sentence)))
+    return candidate, tuple(RenderedLimit(sentence, topic) for topic in topics)
+
+
+def _coverage_identity(limit):
+    return (
+        limit.topic
+        or "documentation boundary "
+        + hashlib.sha256(limit.sentence.encode()).hexdigest()[:12]
+    )
+
+
+def _active_rendered_limits(answer, rendered_limits):
+    paragraphs = answer.split("\n\n")
+    limits = tuple(
+        limit
+        for limit in rendered_limits
+        if limit.sentence in answer
+        and (
+            not limit.topic
+            or any(
+                part == limit.sentence
+                or part.startswith((limit.sentence + " ", limit.sentence + "\n"))
+                for part in paragraphs
+            )
+        )
+    )
+    if any(limit.topic and limit not in limits for limit in rendered_limits):
+        raise ValueError(
+            "A generated uncertainty statement is absent from the candidate"
+        )
+    return limits
+
+
+class KnowledgeBaseCritic:
+    """Assess the exact candidate against one immutable evidence context."""
+
+    def __init__(self, llm, context: str, evidence_count: int):
+        self._model = llm.with_structured_output(CriticReport)
+        self._context = context
+        self._evidence_count = evidence_count
+
+    def review(
+        self,
+        *,
+        question,
+        answer,
+        original_answer,
+        constraints,
+        requirements=(),
+        rendered_limits=(),
+    ):
+        limits = _active_rendered_limits(answer, rendered_limits)
+        result = self._model.invoke(
+            format_data_prompt(
+                CRITIC_PROMPT,
+                question=question,
+                context=self._context,
+                answer=answer,
+                original_answer=original_answer if original_answer != answer else "",
+                constraint_failures=constraints,
+                rendered_limits=json.dumps(
+                    [
+                        (
+                            {
+                                "unknown_ref": i,
+                                "coverage_requirement": _coverage_identity(limit),
+                                "assessment_identity": {
+                                    "claim": limit.sentence,
+                                    "kind": "evidence_limit",
+                                    "unknown_ref": i,
+                                },
+                                "topic": limit.topic,
+                                "sentence": limit.sentence,
+                            }
+                            if not limit.topic
+                            else {
+                                "unknown_ref": i,
+                                "topic": limit.topic,
+                                "coverage_requirement": limit.topic,
+                                "assessment_identity": {
+                                    "claim": DOCUMENTATION_LIMIT_TEMPLATES["en"].format(
+                                        detail=limit.topic
+                                    ),
+                                    "kind": "evidence_limit",
+                                    "unknown_ref": i,
+                                },
+                                "rendered_sentence": limit.sentence,
+                            }
+                        )
+                        for i, limit in enumerate(limits, 1)
+                    ],
+                    ensure_ascii=False,
+                ),
+                requirements=(
+                    json.dumps(list(requirements), ensure_ascii=False)
+                    if requirements
+                    else QUESTION_COVERAGE_INSTRUCTION
+                ),
+            )
+        )
+        if not isinstance(result, CriticReport):
+            raise ValueError("Critic returned an invalid report")
+        # Validate every reference, including references in rejected claims.
+        if any(
+            ref < 1 or ref > self._evidence_count
+            for claim in result.claims
+            for ref in claim.evidence_refs
+        ):
+            raise ValueError("Critic referenced evidence outside this review")
+        # Names are exact after surrounding-whitespace removal, case sensitive.
+        labels = [row.requirement.strip() for row in result.question_coverage]
+        if not all(labels) or len(labels) != len(set(labels)):
+            raise ValueError("Invalid or duplicate question requirements")
+        if not set(requirements).issubset(labels):
+            raise ValueError("Final critic dropped a requested requirement")
+        for claim in result.claims:
+            if claim.unknown_ref and (
+                claim.kind != "evidence_limit"
+                or not 1 <= claim.unknown_ref <= len(limits)
+            ):
+                raise ValueError("Invalid rendered limit in claim assessment")
+        approved_refs = {
+            claim.unknown_ref
+            for claim in result.claims
+            if claim.kind == "evidence_limit" and claim.status == "accurate"
+        }
+        verified_refs = set()
+
+        missing = []
+        coverage = []
+        for row in result.question_coverage:
+            if row.resolution == "explicit_unknown":
+                ref = row.unknown_ref
+                limit = limits[ref - 1] if 1 <= ref <= len(limits) else None
+                if (
+                    limit is None
+                    or (
+                        limit.topic
+                        and " ".join(row.requirement.split()).casefold()
+                        != limit.topic.casefold()
+                    )
+                    or ref not in approved_refs
+                ):
+                    missing.append(row.requirement)
+                    coverage.append(
+                        {
+                            **row.model_dump(),
+                            "resolution": "missing",
+                            "unknown_ref": 0,
+                        }
+                    )
+                    continue
+                verified_refs.add(ref)
+            elif row.unknown_ref:
+                raise ValueError("Only unknown resolutions may reference a limit")
+            coverage.append(row.model_dump())
+        unassessed = len(verified_refs) != len(limits)
+        if missing or unassessed:
+            # Keep coverage defects repairable without deleting original issues.
+            issues = list(result.issues)
+            if len(issues) < MAX_CRITIC_ISSUES:
+                issues.append(
+                    "Missing or unassessed rendered uncertainty in question_coverage"
+                )
+            result = CriticReport.model_validate(
+                {
+                    **result.model_dump(),
+                    "is_complete": False,
+                    "question_coverage": coverage,
+                    # Every missing name remains in coverage even when the
+                    # original issue list is full. No original issue is dropped.
+                    "issues": issues,
+                }
+            )
+        return result
+
+    @staticmethod
+    def approves(report: CriticReport) -> bool:
+        if not (
+            report.is_grounded
+            and report.addresses_question
+            and report.is_complete
+            and report.preserves_supported_content
+            and not report.issues
+            and all(row.resolution != "missing" for row in report.question_coverage)
+        ):
+            return False
+        if any(
+            row.resolution == "supported_answer" for row in report.question_coverage
+        ):
+            if not any(claim.kind == "profile_fact" for claim in report.claims):
+                return False
+        material = False
+        for claim in report.claims:
+            if claim.kind == "nonfactual":
+                if claim.status != "not_applicable" or claim.evidence_refs:
+                    return False
+            else:
+                material = True
+                if claim.status != "accurate":
+                    return False
+                if claim.kind == "profile_fact" and not claim.evidence_refs:
+                    return False
+        return material
+
+
+class ResponseReviser:
+    """Edit a rejected draft; its output is never delivery authorization."""
+
+    def __init__(self, llm, context: str):
+        self._model = llm.with_structured_output(GeneratedAnswer)
+        self._context = context
+
+    def revise(
+        self, *, question, answer, report, constraints, language, rendered_limits
+    ):
+        limits = _active_rendered_limits(answer, rendered_limits)
+        policy_labels = {
+            _coverage_identity(limit).casefold()
+            for limit in rendered_limits
+            if not limit.topic
+        }
+        selectable = []
+        for row in report.question_coverage:
+            if row.resolution == "explicit_unknown":
+                if not 1 <= row.unknown_ref <= len(limits):
+                    raise ValueError("Reviser received stale rendered-limit references")
+                if not limits[row.unknown_ref - 1].topic:
+                    continue
+            if " ".join(row.requirement.split()).casefold() not in policy_labels:
+                selectable.append(row.requirement.strip())
+        requirements = tuple(selectable)
+        result = self._model.invoke(
+            format_data_prompt(
+                REVISER_PROMPT,
+                question=question,
+                context=self._context,
+                answer=answer,
+                critique=report.model_dump_json(),
+                constraint_failures=constraints,
+                language=language,
+                numbered_requirements=json.dumps(
+                    [
+                        {"requirement_ref": ref, "requirement": name}
+                        for ref, name in enumerate(requirements, 1)
+                    ],
+                    ensure_ascii=False,
+                ),
+            )
+        )
+        if not isinstance(result, GeneratedAnswer):
+            raise ValueError("Reviser returned an invalid answer")
+        if result.unknown_details or any(
+            ref > len(requirements) for ref in result.unknown_requirement_refs
+        ):
+            raise ValueError("Reviser must select unknowns from the current checklist")
+        return GeneratedAnswer(
+            answer=result.answer,
+            confidence=result.confidence,
+            unknown_details=tuple(
+                requirements[ref - 1] for ref in result.unknown_requirement_refs
+            ),
+        )

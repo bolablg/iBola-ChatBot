@@ -1,3 +1,5 @@
+from tests.review_fixtures import structured_sdk_response
+
 """Captured live failures plus independently authored scope and repair controls."""
 
 import json
@@ -9,9 +11,10 @@ from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import CriticReport, GeneratedAnswer
 from app.services.evidence_policy import constraint_failures, supplement_facets
 from scripts.run_eval import check_facts, load_golden
+from tests.review_fixtures import critic_report
 
 CAPTURES = json.loads(
     (Path(__file__).parent / "fixtures/live_p1_failures.json").read_text()
@@ -71,14 +74,15 @@ def test_incorrect_model_approval_cannot_bypass_scope_checks(case):
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
     invoke.side_effect = [
-        GroundingVerdict(is_grounded=True, corrected_answer=GOOD[case["id"]]),
-        GroundingVerdict(is_grounded=True),
+        critic_report(is_grounded=True),
+        GeneratedAnswer(answer=GOOD[case["id"]]),
+        critic_report(is_grounded=True),
     ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(case, case["delivered_answer"]))
     assert result["answer"] == GOOD[case["id"]]
     assert result["grounding_checked"]
-    assert invoke.call_count == 2
+    assert invoke.call_count == 3
     assert GOOD[case["id"]] in "\n".join(
         str(m.content) for m in invoke.call_args.args[0]
     )
@@ -93,9 +97,9 @@ def test_french_recovery_is_bounded_and_checks_exact_final_text(accepted, initia
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
     invoke.side_effect = [
-        GroundingVerdict(is_grounded=False, corrected_answer=initial),
+        critic_report(is_grounded=False),
         GeneratedAnswer(answer=GOOD[case["id"]], confidence=0.8),
-        GroundingVerdict(is_grounded=accepted),
+        critic_report(is_grounded=accepted),
     ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(case, case["delivered_answer"]))
@@ -122,7 +126,7 @@ def test_incomplete_repair_never_retries_or_passes(repair):
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
     invoke.side_effect = [
-        GroundingVerdict(is_grounded=False),
+        critic_report(is_grounded=False),
         GeneratedAnswer(answer=repair, confidence=0.8),
     ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -318,18 +322,17 @@ def test_provider_budget_includes_malformed_and_transient_retries(first_failure)
         failure = RuntimeError("503 UNAVAILABLE")
     generate.side_effect = [
         failure,
-        SimpleNamespace(parsed={"is_grounded": False, "corrected_answer": ""}, text=""),
-        SimpleNamespace(
-            parsed={"answer": GOOD[case["id"]], "confidence": 0.8}, text=""
-        ),
-        SimpleNamespace(parsed={"is_grounded": True}, text=""),
+        structured_sdk_response(critic_report(is_grounded=False).model_dump()),
+        structured_sdk_response({"answer": GOOD[case["id"]], "confidence": 0.8}),
+        structured_sdk_response(critic_report(is_grounded=True).model_dump()),
     ]
     with (
         patch("app.graph.nodes._get_llm", return_value=llm),
         patch("app.graph.nodes.time.sleep"),
     ):
         result = verify_grounding_node(state(case, case["delivered_answer"]))
-    assert generate.call_count == 3
+    # Either retry consumes the slot needed to both revise and approve.
+    assert generate.call_count == 2
     assert not result["grounding_checked"]
     assert result["answer"] == INSUFFICIENT_EVIDENCE_ANSWERS["fr"]
     assert _grounding_provider_calls.get() is None

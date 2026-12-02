@@ -9,12 +9,13 @@ from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import CriticReport, GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,
     preserve_requested_evidence,
 )
+from tests.review_fixtures import critic_report, reviewed_answer
 
 CAPTURE = json.loads(
     (Path(__file__).parent / "fixtures/answer_delivery_failures.json").read_text()
@@ -67,7 +68,7 @@ def test_exact_delivered_tools_only_proof_restores_its_named_implementation_once
         restored, docs(PIPELINE), PIPELINE["question"], "English"
     ) == (restored, [])
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=True
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -76,7 +77,7 @@ def test_exact_delivered_tools_only_proof_restores_its_named_implementation_once
     actual = llm.with_structured_output.return_value.invoke.call_args.args[0][
         -1
     ].content
-    assert actual.rsplit("Answer to verify:\n", 1)[1] == restored
+    assert reviewed_answer(actual) == restored
 
 
 def test_synthetic_named_warehouse_alternative_does_not_inject_cdc():
@@ -277,16 +278,14 @@ def test_synthetic_unrelated_interview_sentence_does_not_cancel_current_availabi
 def test_falsely_approving_verifier_cannot_bypass_location_boundary(repair_valid):
     repaired = WORK["answer"].replace("en mode present", "à temps plein")
     verifier = Mock()
-    verifier.invoke.return_value = GroundingVerdict(
-        is_grounded=True, corrected_answer=""
-    )
+    verifier.invoke.return_value = critic_report(is_grounded=True)
     repair = Mock()
     repair.invoke.return_value = GeneratedAnswer(
         answer=repaired if repair_valid else WORK["answer"], confidence=0.8
     )
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is GroundingVerdict else repair
+        verifier if schema is CriticReport else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(WORK))

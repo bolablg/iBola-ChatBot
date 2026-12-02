@@ -10,7 +10,7 @@ from langchain_core.documents import Document
 from app.graph.answer_completeness import normalize_metric_omission_attribution
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import GroundingVerdict
+from app.graph.state import CriticReport, GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     documentation_limits,
@@ -18,6 +18,7 @@ from app.services.evidence_policy import (
     preserve_requested_evidence,
 )
 from scripts.run_eval import check_facts, load_golden
+from tests.review_fixtures import critic_report, reviewed_answer
 
 CASES = json.loads(
     (Path(__file__).parent / "fixtures/edcb_release_omissions.json").read_text()
@@ -72,7 +73,7 @@ def test_restored_or_normalized_candidate_needs_independent_verification(
         expected, documents, case["language"]
     )
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=accepted
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -93,7 +94,7 @@ def test_restored_or_normalized_candidate_needs_independent_verification(
         .args[0][-1]
         .content
     )
-    assert submitted.rsplit("Answer to verify:\n", 1)[1] == expected
+    assert reviewed_answer(submitted) == expected
     if not accepted:
         assert result["answer"] == INSUFFICIENT_EVIDENCE_ANSWERS[case["language"]]
 
@@ -170,8 +171,9 @@ def test_changed_correction_is_normalized_then_independently_rechecked(accepted)
     llm = Mock()
     verifier = llm.with_structured_output.return_value.invoke
     verifier.side_effect = [
-        GroundingVerdict(is_grounded=False, corrected_answer=changed),
-        GroundingVerdict(is_grounded=accepted),
+        critic_report(is_grounded=False),
+        GeneratedAnswer(answer=changed),
+        critic_report(is_grounded=accepted),
     ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
@@ -184,13 +186,8 @@ def test_changed_correction_is_normalized_then_independently_rechecked(accepted)
                 "user_language": "en",
             }
         )
-    assert verifier.call_count == 2
-    assert (
-        verifier.call_args_list[1]
-        .args[0][-1]
-        .content.rsplit("Answer to verify:\n", 1)[1]
-        == expected
-    )
+    assert verifier.call_count == 3
+    assert reviewed_answer(verifier.call_args_list[2].args[0][-1].content) == expected
     assert result["grounding_checked"] is accepted
     assert result["answer"] == (
         expected if accepted else INSUFFICIENT_EVIDENCE_ANSWERS["en"]

@@ -27,12 +27,15 @@ class LLMSettings(BaseSettings):
 
     model_name: str = "gemini-3.5-flash-lite"
     default_thinking_level: Literal["minimal", "low", "medium", "high"] = "low"
-    # None selects minimal for the current Flash-Lite family only. Other
+    generation_thinking_level: Optional[Literal["minimal", "low", "medium", "high"]] = (
+        None
+    )
+    # None selects low for the current Flash-Lite family only. Other
     # models retain their default level unless explicitly configured.
     routing_thinking_level: Optional[Literal["minimal", "low", "medium", "high"]] = None
     generation_thinking_budget: int = 256
     verifier_model_name: str = "gemini-3.5-flash-lite"
-    verifier_thinking_level: Literal["minimal", "low", "medium", "high"] = "medium"
+    verifier_thinking_level: Literal["minimal", "low", "medium", "high"] = "low"
     guardrail_temperature: float = 0.0
     grading_temperature: float = 0.0
     rewrite_temperature: float = 0.3
@@ -48,7 +51,13 @@ class LLMSettings(BaseSettings):
             return {
                 "thinking_budget": self.generation_thinking_budget if generation else 0
             }
-        return {"thinking_level": self.default_thinking_level}
+        return {
+            "thinking_level": (
+                self.generation_thinking_level or self.default_thinking_level
+                if generation
+                else self.default_thinking_level
+            )
+        }
 
     def verifier_parameters(self):
         if self.verifier_model_name.startswith("gemini-2.5-"):
@@ -65,7 +74,7 @@ class LLMSettings(BaseSettings):
         level = self.routing_thinking_level
         if level is None:
             level = (
-                "minimal"
+                "low"
                 if self.model_name.startswith("gemini-3.5-flash-lite")
                 else self.default_thinking_level
             )

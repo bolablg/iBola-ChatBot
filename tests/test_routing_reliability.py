@@ -1,3 +1,5 @@
+from tests.review_fixtures import reviewed_answer, structured_sdk_response
+
 """Frozen failures must improve without loosening the accepted assertions."""
 
 import json
@@ -10,7 +12,7 @@ from langchain_core.documents import Document
 
 from app.graph import nodes
 from app.graph.prompts import GUARDRAIL_PROMPT
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import CriticReport, GeneratedAnswer
 from app.services.evidence_policy import (
     _record_limit_subject,
     constraint_failures,
@@ -22,6 +24,7 @@ from app.services.evidence_policy import (
 )
 from app.settings import LLMSettings
 from scripts.run_eval import check_facts, load_golden
+from tests.review_fixtures import critic_report
 
 FIXTURE = json.loads(
     (Path(__file__).parent / "fixtures/routing_reliability_failures.json").read_text()
@@ -147,12 +150,12 @@ def test_exact_missing_or_editorial_detail_requires_bounded_repair_and_final_ver
     assert rule in constraint_failures(case["answer"], docs(case), case["question"])
     assert rule not in constraint_failures(good, docs(case), case["question"])
     verifier = Mock()
-    verifier.invoke.return_value = GroundingVerdict(is_grounded=True)
+    verifier.invoke.return_value = critic_report(is_grounded=True)
     repair = Mock()
     repair.invoke.return_value = GeneratedAnswer(answer=good, confidence=0.9)
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is GroundingVerdict else repair
+        verifier if schema is CriticReport else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = nodes.verify_grounding_node(
@@ -167,12 +170,7 @@ def test_exact_missing_or_editorial_detail_requires_bounded_repair_and_final_ver
         )
     assert result["grounding_checked"] and result["answer"] == good
     assert verifier.invoke.call_count == 2 and repair.invoke.call_count == 1
-    assert (
-        verifier.invoke.call_args.args[0][-1].content.rsplit("Answer to verify:\n", 1)[
-            1
-        ]
-        == good
-    )
+    assert reviewed_answer(verifier.invoke.call_args.args[0][-1].content) == good
 
 
 @pytest.mark.parametrize(
@@ -229,7 +227,7 @@ def test_definition_facet_retains_only_the_named_platform_section():
 @pytest.mark.parametrize(
     "model,configured,expected",
     [
-        ("gemini-3.5-flash-lite", None, {"thinking_level": "minimal"}),
+        ("gemini-3.5-flash-lite", None, {"thinking_level": "low"}),
         ("gemini-3.5-flash-lite", "low", {"thinking_level": "low"}),
         ("gemini-2.5-flash", None, {"thinking_budget": 0}),
         ("gemini-3.8-flash", None, {"thinking_level": "low"}),
@@ -240,14 +238,14 @@ def test_effective_routing_is_model_aware_and_does_not_change_other_thinking(
 ):
     settings = LLMSettings(model_name=model, routing_thinking_level=configured)
     assert settings.routing_parameters() == expected
-    assert settings.verifier_parameters()["thinking_level"] == "medium"
+    assert settings.verifier_parameters()["thinking_level"] == "low"
     if not model.startswith("gemini-2.5"):
         assert settings.thinking_parameters(generation=True) == {
             "thinking_level": "low"
         }
 
 
-def test_real_sdk_boundary_limits_minimal_thinking_to_guard_and_batch_grade(
+def test_real_sdk_boundary_uses_low_guard_and_batch_grade_defaults(
     monkeypatch,
 ):
     replies = [
@@ -263,13 +261,13 @@ def test_real_sdk_boundary_limits_minimal_thinking_to_guard_and_batch_grade(
             "answer": "Bolaji's primary programming language is Python.",
             "confidence": 0.9,
         },
-        {"is_grounded": True, "addresses_question": True},
+        critic_report(is_grounded=True, addresses_question=True).model_dump(),
     ]
     calls = []
 
     def generate_content(**kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(parsed=replies.pop(0), text="")
+        return structured_sdk_response(replies.pop(0))
 
     monkeypatch.setattr(
         "google.genai.Client",
@@ -301,7 +299,7 @@ def test_real_sdk_boundary_limits_minimal_thinking_to_guard_and_batch_grade(
     assert [
         str(c["config"].thinking_config.thinking_level).lower().split(".")[-1]
         for c in calls
-    ] == ["minimal", "minimal", "low", "medium"]
+    ] == ["low", "low", "low", "low"]
     assert [c["config"].max_output_tokens for c in calls] == [750, 750, 2048, 4096]
     assert all(c["config"].temperature is None for c in calls)
     assert "iSheero" not in GUARDRAIL_PROMPT.messages[0].prompt.template
@@ -314,40 +312,47 @@ def test_routing_setting_changes_cache_namespace_and_effective_provenance(monkey
 
     settings = get_settings().model_copy(deep=True)
     monkeypatch.setattr("app.settings.get_settings", lambda: settings)
-    minimal = CacheService._knowledge_namespace()
+    baseline = CacheService._knowledge_namespace()
+    assert runtime_provenance()["routing_thinking_config"] == {"thinking_level": "low"}
+    settings.llm.routing_thinking_level = "minimal"
+    assert CacheService._knowledge_namespace() != baseline
     assert runtime_provenance()["routing_thinking_config"] == {
         "thinking_level": "minimal"
     }
-    settings.llm.routing_thinking_level = "low"
-    assert CacheService._knowledge_namespace() != minimal
     assert runtime_provenance()["generation_thinking_config"] == {
         "thinking_level": "low"
     }
 
 
 @pytest.mark.parametrize(
-    "query,category,score",
+    "query,provider_category,score,expected_category",
     [
-        ("What is Bolaji's role at an unknown organization?", "professional", 95),
-        ("What is tomorrow's weather?", "out_of_scope", 0),
+        (
+            "What is Bolaji's role at an unknown organization?",
+            "professional",
+            95,
+            "professional",
+        ),
+        ("What is tomorrow's weather?", "out_of_scope", 0, "out_of_scope"),
+        ("Who operated that pipeline?", "out_of_scope", 90, "professional"),
+        ("What is tomorrow's weather?", "professional", 15, "out_of_scope"),
     ],
 )
-def test_minimal_guard_preserves_intent_routing_and_request_question(
-    monkeypatch, query, category, score
+def test_low_guard_preserves_intent_routing_and_request_question(
+    monkeypatch, query, provider_category, score, expected_category
 ):
     calls = []
 
     def generate_content(**kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(
-            parsed={
+        return structured_sdk_response(
+            {
                 "score": score,
-                "category": category,
+                "category": provider_category,
                 "reasoning": "Intent classification",
                 "standalone_query": query,
                 "retrieval_query_en": query,
-            },
-            text="",
+            }
         )
 
     monkeypatch.setattr(
@@ -358,12 +363,29 @@ def test_minimal_guard_preserves_intent_routing_and_request_question(
     )
     monkeypatch.setattr(nodes, "_llms", {})
     result = nodes.guardrail_node({"query": query})
-    assert result["category"].value == category
+    assert result["category"].value == expected_category
     assert result["query"] == query
     assert len(calls) == 1
     assert (
-        str(calls[0]["config"].thinking_config.thinking_level)
-        .lower()
-        .endswith("minimal")
+        str(calls[0]["config"].thinking_config.thinking_level).lower().endswith("low")
     )
-    assert "Classify the request's intent" in calls[0]["contents"]
+    assert "Classify the request's intent" in calls[0]["config"].system_instruction
+    assert query in calls[0]["contents"]
+    assert "Classify the request's intent" not in calls[0]["contents"]
+
+
+def test_retrieval_retry_changes_only_the_search_query(monkeypatch):
+    from app.graph.state import QueryRewrite
+
+    question = "Did he have formal decision authority?"
+    resolved = "Did Bolaji have formal decision authority on Project Cedar?"
+    search_query = "Project Cedar leadership and approval documentation"
+    llm = Mock()
+    llm.with_structured_output.return_value.invoke.return_value = QueryRewrite(
+        rewritten_query=search_query
+    )
+    monkeypatch.setattr(nodes, "_get_llm", lambda **kwargs: llm)
+    state = {"query": resolved, "original_query": question}
+    retried = {**state, **nodes.rewrite_query_node(state)}
+    assert retried["rewritten_query"] == search_query
+    assert nodes._verification_scope(retried) == f"{question}\n{resolved}"

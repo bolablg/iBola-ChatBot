@@ -9,9 +9,10 @@ from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import GroundingVerdict
+from app.graph.state import CriticReport, GeneratedAnswer
 from app.services.evidence_policy import constraint_failures
 from scripts.run_eval import check_facts, load_golden
+from tests.review_fixtures import critic_report
 
 CASES = json.loads(
     (Path(__file__).parent / "fixtures/release_scope_corrections.json").read_text()
@@ -26,17 +27,9 @@ def test_actual_release_scope_corrections_require_full_content_reverification(
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
     invoke.side_effect = [
-        GroundingVerdict(
-            is_grounded=False,
-            unsupported_claims=case["observed_unsupported_claims"],
-            corrected_answer=case["corrected_answer"],
-        ),
-        GroundingVerdict(
-            is_grounded=accepted, corrected_answer="Unverified second repair."
-        ),
-        GroundingVerdict(
-            is_grounded=False, corrected_answer="Unverified third repair."
-        ),
+        critic_report(is_grounded=False, issues=case["observed_unsupported_claims"]),
+        GeneratedAnswer(answer=case["corrected_answer"]),
+        critic_report(is_grounded=accepted),
     ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
@@ -49,13 +42,11 @@ def test_actual_release_scope_corrections_require_full_content_reverification(
                 "confidence": 0.9,
             }
         )
-    assert 2 <= invoke.call_count <= 3
-    if accepted:
-        assert invoke.call_count == 2
+    assert invoke.call_count == 3
     assert result["grounding_checked"] is accepted
     assert "Unverified second repair" not in result["answer"]
     recheck = "\n".join(
-        str(message.content) for message in invoke.call_args_list[1].args[0]
+        str(message.content) for message in invoke.call_args_list[2].args[0]
     )
     assert case["corrected_answer"] in recheck
     if accepted:
@@ -71,16 +62,7 @@ def test_actual_release_scope_corrections_require_full_content_reverification(
             },
         )[0]
     else:
-        if invoke.call_count == 3:
-            assert "Unverified second repair." in str(invoke.call_args_list[2].args[0])
-        else:
-            # A mandatory requested-detail constraint can reject the second
-            # draft before spending the spare independent verification call.
-            assert constraint_failures(
-                "Unverified second repair.",
-                [Document(**doc) for doc in case["documents"]],
-                case["question"],
-            )
+        # A final rejection cannot authorize another edit or escape the budget.
         assert "Unverified third repair" not in result["answer"]
         assert result["answer"] == INSUFFICIENT_EVIDENCE_ANSWERS[case["language"]]
         assert result["confidence"] == 0.0

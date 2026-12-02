@@ -9,6 +9,7 @@ from app.graph.answer_completeness import (
     preserve_primary_language,
     preserve_requested_degrees,
 )
+from tests.review_fixtures import critic_report, reviewed_answer
 
 
 @pytest.fixture
@@ -130,13 +131,12 @@ def test_final_verifier_correction_remains_final(
     primary_language_doc, verifier_drops_language
 ):
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import GroundingVerdict
+    from app.graph.state import CriticReport
 
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=not verifier_drops_language,
-        corrected_answer="Advanced SQL." if verifier_drops_language else "",
-        unsupported_claims=["another claim"] if verifier_drops_language else [],
+        issues=["another claim"] if verifier_drops_language else [],
     )
     state = {
         "query": "What are his programming languages?",
@@ -150,7 +150,7 @@ def test_final_verifier_correction_remains_final(
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state)
     messages = llm.with_structured_output.return_value.invoke.call_args_list[0].args[0]
-    answer_to_verify = messages[-1].content.partition("Answer to verify:\n")[2]
+    answer_to_verify = reviewed_answer(messages[-1].content)
     assert "Rust" in answer_to_verify
     if verifier_drops_language:
         assert "Rust" not in result["answer"]
@@ -290,7 +290,7 @@ def test_completion_status_cannot_leak_from_unrecognized_credential_heading(
 
 def test_degree_completion_does_not_override_verifier_correction():
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import GroundingVerdict
+    from app.graph.state import CriticReport
 
     document = Document(
         page_content=(
@@ -300,10 +300,8 @@ def test_degree_completion_does_not_override_verifier_correction():
         metadata={"source": "06_education.txt"},
     )
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
-        is_grounded=False,
-        unsupported_claims=["degree"],
-        corrected_answer="Bolaji's last role was Data Director.",
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
+        is_grounded=False, issues=["degree"]
     )
     state = {
         "query": "What degree does he hold?",

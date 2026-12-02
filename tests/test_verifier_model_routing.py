@@ -1,3 +1,5 @@
+from tests.review_fixtures import structured_sdk_response
+
 """Dedicated verification routing without weakening source or provider-call gates."""
 
 import json
@@ -9,11 +11,13 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph import nodes
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     preserve_requested_evidence,
 )
 from app.settings import LLMSettings
+from tests.review_fixtures import critic_report
 
 
 @pytest.mark.parametrize(
@@ -31,15 +35,17 @@ def test_actual_sdk_routes_verify_repair_and_final_verification(
     )
     good = "Bolaji a été la première embauche data en 2019. L'équipe initiale a atteint 4 personnes. L'équipe est passée de 4 à plus de 14 personnes durant Head of Data, octobre 2022 - mars 2025. Elle a soutenu cinq marchés opérationnels africains. Singapour était uniquement le siège de l'entreprise."
     replies = [
-        {"is_grounded": False, "corrected_answer": ""},
+        critic_report(is_grounded=False).model_dump(),
         {"answer": good, "confidence": 0.8},
-        {"is_grounded": final_grounded, "addresses_question": final_on_topic},
+        critic_report(
+            is_grounded=final_grounded, addresses_question=final_on_topic
+        ).model_dump(),
     ]
     calls = []
 
     def generate_content(**kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(parsed=replies.pop(0), text="")
+        return structured_sdk_response(replies.pop(0))
 
     client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
     monkeypatch.setattr("google.genai.Client", lambda **kwargs: client)
@@ -61,7 +67,7 @@ def test_actual_sdk_routes_verify_repair_and_final_verification(
     for call in (calls[0], calls[2]):
         conf = call["config"]
         assert conf.max_output_tokens == 4096
-        assert str(conf.thinking_config.thinking_level).lower().endswith("medium")
+        assert str(conf.thinking_config.thinking_level).lower().endswith("low")
         assert conf.thinking_config.thinking_budget is None
     assert calls[1]["config"].thinking_config.thinking_budget is None
     assert (
@@ -120,7 +126,7 @@ def test_provenance_records_effective_verifier_settings(monkeypatch, model):
     )
     result = provenance.runtime_provenance()
     assert result["verifier_model"] == model
-    assert result["verifier_thinking_level"] == ("medium" if "3.5" in model else None)
+    assert result["verifier_thinking_level"] == ("low" if "3.5" in model else None)
     assert result["verifier_thinking_budget"] == (0 if "2.5" in model else None)
 
 

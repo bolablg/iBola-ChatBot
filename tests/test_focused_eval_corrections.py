@@ -17,13 +17,14 @@ from app.graph.prompts import (
     REPAIR_GROUNDING_PROMPT,
     VERIFY_GROUNDING_PROMPT,
 )
-from app.graph.state import AgentCategory, GroundingVerdict
+from app.graph.state import AgentCategory, CriticReport, GeneratedAnswer
 from app.services.evidence_policy import (
     _normalize_non_use_reference,
     constraint_failures,
     experience_resolution_failures,
 )
 from scripts.run_eval import load_golden
+from tests.review_fixtures import critic_report, reviewed_answer
 
 ROOT = Path(__file__).resolve().parents[1]
 ANSWER = (
@@ -55,9 +56,11 @@ def test_actual_native_nonuse_reference_preserves_original_final_verification(ap
     assert not experience_resolution_failures(ANSWER, documents, ["Kafka"])
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
-    invoke.return_value = GroundingVerdict(
-        is_grounded=approved, corrected_answer="" if approved else ANSWER
-    )
+    invoke.side_effect = [
+        critic_report(is_grounded=approved),
+        GeneratedAnswer(answer=ANSWER),
+        critic_report(is_grounded=False),
+    ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {
@@ -73,8 +76,8 @@ def test_actual_native_nonuse_reference_preserves_original_final_verification(ap
     assert result.get("answer", ANSWER) == (
         ANSWER if approved else INSUFFICIENT_EVIDENCE_ANSWERS["en"]
     )
-    assert invoke.call_count == (1 if approved else 2)
-    assert invoke.call_args.args[0][-1].content.endswith(ANSWER)
+    assert invoke.call_count == (1 if approved else 3)
+    assert reviewed_answer(invoke.call_args.args[0][-1].content) == ANSWER
 
 
 @pytest.mark.parametrize(
@@ -112,6 +115,7 @@ def test_public_reference_rule_is_consistent_in_all_three_rendered_stages():
     stages = [
         GENERATE_SYSTEM_PROMPTS[AgentCategory.PROFESSIONAL],
         REPAIR_GROUNDING_PROMPT.format_messages(
+            critique="Scripted critique",
             question="Reference?",
             context="Article title known; its URL unknown. Project page known.",
             answer="A collection link was mislabeled as an article.",
@@ -119,6 +123,7 @@ def test_public_reference_rule_is_consistent_in_all_three_rendered_stages():
             constraint_failures="wrong artifact attribution",
         )[0].content,
         VERIFY_GROUNDING_PROMPT.format_messages(
+            original_answer=ANSWER,
             question="Reference?",
             context="Article title known; its URL unknown. Project page known.",
             answer="One valid project link and one wrongly attributed article link.",
@@ -182,14 +187,11 @@ def test_scope_correction_delivery_requires_independent_final_approval(
     last = (
         RuntimeError("verification unavailable")
         if final_verdict == "unavailable"
-        else GroundingVerdict(is_grounded=final_verdict == "approve")
+        else critic_report(is_grounded=final_verdict == "approve")
     )
     invoke.side_effect = [
-        GroundingVerdict(
-            is_grounded=False,
-            unsupported_claims=["unsupported relationship"],
-            corrected_answer=correction,
-        ),
+        critic_report(is_grounded=False, issues=["unsupported relationship"]),
+        GeneratedAnswer(answer=correction),
         last,
     ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -202,9 +204,9 @@ def test_scope_correction_delivery_requires_independent_final_approval(
                 "user_language": "en",
             }
         )
-    assert invoke.call_count == 2
+    assert invoke.call_count == 3
     final_input = invoke.call_args.args[0][-1].content
-    assert final_input.endswith(correction)
+    assert reviewed_answer(final_input) == correction
     assert evidence in final_input
     assert result["grounding_checked"] is (final_verdict == "approve")
     assert result["answer"] == (
@@ -239,7 +241,7 @@ def test_explicit_authority_and_project_proof_are_not_blanket_forbidden(
 ):
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
-    invoke.return_value = GroundingVerdict(is_grounded=True)
+    invoke.return_value = critic_report(is_grounded=True)
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {
@@ -264,9 +266,8 @@ def test_claim_scope_rule_reaches_generation_repair_and_verification():
         assert "explicitly requested comparisons" in system
         assert "necessary context" in system
     verifier = VERIFY_GROUNDING_PROMPT.messages[0].prompt.template
-    assert "set addresses_question=false even when each fact" in verifier
-    assert "Quotation or citation is not an exemption" in verifier
-    assert "requested plural cases" in verifier
+    assert "Check requested scope, material omissions" in verifier
+    assert "The cited passage must support the claim" in verifier
 
 
 @pytest.mark.parametrize(
@@ -282,12 +283,9 @@ def test_grounded_but_wrong_case_topic_still_requires_verified_correction(
         "Project Cedar used IAM; its other access safeguards are not specified."
     )
     invoke.side_effect = [
-        GroundingVerdict(
-            is_grounded=True,
-            addresses_question=False,
-            corrected_answer=correction,
-        ),
-        GroundingVerdict(is_grounded=final_grounded, addresses_question=final_topic),
+        critic_report(is_grounded=True, addresses_question=False),
+        GeneratedAnswer(answer=correction),
+        critic_report(is_grounded=final_grounded, addresses_question=final_topic),
     ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
@@ -303,8 +301,8 @@ def test_grounded_but_wrong_case_topic_still_requires_verified_correction(
                 "user_language": "en",
             }
         )
-    assert invoke.call_count == 2
-    assert invoke.call_args.args[0][-1].content.endswith(correction)
+    assert invoke.call_count == 3
+    assert reviewed_answer(invoke.call_args.args[0][-1].content) == correction
     assert result["grounding_checked"] is accepted
     assert result["answer"] == (
         correction if accepted else INSUFFICIENT_EVIDENCE_ANSWERS["en"]

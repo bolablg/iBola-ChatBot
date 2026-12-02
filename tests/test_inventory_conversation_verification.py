@@ -11,9 +11,10 @@ from langchain_core.documents import Document
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
 from app.graph.service import AgenticRAGService
-from app.graph.state import GroundingVerdict
+from app.graph.state import CriticReport
 from app.services.evidence_policy import prepare_evidence
 from app.services.service_inventory import inventory_followup
+from tests.review_fixtures import critic_report
 
 METHOD = "retrieved_inventory_conversation_coverage"
 FIXTURE = json.loads(
@@ -67,7 +68,7 @@ def test_exact_real_browser_observation_has_fresh_conversational_proof(state):
 def test_modified_covered_observation_cannot_bypass_profile_verification(state, suffix):
     state["answer"] += suffix
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=False
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -95,7 +96,7 @@ def test_forged_or_stale_metadata_cannot_replace_current_history(state, history)
             "relevant_inventory_labels": ["Fake Cloud"],
         }
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=False
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -132,7 +133,7 @@ def test_partial_inventory_names_still_need_independent_verification(state):
     )
     assert "BigQuery" in state["answer"]
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=False
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):

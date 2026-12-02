@@ -3,12 +3,22 @@ Agentic RAG graph state and structured output models.
 All LLM calls that require deterministic parsing use Pydantic structured outputs.
 """
 
+import unicodedata
+from copy import deepcopy
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from langchain_core.documents import Document
-from pydantic import BaseModel, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    StrictStr,
+    field_validator,
+)
 from typing_extensions import TypedDict
 
 # ---------------------------------------------------------------------------
@@ -126,38 +136,182 @@ class GeneratedAnswer(BaseModel):
     confidence: float = Field(
         ge=0.0, le=1.0, default=0.8, description="Confidence in the answer."
     )
+    unknown_details: Tuple[StrictStr, ...] = Field(default=(), max_length=8)
+    unknown_requirement_refs: Tuple[StrictInt, ...] = Field(default=(), max_length=8)
+
+    @field_validator("unknown_requirement_refs")
+    @classmethod
+    def validate_unknown_requirement_refs(cls, values):
+        if any(ref < 1 or ref > 24 for ref in values) or len(set(values)) != len(
+            values
+        ):
+            raise ValueError(
+                "Unknown requirement references must be distinct checklist IDs"
+            )
+        return values
+
+    @field_validator("unknown_details")
+    @classmethod
+    def validate_unknown_details(cls, values):
+        labels = []
+        for value in values:
+            label = " ".join(unicodedata.normalize("NFC", value).split())
+            if (
+                not label
+                or len(label) > 180
+                or label.endswith(".")
+                or not any(char.isalpha() for char in label)
+                or any(
+                    unicodedata.category(char)[0] == "C"
+                    or not (
+                        char.isalnum()
+                        or unicodedata.category(char).startswith("M")
+                        or char in " .,'’()/+#&-"
+                    )
+                    for char in value
+                )
+            ):
+                raise ValueError(
+                    "Unknown details must be short plain-text topic labels"
+                )
+            labels.append(label)
+        if len({label.casefold() for label in labels}) != len(labels):
+            raise ValueError("Unknown topic labels must be distinct")
+        return tuple(labels)
 
 
-class GroundingVerdict(BaseModel):
-    """Structured output for claim-level grounding verification, temperature 0.
+@dataclass(frozen=True)
+class RenderedLimit:
+    sentence: str
+    topic: str = ""
 
-    Fail-closed contract: when the answer states claims the retrieved context
-    does not support, ``is_grounded`` is False, the offending claims are
-    listed, and ``corrected_answer`` restates the answer using only supported
-    claims (or declines when nothing survives).
-    """
 
-    is_grounded: bool = Field(
-        description="True only if every material claim is supported by the context."
+class ClaimAssessment(BaseModel):
+    """One critic finding, bound to numbered evidence in this invocation."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    claim: str = Field(min_length=1, max_length=1200)
+    kind: Literal["profile_fact", "evidence_limit", "nonfactual"]
+    status: Literal[
+        "accurate", "inaccurate", "disputed", "unsupported", "not_applicable"
+    ]
+    evidence_refs: List[StrictInt] = Field(max_length=32)
+    explanation: str = Field(min_length=1, max_length=800)
+    unknown_ref: StrictInt = Field(
+        default=0, description="Reference for an app policy limit only. Otherwise 0."
     )
-    addresses_question: bool = Field(
-        default=True,
-        description=(
-            "True only if the answer addresses the specific entity or metric "
-            "the question asked about (not an adjacent fact)."
-        ),
-    )
-    unsupported_claims: List[str] = Field(
-        default_factory=list,
-        description="Material claims in the answer that the context does not support.",
-    )
-    corrected_answer: str = Field(
-        default="",
-        description=(
-            "The answer rewritten using ONLY supported claims, in the same "
-            "language. Empty when is_grounded is true."
-        ),
-    )
+
+
+class QuestionCoverage(BaseModel):
+    """Semantic verdict for a requested fact or rendered uncertainty."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    requirement: str = Field(min_length=1, max_length=240)
+    resolution: Literal["supported_answer", "explicit_unknown", "missing"]
+    unknown_ref: StrictInt = 0
+
+
+MAX_CRITIC_ISSUES = 32
+
+
+class CriticReport(BaseModel):
+    """Review only. Required strict flags prevent implicit approval."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    is_grounded: StrictBool
+    addresses_question: StrictBool
+    is_complete: StrictBool
+    preserves_supported_content: StrictBool
+    claims: List[ClaimAssessment] = Field(min_length=1, max_length=48)
+    question_coverage: List[QuestionCoverage] = Field(min_length=1, max_length=24)
+    issues: List[str] = Field(max_length=MAX_CRITIC_ISSUES)
+
+    @classmethod
+    def provider_json_schema(cls):
+        """Keep the provider grammar small; enforce all bounds on returned JSON.
+
+        Counted nested arrays can exceed Gemini's grammar state limit. Only
+        size keywords are omitted on the wire. Types, required fields, enums
+        and forbidden extra fields stay in the grammar and local validation.
+        """
+
+        def simplify(schema):
+            result = {
+                key: value
+                for key, value in schema.items()
+                if key not in {"minItems", "maxItems", "minLength", "maxLength"}
+            }
+            # Property and definition names are data, not schema keywords.
+            for key in ("properties", "$defs", "definitions"):
+                if key in result:
+                    result[key] = {
+                        name: simplify(child) for name, child in result[key].items()
+                    }
+            for key in ("items", "additionalProperties"):
+                if isinstance(result.get(key), dict):
+                    result[key] = simplify(result[key])
+            for key in ("anyOf", "allOf", "oneOf", "prefixItems"):
+                if key in result:
+                    result[key] = [simplify(child) for child in result[key]]
+            return result
+
+        from app.graph.prompts import (
+            CRITIC_CLAIM_STATUS_DESCRIPTION,
+            CRITIC_COVERAGE_LABEL_DESCRIPTION,
+            CRITIC_UNKNOWN_REFERENCE_DESCRIPTION,
+        )
+
+        schema = simplify(cls.model_json_schema())
+        label = (
+            schema.get("$defs", {})
+            .get("QuestionCoverage", {})
+            .get("properties", {})
+            .get("requirement")
+        )
+        if label is not None:
+            label["description"] = CRITIC_COVERAGE_LABEL_DESCRIPTION
+        status = (
+            schema.get("$defs", {})
+            .get("ClaimAssessment", {})
+            .get("properties", {})
+            .get("status")
+        )
+        if status is not None:
+            status["description"] = CRITIC_CLAIM_STATUS_DESCRIPTION
+        unknown_ref = (
+            schema.get("$defs", {})
+            .get("ClaimAssessment", {})
+            .get("properties", {})
+            .get("unknown_ref")
+        )
+        if unknown_ref is not None:
+            unknown_ref["description"] = CRITIC_UNKNOWN_REFERENCE_DESCRIPTION
+        claim = schema.get("$defs", {}).get("ClaimAssessment")
+        if claim is not None:
+            branches = []
+            for kind in ("profile_fact", "evidence_limit", "nonfactual"):
+                branch = deepcopy(claim)
+                props = branch["properties"]
+                props["kind"]["enum"] = [kind]
+                props["status"]["enum"] = (
+                    ["not_applicable"]
+                    if kind == "nonfactual"
+                    else ["accurate", "inaccurate", "disputed", "unsupported"]
+                )
+                props["unknown_ref"].pop("default", None)
+                if kind == "evidence_limit":
+                    props["unknown_ref"]["minimum"] = 1
+                else:
+                    props["unknown_ref"]["enum"] = [0]
+                branch["required"] = list(
+                    dict.fromkeys([*branch["required"], "unknown_ref"])
+                )
+                branches.append(branch)
+            schema["$defs"]["ClaimAssessment"] = {"anyOf": branches}
+        return schema
 
 
 class ReasoningStep(BaseModel):
@@ -242,6 +396,7 @@ class WorkflowState(TypedDict, total=False):
     # Generation
     answer: str
     confidence: float
+    unknown_details: Tuple[str, ...]
     # Chunks that actually entered the generation context (post budget+dedup)
     context_documents: List[Document]
     # Claim-level grounding verification (verify_grounding node)

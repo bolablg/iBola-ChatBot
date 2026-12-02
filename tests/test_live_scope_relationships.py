@@ -8,7 +8,7 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import grade_documents_node, verify_grounding_node
-from app.graph.state import BatchGradeResult, GeneratedAnswer, GroundingVerdict
+from app.graph.state import BatchGradeResult, CriticReport, GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,
@@ -17,6 +17,7 @@ from app.services.evidence_policy import (
     supplement_facets,
 )
 from scripts.run_eval import check_facts, load_golden
+from tests.review_fixtures import critic_report, reviewed_answer
 
 CASES = json.loads(
     (Path(__file__).parent / "fixtures/live_scope_relationships.json").read_text()
@@ -78,9 +79,9 @@ def test_wrong_approval_or_unchanged_correction_cannot_release_captured_answer(
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
     invoke.side_effect = [
-        GroundingVerdict(is_grounded=True, corrected_answer=case["answer"]),
+        critic_report(is_grounded=True),
         GeneratedAnswer(answer=GOOD[case["id"]], confidence=0.8),
-        GroundingVerdict(is_grounded=recheck),
+        critic_report(is_grounded=recheck),
     ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
@@ -276,8 +277,9 @@ def test_short_followup_keeps_standalone_production_requirements_in_verification
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
     invoke.side_effect = [
-        GroundingVerdict(is_grounded=True, corrected_answer=GOOD[case["id"]]),
-        GroundingVerdict(is_grounded=True),
+        critic_report(is_grounded=True),
+        GeneratedAnswer(answer=GOOD[case["id"]]),
+        critic_report(is_grounded=True),
     ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
@@ -292,7 +294,7 @@ def test_short_followup_keeps_standalone_production_requirements_in_verification
         )
     assert result["grounding_checked"]
     assert result["answer"] == GOOD[case["id"]]
-    assert invoke.call_count == 2
+    assert invoke.call_count == 3
 
 
 def test_project_stack_reference_requires_immediate_unambiguous_project():
@@ -324,7 +326,7 @@ def test_verification_restoration_language_comes_from_original_user_message():
     from app.graph.nodes import _detect_reply_language
 
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=True
     )
     with (
@@ -699,21 +701,35 @@ def test_actual_published_tools_row_and_missing_setting_recovery():
 
 
 @pytest.mark.parametrize("approved", [True, False])
-def test_missing_setting_recovery_requires_exact_independent_verification(approved):
+@pytest.mark.parametrize("limit_already_present", [True, False])
+def test_missing_setting_recovery_requires_exact_independent_verification(
+    approved, limit_already_present
+):
+    from app.services.evidence_policy import preserve_requested_evidence
+
     docs = [
         Document(
             page_content="He built a MongoDB CDC pipeline through Pub/Sub and Dataflow."
         )
     ]
     weak = "He built a MongoDB CDC pipeline through Pub/Sub and Dataflow."
+    question = "Which streaming tools did he personally operate in production?"
+    if limit_already_present:
+        weak, restored = preserve_requested_evidence(weak, docs, question, "en")
+        assert "requested_personal_production_scope" in restored
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
-        is_grounded=approved
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
+        is_grounded=approved,
+        checked_limits=(
+            (("personal production operation of Pub/Sub and Dataflow", 1),)
+            if approved
+            else ()
+        ),
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {
-                "query": "Which streaming tools did he personally operate in production?",
+                "query": question,
                 "answer": weak,
                 "context_documents": docs,
                 "user_language": "en",
@@ -721,9 +737,12 @@ def test_missing_setting_recovery_requires_exact_independent_verification(approv
         )
     assert result["grounding_checked"] is approved
     if approved:
-        assert "retrieved evidence does not specify whether" in result["answer"]
+        delivered = result.get("answer", weak)
+        assert "retrieved evidence does not specify whether" in delivered
+        submitted = llm.with_structured_output.return_value.invoke.call_args.args[0][-1]
+        assert reviewed_answer(submitted.content) == delivered
         assert not constraint_failures(
-            result["answer"],
+            delivered,
             docs,
             "Which tools did he personally operate in production?",
         )

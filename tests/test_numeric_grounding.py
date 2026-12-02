@@ -8,6 +8,8 @@ import yaml
 from langchain_core.documents import Document
 
 from app.graph.numeric_grounding import preserve_percentage_qualifiers
+from app.graph.state import GeneratedAnswer
+from tests.review_fixtures import critic_report
 
 
 @pytest.fixture
@@ -129,17 +131,18 @@ def test_negated_source_quote_is_not_support(metric, text):
 @pytest.mark.parametrize("model_corrects", [False, True])
 def test_guard_runs_after_both_verifier_outcomes(metric, model_corrects):
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import GroundingVerdict
+    from app.graph.state import CriticReport
 
     draft = "8.5% of tasks were completed."
-    verdict = GroundingVerdict(
+    verdict = critic_report(
         is_grounded=not model_corrects,
-        corrected_answer=draft if model_corrects else "",
-        unsupported_claims=["unqualified percentage"] if model_corrects else [],
+        issues=["unqualified percentage"] if model_corrects else [],
     )
     llm = Mock()
     llm.with_structured_output.return_value.invoke.side_effect = (
-        [verdict, GroundingVerdict(is_grounded=True)] if model_corrects else [verdict]
+        [verdict, GeneratedAnswer(answer=draft), critic_report(is_grounded=True)]
+        if model_corrects
+        else [verdict]
     )
     state = {
         "answer": draft,
@@ -356,13 +359,11 @@ def test_hypothetical_approximation_does_not_establish_support(recommendation_ev
 
 def test_recommendation_qualifier_is_applied_after_grounding(recommendation_evidence):
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import GroundingVerdict
+    from app.graph.state import CriticReport
 
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
-        is_grounded=True,
-        corrected_answer="",
-        unsupported_claims=[],
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
+        is_grounded=True, issues=[]
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(

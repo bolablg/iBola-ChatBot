@@ -1,3 +1,5 @@
+from tests.review_fixtures import reviewed_answer, structured_sdk_response
+
 """Evidence and scope mutations from the November recruiter conversations."""
 
 from pathlib import Path
@@ -8,9 +10,10 @@ from langchain_core.documents import Document
 
 from app.graph.nodes import _grading_snippet, verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import GroundingVerdict
+from app.graph.state import CriticReport, GeneratedAnswer
 from app.services.evidence_policy import constraint_failures, prepare_evidence
 from pipeline.chunker import IntelligentChunker
+from tests.review_fixtures import critic_report
 
 
 @pytest.mark.parametrize(
@@ -126,10 +129,9 @@ def test_chunking_keeps_role_and_project_identity_and_finishes_long_sections():
 def test_bad_verifier_correction_is_rechecked_and_withheld():
     model = Mock()
     model.with_structured_output.return_value.invoke.side_effect = [
-        GroundingVerdict(
-            is_grounded=False, corrected_answer="He invented a new result."
-        ),
-        GroundingVerdict(is_grounded=False),
+        critic_report(is_grounded=False),
+        GeneratedAnswer(answer="He invented a new result."),
+        critic_report(is_grounded=False),
     ]
     state = {
         "answer": "An unsupported result.",
@@ -139,14 +141,14 @@ def test_bad_verifier_correction_is_rechecked_and_withheld():
     }
     with patch("app.graph.nodes._get_llm", return_value=model):
         result = verify_grounding_node(state)
-    assert model.with_structured_output.return_value.invoke.call_count == 2
+    assert model.with_structured_output.return_value.invoke.call_count == 3
     assert not result["grounding_checked"]
     assert "invented" not in result["answer"]
 
 
 def test_boolean_verdict_cannot_override_explicit_authority_constraint():
     model = Mock()
-    model.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    model.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=True
     )
     with patch("app.graph.nodes._get_llm", return_value=model):
@@ -432,15 +434,15 @@ def test_verifier_json_budget_is_separate_from_answer_budget():
     llm._thinking_config.return_value = {"thinking_budget": 0}
     llm._sampling_config.return_value = {"temperature": 0.0}
     for schema, parsed, expected in [
-        (GroundingVerdict, GroundingVerdict(is_grounded=True), 4096),
+        (CriticReport, critic_report(is_grounded=True), 4096),
         (
             GeneratedAnswer,
             GeneratedAnswer(answer="Supported answer.", confidence=1.0),
             2048,
         ),
     ]:
-        llm._client.models.generate_content.return_value = SimpleNamespace(
-            parsed=parsed
+        llm._client.models.generate_content.return_value = structured_sdk_response(
+            parsed
         )
         _StructuredOutput(llm, schema).invoke(["A test question"])
         assert (
@@ -667,10 +669,9 @@ def test_exact_pipeline_restorations_require_final_independent_approval(
     model = Mock()
     invoke = model.with_structured_output.return_value.invoke
     invoke.side_effect = [
-        GroundingVerdict(
-            is_grounded=False, corrected_answer="He built pipeline observability."
-        ),
-        GroundingVerdict(is_grounded=accepted),
+        critic_report(is_grounded=False),
+        GeneratedAnswer(answer="He built pipeline observability."),
+        critic_report(is_grounded=accepted),
     ]
     with patch("app.graph.nodes._get_llm", return_value=model):
         result = verify_grounding_node(
@@ -681,8 +682,8 @@ def test_exact_pipeline_restorations_require_final_independent_approval(
                 "agent_type": "professional",
             }
         )
-    assert invoke.call_count == 2
-    checked = invoke.call_args.args[0][-1].content.rsplit("Answer to verify:\n", 1)[1]
+    assert invoke.call_count == 3
+    checked = reviewed_answer(invoke.call_args.args[0][-1].content)
     assert all('"' + quote + '"' in checked for quote in exact_pipeline_quotes)
     assert result["grounding_checked"] is accepted
     assert result["answer"] == (
@@ -711,8 +712,8 @@ def test_ambiguous_or_interpreted_quotes_are_not_restored(governance_retrieval):
 def test_restoration_does_not_rescue_unrelated_unsupported_claim(governance_retrieval):
     raw, docs = governance_retrieval
     model = Mock()
-    model.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
-        is_grounded=False, unsupported_claims=["Nobel Prize"], corrected_answer=""
+    model.with_structured_output.return_value.invoke.return_value = critic_report(
+        is_grounded=False, issues=["Nobel Prize"]
     )
     with patch("app.graph.nodes._get_llm", return_value=model):
         result = verify_grounding_node(
@@ -732,8 +733,9 @@ def test_restored_correction_is_rechecked_as_delivered(governance_retrieval, acc
     raw, docs = governance_retrieval
     model = Mock()
     model.with_structured_output.return_value.invoke.side_effect = [
-        GroundingVerdict(is_grounded=False, corrected_answer=raw["draft"]),
-        GroundingVerdict(is_grounded=accepted),
+        critic_report(is_grounded=False),
+        GeneratedAnswer(answer=raw["draft"]),
+        critic_report(is_grounded=accepted),
     ]
     with patch("app.graph.nodes._get_llm", return_value=model):
         result = verify_grounding_node(
@@ -748,14 +750,14 @@ def test_restored_correction_is_rechecked_as_delivered(governance_retrieval, acc
     final_prompt = model.with_structured_output.return_value.invoke.call_args.args[0][
         -1
     ].content
-    checked_answer = final_prompt.rsplit("Answer to verify:\n", 1)[1]
+    checked_answer = reviewed_answer(final_prompt)
     assert "IAM permissions" in checked_answer and "Claude" in checked_answer
     assert "data-quality checks" not in checked_answer
     assert "reporting disputes" not in checked_answer
     assert result["answer"] == (
         checked_answer if accepted else INSUFFICIENT_EVIDENCE_ANSWERS["en"]
     )
-    assert model.with_structured_output.return_value.invoke.call_count == 2
+    assert model.with_structured_output.return_value.invoke.call_count == 3
 
 
 @pytest.mark.parametrize(

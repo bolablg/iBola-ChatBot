@@ -3,6 +3,7 @@ PART 3 prompt-harness behaviors: condense-first, language validation,
 public-facts injection, and leak-stripper telemetry.
 """
 
+import re
 from unittest.mock import Mock, patch
 
 import pytest
@@ -15,6 +16,12 @@ from app.graph.nodes import (
     _validate_answer_language,
     condense_query_node,
     generate_node,
+)
+from app.graph.prompts import (
+    CRITIC_PROMPT,
+    GENERATE_SYSTEM_PROMPTS,
+    PROFILE_EVIDENCE_INSTRUCTION,
+    REVISER_PROMPT,
 )
 from app.graph.state import CondensedQuery, GeneratedAnswer
 
@@ -30,6 +37,21 @@ def _mock_structured(result):
     llm = Mock()
     llm.with_structured_output.return_value.invoke.return_value = result
     return llm
+
+
+def test_profile_instructions_stay_within_shared_and_role_budgets():
+    def word_count(text):
+        return len(re.findall(r"[\w'-]+", text))
+
+    assert word_count(PROFILE_EVIDENCE_INSTRUCTION) <= 500
+    prompts = [
+        *GENERATE_SYSTEM_PROMPTS.values(),
+        CRITIC_PROMPT.messages[0].prompt.template,
+        REVISER_PROMPT.messages[0].prompt.template,
+    ]
+    for system in prompts:
+        assert system.count(PROFILE_EVIDENCE_INSTRUCTION) == 1
+        assert word_count(system.removeprefix(PROFILE_EVIDENCE_INSTRUCTION)) <= 300
 
 
 @pytest.fixture
@@ -139,11 +161,11 @@ class TestLanguageValidator:
 
 
 class TestPolicyAsData:
-    def test_generation_prompt_carries_today_and_public_facts(self):
+    def test_generation_prompt_carries_date_and_selected_profile_evidence(self):
         captured = {}
 
         def capture_invoke(messages, **kwargs):
-            captured["prompt"] = " ".join(str(m.content) for m in messages)
+            captured["system"], captured["request"] = (m.content for m in messages)
             return GeneratedAnswer(answer="ok", confidence=0.9)
 
         llm = Mock()
@@ -157,12 +179,12 @@ class TestPolicyAsData:
         }
         with patch("app.graph.nodes._get_llm", return_value=llm):
             generate_node(state)
-        assert "Today's date:" in captured["prompt"]
-        assert "PUBLIC FACTS" in captured["prompt"]
-        assert "What you know about Bolaji:" in captured["prompt"]
-        # Missing evidence stays specific and respects requests for no outreach.
-        assert "Contact is optional" in captured["prompt"]
-        assert "answer every supported part" in captured["prompt"]
+        assert "Today's date:" in captured["request"]
+        assert "Selected knowledge base passages:" in captured["request"]
+        assert "Little Rock" in captured["request"]
+        assert "Little Rock" not in captured["system"]
+        assert "only factual evidence" in captured["system"]
+        assert "when the visitor declines outreach" in captured["system"]
 
     @pytest.mark.parametrize(
         "publications",

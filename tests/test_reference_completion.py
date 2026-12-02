@@ -10,7 +10,7 @@ import yaml
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GroundingVerdict
+from app.graph.state import CriticReport, GeneratedAnswer
 from app.services.evidence_policy import (
     _record_limit_subject,
     constraint_failures,
@@ -19,6 +19,7 @@ from app.services.evidence_policy import (
     preserve_requested_evidence,
 )
 from scripts.run_eval import check_facts
+from tests.review_fixtures import captured_critic_report, critic_report, reviewed_answer
 
 FIXTURE = json.loads(
     (Path(__file__).parent / "fixtures/reference_completion_failures.json").read_text()
@@ -84,23 +85,22 @@ def test_exact_valid_verdict_correction_is_rechecked_without_unnecessary_repair(
         )
     verifier = Mock()
     verifier.invoke.side_effect = [
-        GroundingVerdict(**first),
-        GroundingVerdict(is_grounded=True),
+        captured_critic_report(first),
+        GeneratedAnswer(answer=corrected),
+        critic_report(is_grounded=True),
     ]
     llm = Mock()
     llm.with_structured_output.return_value = verifier
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(PIPELINE, initial))
     assert result["grounding_checked"] and result["answer"].startswith(corrected)
-    assert verifier.invoke.call_count == 2
-    assert all(
-        call.args[0] is GroundingVerdict
-        for call in llm.with_structured_output.call_args_list
-    )
+    assert verifier.invoke.call_count == 3
+    assert [call.args[0] for call in llm.with_structured_output.call_args_list] == [
+        CriticReport,
+        GeneratedAnswer,
+    ]
     assert (
-        verifier.invoke.call_args.args[0][-1].content.rsplit("Answer to verify:\n", 1)[
-            1
-        ]
+        reviewed_answer(verifier.invoke.call_args.args[0][-1].content)
         == result["answer"]
     )
 
@@ -293,21 +293,19 @@ def test_exact_url_can_be_followed_by_sentence_punctuation_without_losing_idempo
 @pytest.mark.parametrize("accepted", [True, False])
 def test_restored_reference_requires_verification_of_the_actual_final_text(accepted):
     verifier = Mock()
-    verifier.invoke.return_value = GroundingVerdict(is_grounded=accepted)
+    verifier.invoke.return_value = critic_report(is_grounded=accepted)
     repair = Mock()
     repair.invoke.side_effect = ValueError("Synthetic repair failure")
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is GroundingVerdict else repair
+        verifier if schema is CriticReport else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(LINK, LINK["answer"]))
     if accepted:
         assert result["grounding_checked"] and URL in result["answer"]
         assert (
-            verifier.invoke.call_args.args[0][-1].content.rsplit(
-                "Answer to verify:\n", 1
-            )[1]
+            reviewed_answer(verifier.invoke.call_args.args[0][-1].content)
             == result["answer"]
         )
     else:

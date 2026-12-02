@@ -8,12 +8,13 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GroundingVerdict
+from app.graph.state import CriticReport
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,
     preserve_requested_evidence,
 )
+from tests.review_fixtures import critic_report, reviewed_answer
 
 FIXTURE = json.loads(
     (
@@ -149,12 +150,12 @@ def test_actual_omission_stays_within_existing_restoration_bound():
 @pytest.mark.parametrize("accepted", [True, False])
 def test_actual_final_restored_text_requires_independent_verification(accepted):
     verifier = Mock()
-    verifier.invoke.return_value = GroundingVerdict(is_grounded=accepted)
+    verifier.invoke.return_value = critic_report(is_grounded=accepted)
     repair = Mock()
     repair.invoke.side_effect = ValueError("Synthetic repair failure")
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is GroundingVerdict else repair
+        verifier if schema is CriticReport else repair
     )
     state = {
         "query": CASE["question"],
@@ -169,9 +170,7 @@ def test_actual_final_restored_text_requires_independent_verification(accepted):
     if accepted:
         assert result["grounding_checked"]
         final = result["answer"]
-        actual = verifier.invoke.call_args.args[0][-1].content.rsplit(
-            "Answer to verify:\n", 1
-        )[1]
+        actual = reviewed_answer(verifier.invoke.call_args.args[0][-1].content)
         assert actual == final and "Singapour" in final
         assert verifier.invoke.call_count == 1
     else:

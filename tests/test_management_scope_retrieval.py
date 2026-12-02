@@ -13,7 +13,7 @@ from app.graph.nodes import (
     retrieve_node,
     verify_grounding_node,
 )
-from app.graph.state import BatchGradeResult, GroundingVerdict
+from app.graph.state import BatchGradeResult, CriticReport
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,
@@ -21,6 +21,7 @@ from app.services.evidence_policy import (
     supplement_facets,
 )
 from pipeline.chunker import IntelligentChunker
+from tests.review_fixtures import critic_report
 
 ROOT = Path(__file__).resolve().parents[1]
 CASE = json.loads(
@@ -171,7 +172,7 @@ def test_wrong_section_and_unrelated_question_do_not_protect_organizational_sour
 
 def test_unsupported_frozen_claim_still_needs_independent_verification():
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=False
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):

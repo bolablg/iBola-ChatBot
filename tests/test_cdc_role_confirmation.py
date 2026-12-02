@@ -8,9 +8,10 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import CriticReport, GeneratedAnswer
 from app.services.evidence_policy import constraint_failures, prepare_evidence
 from pipeline.chunker import IntelligentChunker
+from tests.review_fixtures import critic_report, reviewed_answer
 
 SOURCE = "20_owner_confirmed_production_scope.txt"
 RULE = "cdc_role_attribution_requires_direct_evidence"
@@ -107,7 +108,7 @@ def test_ineligible_role_evidence_cannot_replace_owner_confirmation(kind):
 
 def test_confirmed_answer_still_receives_independent_grounding(current_docs):
     verifier = Mock()
-    verifier.invoke.return_value = GroundingVerdict(is_grounded=True)
+    verifier.invoke.return_value = critic_report(is_grounded=True)
     llm = Mock()
     llm.with_structured_output.return_value = verifier
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -115,7 +116,7 @@ def test_confirmed_answer_still_receives_independent_grounding(current_docs):
     assert result["grounding_checked"]
     assert result.get("answer", CONFIRMED) == CONFIRMED
     assert verifier.invoke.call_count == 1
-    assert verifier.invoke.call_args.args[0][-1].content.endswith(CONFIRMED)
+    assert reviewed_answer(verifier.invoke.call_args.args[0][-1].content) == CONFIRMED
 
 
 @pytest.mark.parametrize(
@@ -130,14 +131,12 @@ def test_role_period_does_not_bypass_verifier_rejection_of_project_overclaims(
     overclaim, current_docs
 ):
     verifier = Mock()
-    verifier.invoke.return_value = GroundingVerdict(
-        is_grounded=False, unsupported_claims=[overclaim], corrected_answer=""
-    )
+    verifier.invoke.return_value = critic_report(is_grounded=False, issues=[overclaim])
     repair = Mock()
     repair.invoke.return_value = GeneratedAnswer(answer="", confidence=0.0)
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is GroundingVerdict else repair
+        verifier if schema is CriticReport else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(CONFIRMED + " " + overclaim, current_docs))

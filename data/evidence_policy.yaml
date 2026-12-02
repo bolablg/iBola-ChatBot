@@ -45,6 +45,7 @@ assertion_rules:
   clause_support: true
   local_negation: true
 - id: budget_authority_requires_direct_evidence
+  description: A cost-reduction metric does not establish budget ownership or approval authority; each requires retrieved evidence of that responsibility.
   answer_pattern: (?i)(?:budget (?:authority|ownership|approval)|(?:department|operating|multi.year) budget|approval
     authority)|(?i:(?:autorite|responsabilite|approbation) (?:du |de )?budget|budget (?:departemental|pluriannuel|de
     fonctionnement))
@@ -59,6 +60,7 @@ assertion_rules:
     (?:authority|ownership|approval)|(?:department|operating|multi.year) budget|approval authority|(?:autorite|responsabilite|approbation)
     (?:du |de )?budget|budget (?:departemental|pluriannuel|de fonctionnement))\s*:\s*(?:yes|confirmed))
 - id: non_use_requires_explicit_negative_evidence
+  description: An explicit non-use claim requires a same-tool source confirming absence of use. Missing documentation supports only a documentation limit.
   resolve_confirmed_non_use_reference: true
   answer_pattern: (?i)(?:has (?:not|never) (?:directly )?(?:used|worked with)|never used|no (?:(?:personal|direct) )?production
     experience (?:with|in))\s+[^.;,]+|(?i:(?:n'a (?:jamais|pas) (?:directement )?utilise|aucune experience
@@ -172,6 +174,31 @@ metric_constraints:
   - (?i)(?:six|6)\s+(?:AI\s+)?use cases\s+(?:were|are|have been)\s+(?:implemented|completed|deployed)
   - '(?i)(?:completed|deployed|delivered)\s+(?:all\s+)?(?:six|6)\s+(?:(?:AI|strategic|high.priority)\s+)?(?:use cases|initiatives|implementations)'
 facets:
+- id: main_professional_capabilities
+  match_each_query_line: true
+  query_pattern: '(?is)\A\s*(?:what\s+(?:are|is)|which|describe|list|summarize|tell me about|quelles?\s+sont|decris|presente)\s+(?:(?:Bolaji(?:[\x27’]s)?|his|ses|the|les|main|key|core|professional|technical|principales|professionnelles|techniques|de)\s+){0,7}(?:skills?|competenc\w*|capabilit\w*)(?:\s+(?:professionnelles|techniques|principales))?(?:\s+(?:and\s+competenc\w*|de\s+Bolaji))?\s*[?.!]*\s*\Z'
+  terms: capabilities architecture pipelines warehouses automation applications
+  sources: [05_skills_and_tools.txt]
+  section_pattern: '^MAIN PROFESSIONAL CAPABILITIES, IN EDITORIAL ORDER:$'
+  support_pattern: 'five main capabilities are:'
+  retain_for_query: true
+- id: metrics_reconciliation_access
+  query_pattern: '(?is)(?=.*(?:metric|KPI|governance|metrique))(?=.*(?:reconcil|conflict|definition|reporting needs))(?=.*(?:access|permission|safeguard))'
+  query_scope:
+    subject_pattern: '(?i)metric|KPI|governance|metrique'
+    detail_pattern: '(?i)access|permission|safeguard'
+    competing_subject_pattern: '(?i)MongoDB|\bCDC\b|Data Hub|self.service'
+  terms: metrics definitions reconciliation governance IAM access
+  sources: [90_website_canon_llms_full.txt]
+  section_pattern: '^Enterprise metrics governance & AI-ready semantic layer$'
+  support_pattern: 'existing Google Cloud IAM permissions'
+  retain_for_query: true
+  single_case_context:
+    query_pattern: '(?i)\b(?:one|single|un|seul)\s+(?:(?:documented|documente|concrete|concret|specific|precis)\s+)?(?:case|example|cas|exemple)\b'
+    comparison_pattern: '(?i)\b(?:compar\w*|contrast\w*|both|deux|plusieurs|multiple|two|cases|examples)\b'
+    exclude:
+    - sources: [13_gozem_internal_projects.txt, 10_apps_and_projects.txt, 90_website_canon_llms_full.txt]
+      section_pattern: '(?i)^Gozem Data Hub\b'
 - id: platform_definition_adoption_scope
   query_pattern: '(?i)(?:what(?: is|\x27s)|define|describe|qu.est.ce\s+que|c.est quoi|presente|decris)\s+(?:(?:the|le|la)\s+)?(?:Gozem\s+)?Data\s+Hub\b'
   terms: Gozem Data Hub central platform adoption people operational analytics governance
@@ -532,11 +559,15 @@ required_limits:
   query_pattern: (?i)(?:comparison (?:method|methodology)|methode de comparaison|measurement method)
   target_pattern: (?:method|comparison|methode|comparaison|methodologie)
 - id: on_call_willingness_unknown
+  description: Interest in hands-on work or an individual-contributor role does not establish willingness to take on-call duties. Keep that requested willingness explicitly unconfirmed without inferring refusal.
+  restore_limit:
+    en: on-call willingness
+    fr: la disponibilité pour les astreintes
   sources:
   - 00_identity.txt
   - 16_current_status.txt
-  query_pattern: (?i)\bon.call\b
-  target_pattern: on.call|production support
+  query_pattern: (?i)\bon.call\b|\bastreintes?\b
+  target_pattern: on.call|production support|astreintes?
 - id: production_on_call_scope_unknown
   description: Personal production design and operation do not establish on-call responsibility. Retain the retrieved record's explicit limitation without inferring willingness, refusal, rotation, response times or an uptime guarantee.
   sources: [20_owner_confirmed_production_scope.txt, 21_production_service_inventory.txt]
@@ -605,8 +636,8 @@ required_details:
   support_pattern: 'designed the operating model for the data function across Analytics, Data Engineering, and Data Science'
   query_pattern: '(?s).*'
   claim_subject_pattern: '(?i)\b(?:Bolaji|he|his|il|son|ses)\b'
-  claim_pattern: '(?i)(?:(?:for|within)\s+the\s+data function,?\s+(?:\w+\s+){0,12}?)?(?:(?:company.wide|enterprise.wide|organization.wide|organization|whole.company)\s+)?(?:(?:multiple|several|many|numerous|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)(?:\s+(?:distinct|different|separate))?\s+)?\boperating models?\b(?:,[ \t]*role charters,[ \t]*and[ \t]+competency frameworks)?(?:\s+(?:for|of)\s+the\s+data function)?'
-  answer_pattern: '(?is)\A(?!.*(?:company.wide|enterprise.wide|organization.wide|whole company))(?!.*\b(?:multiple|several|many|numerous|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)(?:\s+(?:distinct|different|separate))?\s+operating models\b)(?=.*(?:operating models?(?:,[ \t]*role charters,[ \t]*and[ \t]+competency frameworks)?\s+(?:for|of)\s+the\s+data function|(?:for|within)\s+the\s+data function[^.!?;\n]{0,100}operating models?\b))'
+  claim_pattern: '(?i)(?:(?:(?:company.wide|enterprise.wide|organization.wide|whole.company)\s+)?(?:the\s+)?data function[\x27’]s\s+(?:(?:company.wide|enterprise.wide|organization.wide|whole.company)\s+)?operating model\b|(?:(?:for|within)\s+the\s+data function,?\s+(?:\w+\s+){0,12}?)?(?:(?:company.wide|enterprise.wide|organization.wide|organization|whole.company)\s+)?(?:(?:multiple|several|many|numerous|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)(?:\s+(?:distinct|different|separate))?\s+)?\boperating models?\b(?:,[ \t]*role charters,[ \t]*and[ \t]+competency frameworks)?(?:(?:,?\s+(?:specifically|solely|exclusively|only))?\s+(?:for|of)\s+the\s+data function)?)(?:\s+(?:for|across|throughout)\s+(?:the\s+)?(?:(?:whole|entire)\s+)?(?:company|organization|enterprise))?'
+  answer_pattern: '(?is)\A(?!.*(?:for|across|throughout)\s+(?:the\s+)?(?:(?:whole|entire)\s+)?(?:company|organization|enterprise))(?!.*(?:company.wide|enterprise.wide|organization.wide|whole company))(?!.*\b(?:multiple|several|many|numerous|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)(?:\s+(?:distinct|different|separate))?\s+operating models\b)(?=.*(?:operating models?(?:,[ \t]*role charters,[ \t]*and[ \t]+competency frameworks)?(?:,?\s+(?:specifically|solely|exclusively|only))?\s+(?:for|of)\s+the\s+data function|(?:for|within)\s+the\s+data function[^.!?;\n]{0,100}operating models?\b|data function[\x27’]s\s+operating model\b))'
   restore_quote:
     language: en
     label: Data-function responsibility
@@ -964,9 +995,9 @@ request_scopes:
     rintio: '(?i)\bRintio\b'
     mongo_cdc: '(?i)\bMongoDB\s+CDC\b|\bCDC\s+pipeline\b'
   project_item_separator_pattern: '(?i)(?:,\s*(?:(?:and|et)\s+)?|\s+(?:and|et)\s+)(?:an?\s+)?(?=(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|Apache\s+NiFi|NiFi|Lakeflow)\b)'
-  project_predicate_separator_pattern: '(?i)\s+and\s+(?=(?:(?:he|Bolaji)\s+)?personally\s+(?:designed|operated|used|deployed)\b)'
+  project_predicate_separator_pattern: '(?i)(?:\s+and\s+|,\s*(?:and\s+)?)(?=(?:(?:he|Bolaji)\s+)?(?:personally\s+(?:designed|operated|used|deployed|set\s+up)|chartered|cut)\b)'
   shared_location_prefix_pattern: '(?i)^\s*(?:at|for|within|chez|dans)\s+[^,;.!?\n]{1,80},\s*'
-  unknown_project_pattern: '(?i)(?:employer|project)[^.!?;\n]{0,85}(?:not\s+(?:specified|documented)|unknown)'
+  unknown_project_pattern: '(?i)(?:employer|project)[^.!?;\n]{0,85}(?:not\s+(?:specified|documented)|unknown)|without\s+(?:an?\s+)?documented\s+(?:employer|project)'
   project_key: data_hub
   project_reference_pattern: '(?i)^(?:its\b|this (?:project|platform)\b|the (?:documented|published) stack\b)'
   project_anchor_pattern: '(?i)\b(?:Gozem\s+)?Data Hub\b'

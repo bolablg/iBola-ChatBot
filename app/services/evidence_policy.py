@@ -140,6 +140,8 @@ _UNCERTAIN = re.compile(
     r"(?:does not|doesn't|do not|don't) (?:explicitly |specifically |clearly |directly )?"
     r"(?:specify|document|confirm|establish|provide|detail|state|record|list|mention|include|prove)|"
     r"no (?:documented |explicit |confirmed )?(?:evidence|documentation|information|details)|"
+    r"(?:records?|sources?|documentation|evidence)\s+(?:also\s+)?(?:do|does)\s+not\s+"
+    r"(?:address|describe|add(?!\s+up\b))|"
     r"not evidence|pas (?:documente|confirme|etabli|disponible|precise|fourni|indique)\w*|"
     r"non (?:documente|confirme|etabli)\w*|ne (?:precis|document|mentionn|fourni)\w* pas|inconnu)\b"
 )
@@ -409,7 +411,12 @@ def preserve_project_identity(
 
 
 def preserve_requested_evidence(
-    answer: str, documents: List[Document], query: str, language: str
+    answer: str,
+    documents: List[Document],
+    query: str,
+    language: str,
+    *,
+    limit_sentences: list[str] | None = None,
 ):
     """Restore at most three missing details as exact, scoped retrieved quotes."""
     from app.graph.prompts import (
@@ -421,6 +428,11 @@ def preserve_requested_evidence(
     if not answer.strip():
         return answer, []
     lang = "fr" if language in {"fr", "French"} else "en"
+
+    @lru_cache(maxsize=8)
+    def failures(text):
+        return tuple(constraint_failures(text, documents, query))
+
     restored = []
     used = set()
     for rule in policy_data().get("required_details", []):
@@ -431,7 +443,7 @@ def preserve_requested_evidence(
             break
         if not restoration or restoration["language"] != lang:
             continue
-        if rule["id"] not in constraint_failures(answer, documents, query):
+        if rule["id"] not in failures(answer):
             continue
         for doc in documents:
             meta = doc.metadata
@@ -477,29 +489,55 @@ def preserve_requested_evidence(
             break
     for rule in policy_data().get("required_limits", []):
         detail = rule.get("restore_limit", {}).get(lang)
-        if len(restored) >= 3 or not detail:
+        if not detail:
             continue
-        if rule["id"] in constraint_failures(answer, documents, query):
-            answer += " " + DOCUMENTATION_LIMIT_TEMPLATES[lang].format(detail=detail)
+        sentence = DOCUMENTATION_LIMIT_TEMPLATES[lang].format(detail=detail)
+        if limit_sentences is not None and sentence in answer:
+            without_limit = answer.replace(sentence, "", 1)
+            if rule["id"] in failures(without_limit):
+                limit_sentences.append(sentence)
+        if len(restored) < 3 and rule["id"] in failures(answer):
+            answer += " " + sentence
+            if limit_sentences is not None:
+                limit_sentences.append(sentence)
             restored.append(rule["id"])
-    before = set(constraint_failures(answer, documents, query))
+    before = set(failures(answer))
     prefix = "requested_personal_production_scope:"
-    tools = sorted(
-        identifier[len(prefix) :]
-        for identifier in before
-        if identifier.startswith(prefix)
-    )
-    if tools:
-        candidate = (
-            answer
-            + " "
-            + PERSONAL_PRODUCTION_LIMIT_TEMPLATES[lang].format(tools=", ".join(tools))
+    production_template = PERSONAL_PRODUCTION_LIMIT_TEMPLATES[lang]
+
+    def missing_tools(failures):
+        return sorted(
+            identifier[len(prefix) :]
+            for identifier in failures
+            if identifier.startswith(prefix)
         )
-        after = set(constraint_failures(candidate, documents, query))
+
+    if limit_sentences is not None:
+        beginning, ending = production_template.split("{tools}")
+        existing_pattern = (
+            rf"(?<!\S){re.escape(beginning)}[^.!?\n]{{1,240}}"
+            rf"{re.escape(ending)}(?=\s|$)"
+        )
+        for match in re.finditer(existing_pattern, answer):
+            without_limit = answer[: match.start()] + answer[match.end() :]
+            needed = missing_tools(failures(without_limit))
+            if (
+                needed
+                and production_template.format(tools=", ".join(needed)) == match.group()
+            ):
+                limit_sentences.append(match.group())
+
+    tools = missing_tools(before)
+    if tools:
+        sentence = production_template.format(tools=", ".join(tools))
+        candidate = answer + " " + sentence
+        after = set(failures(candidate))
         if not any(identifier.startswith(prefix) for identifier in after) and not (
             after - before
         ):
             answer = candidate
+            if limit_sentences is not None:
+                limit_sentences.append(sentence)
             restored.append("requested_personal_production_scope")
     return answer, restored
 
@@ -538,22 +576,47 @@ def describe_constraints(ids):
 
 def _denied_assertion(clause, match):
     """A local denial applies to this assertion, not another tool or inference."""
+    prefix = clause[: match.start()]
+    suffix = clause[match.end() :]
     return bool(
         re.search(
             r"(?i)\b(?:not|no|never|pas|aucun|aucune)\s+"
             r"(?:(?:a|an|un|une|confirmed|established|proven|documented|"
             r"imply|indicate|establish|prove|mean|constitute|confirme\w*|etabli\w*)\s+){0,3}$",
-            clause[: match.start()],
+            prefix,
         )
         or re.search(
             r"(?i)\bno (?:evidence|documentation) (?:of|for) (?:an? )?$",
-            clause[: match.start()],
+            prefix,
+        )
+        or re.fullmatch(
+            r"(?i)\s*,?\s*(?:this|that|it|(?:an?|the)\s+"
+            r"(?:(?:undocumented|unverified|missing|mandatory|requested)\s+){0,3}"
+            r"(?:tool|requirement|evidence|documentation|record|detail|claim))\s+"
+            r"(?:is|remains|represents|constitutes)\s+(?:a|an)\s+"
+            r"(?:verification|validation|documentation|evidence)\s+gap\s+"
+            r"(?:rather\s+than|instead\s+of)\s+"
+            r"(?:(?:a|an|confirmed|established|proven|documented)\s+){0,3}$",
+            prefix,
+        )
+        or (
+            re.fullmatch(
+                r"(?i)\s*whether\s+(?:this|that|it)\s+"
+                r"(?:is|constitutes|represents)\s+(?:an?\s+)?",
+                prefix,
+            )
+            and re.fullmatch(
+                r"(?i)\s+is\s+a\s+detail\s+that\s+the\s+"
+                r"(?:(?:retrieved|available)\s+)?(?:evidence|record|documentation)\s+"
+                r"does\s+not\s+(?:establish|document|confirm)\s*",
+                suffix,
+            )
         )
         or _UNCERTAIN.match(
             re.sub(
                 r"(?i)^\s*(?:is|remains|est|reste)\s+",
                 "",
-                clause[match.end() :].lstrip(" :"),
+                suffix.lstrip(" :"),
             )
         )
     )
@@ -718,7 +781,12 @@ def _project_role_claims(text, rule, supporting=False):
 def _matches_detail_query(rule, query):
     """A scoped detail needs an unambiguous local project request."""
     query = _fold(query)
-    if not re.search(rule["query_pattern"], query):
+    lines = (
+        [line for line in query.splitlines() if line.strip()]
+        if rule.get("match_each_query_line")
+        else [query]
+    )
+    if not lines or not all(re.search(rule["query_pattern"], line) for line in lines):
         return False
     scope = rule.get("query_scope")
     if not scope:
@@ -1462,7 +1530,7 @@ def supplement_facets(
             continue
         if len(selected) >= limit:
             break
-        if not re.search(facet["query_pattern"], _fold(query)):
+        if not _matches_detail_query(facet, query):
             continue
         query_words = set(re.findall(r"\w{3,}", query.casefold()))
         terms = set(facet["terms"].casefold().split())
@@ -1540,7 +1608,7 @@ def retained_facet_indices(documents, query):
         if (
             doc.metadata.get("retain_requested_facet") is True
             and Path(doc.metadata.get("source", "")).name in rule["sources"]
-            and re.search(rule["query_pattern"], _fold(query))
+            and _matches_detail_query(rule, query)
             and re.search(rule["support_pattern"], doc.page_content)
             and (
                 not rule.get("section_pattern")
@@ -1551,6 +1619,34 @@ def retained_facet_indices(documents, query):
         ):
             result.add(i)
     return result
+
+
+def focused_case_context(documents, query):
+    """Narrow an explicit single case only with verified protected evidence."""
+    protected = retained_facet_indices(documents, query)
+    rules = {r["id"]: r for r in policy_data().get("facets", [])}
+    exclusions = []
+    for index in protected:
+        facet = rules[documents[index].metadata["required_facet"]]
+        scope = facet.get("single_case_context")
+        if (
+            scope
+            and re.search(scope["query_pattern"], _fold(query))
+            and not re.search(scope["comparison_pattern"], _fold(query))
+        ):
+            exclusions.extend(scope.get("exclude", []))
+    return [
+        doc
+        for i, doc in enumerate(documents)
+        if i in protected
+        or not any(
+            Path(doc.metadata.get("source", "")).name in rule["sources"]
+            and re.search(
+                rule["section_pattern"], doc.metadata.get("section_header", "")
+            )
+            for rule in exclusions
+        )
+    ]
 
 
 def expand_lexical_query(query: str) -> str:

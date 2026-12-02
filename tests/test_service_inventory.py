@@ -11,7 +11,7 @@ from app.graph.nodes import (
     grade_documents_node,
     verify_grounding_node,
 )
-from app.graph.state import BatchGradeResult, GroundingVerdict
+from app.graph.state import BatchGradeResult, CriticReport, GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,
@@ -23,6 +23,7 @@ from app.services.evidence_policy import (
 from app.services.service_inventory import inventory_followup
 from pipeline.chunker import IntelligentChunker
 from scripts.run_eval import check_facts
+from tests.review_fixtures import critic_report, reviewed_answer
 
 QUESTION = "Which production services did he personally design and operate?"
 FOLLOWUP = "What other services? Give me something documented."
@@ -228,7 +229,7 @@ def test_formatted_followup_still_requires_independent_verification(docs, accept
         "English",
     )
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=accepted
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -301,7 +302,7 @@ def test_inventory_formatter_still_requires_final_grounding(docs, accepted):
     generation.assert_not_called()
     assert "BigQuery" in generated["answer"]
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=accepted
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -477,7 +478,10 @@ def test_coverage_is_request_local_intersected_and_visible_to_verifier(docs):
 
 
 def test_conversational_coverage_cannot_rescue_an_unsupported_profile_claim(docs):
-    from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS, VERIFY_GROUNDING_PROMPT
+    from app.graph.prompts import (
+        INSUFFICIENT_EVIDENCE_ANSWERS,
+        PROFILE_EVIDENCE_INSTRUCTION,
+    )
 
     state = {
         "query": FOLLOWUP,
@@ -491,8 +495,9 @@ def test_conversational_coverage_cannot_rescue_an_unsupported_profile_claim(docs
     llm = Mock()
     verifier = llm.with_structured_output.return_value.invoke
     verifier.side_effect = [
-        GroundingVerdict(is_grounded=False, corrected_answer=state["answer"]),
-        GroundingVerdict(is_grounded=False),
+        critic_report(is_grounded=False),
+        GeneratedAnswer(answer=state["answer"]),
+        critic_report(is_grounded=False),
     ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state)
@@ -500,7 +505,6 @@ def test_conversational_coverage_cannot_rescue_an_unsupported_profile_claim(docs
         not result["grounding_checked"]
         and result["answer"] == INSUFFICIENT_EVIDENCE_ANSWERS["en"]
     )
-    assert "not profile" in str(VERIFY_GROUNDING_PROMPT)
     submitted = (
         llm.with_structured_output.return_value.invoke.call_args_list[0]
         .args[0][-1]
@@ -508,14 +512,12 @@ def test_conversational_coverage_cannot_rescue_an_unsupported_profile_claim(docs
     )
     assert "conversation_coverage" in submitted
     assert "Bolaji operated Kafka in production." in submitted
-    assert verifier.call_count == 2
-    rechecked = verifier.call_args_list[1].args[0][-1].content
-    assert rechecked.rsplit("Answer to verify:\n", 1)[1] == state["answer"]
+    assert verifier.call_count == 3
+    rechecked = verifier.call_args_list[2].args[0][-1].content
+    assert reviewed_answer(rechecked) == state["answer"]
     assert "conversation_coverage" in rechecked
-    assert (
-        "Every profile claim still requires support in the retrieved source text"
-        in verifier.call_args_list[0].args[0][0].content
-    )
+    assert PROFILE_EVIDENCE_INSTRUCTION in verifier.call_args_list[0].args[0][0].content
+    assert PROFILE_EVIDENCE_INSTRUCTION in verifier.call_args_list[2].args[0][0].content
 
 
 def test_annotated_inventory_cannot_fall_outside_returned_evidence_cap(docs):
