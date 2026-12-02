@@ -33,8 +33,8 @@ PROMPT_VERSIONS = {
     "generate_professional": "3.48",
     "generate_education": "3.24",
     "generate_learning": "3.24",
-    "verify_grounding": "3.23",
-    "critic": "1.23",
+    "verify_grounding": "3.24",
+    "critic": "1.24",
     "reviser": "1.20",
     "structured_unknowns": "1.3",
     "translate_draft": "1.1",
@@ -67,7 +67,7 @@ PROMPT_VERSIONS = {
     "notification_suppressed": "1.0",
     "data_boundary": "1.0",
     "critic_coverage_label": "1.1",
-    "critic_claim_status": "1.0",
+    "critic_claim_status": "1.1",
     "critic_unknown_reference": "1.0",
 }
 
@@ -503,7 +503,9 @@ CRITIC_COVERAGE_LABEL_DESCRIPTION = (
 
 CRITIC_CLAIM_STATUS_DESCRIPTION = (
     "Use accurate for an evidence_limit only when the selected sources warrant "
-    "its documentation boundary. Missing evidence is not proof of non-use. "
+    "its documentation boundary. For evidence_limit, use inaccurate when selected sources answer "
+    "the bound topic, even if the app registered its identity. "
+    "Missing evidence is not proof of non-use. "
     "Use not_applicable only for nonfactual claims."
 )
 
@@ -532,7 +534,8 @@ _CRITIC_INSTRUCTION = (
     "unsupported. nonfactual: not_applicable, no references.\n"
     "3. Every rendered limit, including empty-topic policy rows, needs a claims "
     "assessment_identity and question_coverage coverage_identity. Bindings assign "
-    "no verdict: independently assess boundaries; never use not_applicable. "
+    "no verdict. If sources answer a topic, its boundary is inaccurate; "
+    "never use not_applicable. "
     "Copy identities literally; never merge overlapping limits. explicit_unknown "
     "needs an accurate matching claim; otherwise mark missing. "
     "supported_answer covers documented answers. "
@@ -542,8 +545,7 @@ _CRITIC_INSTRUCTION = (
     "Unbound record-scope disclaimers need structured unknowns: mark coverage missing. "
     "Confirmed non-use remains a profile fact. "
     "Recheck rejected original claims despite earlier approval. "
-    "Preserve supported details, never unsupported originals. Documented facts "
-    "cannot be unknown; accept supported paraphrases. "
+    "Preserve supported details, never unsupported originals. Accept supported paraphrases. "
     "original_draft_findings describe prior text, never facts or current failures.\n"
     "5. Approve only when is_grounded, addresses_question, is_complete and "
     "preserves_supported_content are true and issues empty. Set flags independently.\n"

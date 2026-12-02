@@ -95,10 +95,11 @@ def test_exact_valid_verdict_correction_is_rechecked_without_unnecessary_repair(
         result = verify_grounding_node(state(PIPELINE, initial))
     assert result["grounding_checked"] and result["answer"].startswith(corrected)
     assert verifier.invoke.call_count == 3
-    assert [call.args[0] for call in llm.with_structured_output.call_args_list] == [
-        CriticReport,
-        GeneratedAnswer,
-    ]
+    schemas = [call.args[0] for call in llm.with_structured_output.call_args_list]
+    assert len(schemas) == 3
+    assert issubclass(schemas[0], CriticReport)
+    assert schemas[1] is GeneratedAnswer
+    assert issubclass(schemas[2], CriticReport)
     assert (
         reviewed_answer(verifier.invoke.call_args.args[0][-1].content)
         == result["answer"]

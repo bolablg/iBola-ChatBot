@@ -207,7 +207,11 @@ def test_coverage_hints_require_exact_source_section_and_support():
         hints = coverage_rules([doc], "What population?")
         assert hints[0]["evidence_refs"] == [1]
         assert hints[0]["supporting_text"] == [
-            {"evidence_ref": 1, "text": doc.page_content}
+            {
+                "evidence_ref": 1,
+                "text": doc.page_content,
+                "matched_text": "participant count",
+            }
         ]
         for change in (
             {"source": "unrelated.txt"},

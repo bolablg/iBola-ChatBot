@@ -266,7 +266,8 @@ def test_claim_scope_rule_reaches_generation_repair_and_verification():
         assert "explicitly requested comparisons" in system
         assert "necessary context" in system
     verifier = VERIFY_GROUNDING_PROMPT.messages[0].prompt.template
-    assert "Check requested scope, material omissions" in verifier
+    assert "Check requested scope" in verifier
+    assert "Cover omissions" in verifier
     assert "The cited passage must support the claim" in verifier
 
 
