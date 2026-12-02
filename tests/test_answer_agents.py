@@ -682,19 +682,26 @@ def test_editor_cannot_select_a_server_policy_identity(selection, valid):
     assert original.model_dump_json() == before
 
 
-@pytest.mark.parametrize("policy_approved", [True, False])
+@pytest.mark.parametrize("omission", [None, "claim", "coverage", "inaccurate"])
 def test_policy_identity_stays_internal_and_policy_still_requires_final_approval(
-    policy_approved,
+    omission,
 ):
+    policy_approved = omission is None
     original, label = policy_selection_report()
     first = original.model_copy(
         update={"is_grounded": False, "issues": ["Scripted revision required"]}
     )
     final_data = original.model_dump()
-    if not policy_approved:
+    if omission == "claim":
         final_data["claims"] = [
             claim for claim in final_data["claims"] if claim["unknown_ref"] != 2
         ]
+    elif omission == "coverage":
+        final_data["question_coverage"] = [
+            row for row in final_data["question_coverage"] if row["unknown_ref"] != 2
+        ]
+    elif omission == "inaccurate":
+        final_data["claims"][-1]["status"] = "inaccurate"
     final = CriticReport(**final_data)
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
@@ -728,3 +735,46 @@ def test_policy_identity_stays_internal_and_policy_still_requires_final_approval
     assert POLICY_SENTENCE in final_input and label in final_input
     if policy_approved:
         assert TOPIC in result["answer"] and POLICY_SENTENCE in result["answer"]
+
+
+def test_critic_receives_separate_bindings_for_visitor_and_policy_boundaries():
+    from defusedxml import ElementTree
+
+    report, label = policy_selection_report()
+    topics = (TOPIC, "clinical domain responsibility", "transformation budget")
+    data = report.model_dump()
+    data["claims"][-1]["unknown_ref"] = 4
+    data["question_coverage"][-1]["unknown_ref"] = 4
+    for ref, topic in enumerate(topics[1:], 2):
+        extra = uncertainty_report(topic, ref).model_dump()
+        data["claims"].append(extra["claims"][-1])
+        data["question_coverage"].append(extra["question_coverage"][0])
+    report = CriticReport(**data)
+    candidate, limits = render_unknown_details(KNOWN_BODY, topics, "English")
+    candidate += " " + POLICY_SENTENCE
+    llm = Mock()
+    invoke = llm.with_structured_output.return_value.invoke
+    invoke.return_value = report
+    result = KnowledgeBaseCritic(llm, EVIDENCE, 1).review(
+        question="What formal authority and manager layers?",
+        answer=candidate,
+        original_answer=candidate,
+        constraints="none",
+        rendered_limits=(*limits, RenderedLimit(POLICY_SENTENCE)),
+    )
+    assert KnowledgeBaseCritic.approves(result)
+    request = ElementTree.fromstring(
+        "<request>" + invoke.call_args.args[0][-1].content + "</request>"
+    )
+    rendered = json.loads(request.find("rendered_limits").text)
+    assert [item["coverage_identity"] for item in rendered] == [
+        *(
+            {"requirement": topic, "unknown_ref": ref}
+            for ref, topic in enumerate(topics, 1)
+        ),
+        {"requirement": label, "unknown_ref": 4},
+    ]
+    for ref, item in enumerate(rendered, 1):
+        assert item["assessment_identity"]["unknown_ref"] == ref
+        assert set(item["coverage_identity"]) == {"requirement", "unknown_ref"}
+        assert "status" not in item["assessment_identity"]

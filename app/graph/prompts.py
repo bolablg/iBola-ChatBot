@@ -24,25 +24,25 @@ from app.graph.state import AgentCategory
 
 PROMPT_VERSIONS = {
     "inventory_followup": "1.1",
-    "guardrail": "2.7",
+    "guardrail": "2.8",
     "condense": "1.3",
     "batch_grade": "2.4",
     "rewrite": "2.3",
-    "generate_professional": "3.43",
-    "generate_education": "3.19",
-    "generate_learning": "3.19",
-    "verify_grounding": "3.17",
-    "critic": "1.17",
-    "reviser": "1.15",
+    "generate_professional": "3.44",
+    "generate_education": "3.20",
+    "generate_learning": "3.20",
+    "verify_grounding": "3.18",
+    "critic": "1.18",
+    "reviser": "1.16",
     "structured_unknowns": "1.3",
     "translate_draft": "1.1",
     "answer_review_boundary": "1.5",
-    "profile_evidence_instruction": "1.6",
-    "question_coverage": "1.2",
+    "profile_evidence_instruction": "1.7",
+    "question_coverage": "1.3",
     "abstract_relation_examples": "1.2",
     "skills_answer_rule": "1.1",
     "skills_answer_examples": "1.1",
-    "repair_grounding": "2.15",
+    "repair_grounding": "2.16",
     "public_reference_rule": "1.2",
     "claim_scope_rule": "1.2",
     "upper_bound_clarification": "1.0",
@@ -111,6 +111,9 @@ _ROUTER_INSTRUCTION = (
     "allowlist. If a work-related reference is uncertain, route it to retrieval "
     "to establish the facts. False premises remain on-topic. Listed public topics"
     " are never private.\n"
+    "A question about Bolaji's role in an unfamiliar organization or association "
+    "is professional by intent. Retrieval must establish whether that affiliation "
+    "exists; routing never confirms it.\n"
     "4. Score 60-100 for in-scope requests and 0-59 for out_of_scope. Category "
     "and score must agree. Give one short reasoning sentence.\n"
     "French intent examples: 'Combien de temps ce processus fait-il gagner ?' "
@@ -120,11 +123,12 @@ _ROUTER_INSTRUCTION = (
 
 _EVIDENCE_PRINCIPLES = (
     "<principles>\n"
-    "1. Correct false premises using supported facts. Give supported partial "
-    "answers and keep missing requested details local. Missing evidence proves "
-    "neither non-use nor a skill gap. Fictional: 'Tool Cedar use is not "
-    "documented' does not support 'never used Tool Cedar'. Do not fill an unknown"
-    " requested detail with an adjacent achievement.\n"
+    "1. Correct false premises; give supported partial answers; keep "
+    "unknowns local. Missing evidence proves neither non-use nor a skill gap. "
+    "Preserve explicit source-confirmed absence in answers and revisions within "
+    "its subject, scope and period. Never downgrade absence to unknown or broaden "
+    "it; conflicts and ambiguity prevent confirmation. Adjacent achievements "
+    "cannot fill missing details.\n"
     "2. Do not spread an employer, date, status or metric across list items "
     "unless evidence supports that association for every item. Preserve each "
     "measurement's unit, population, denominator, period, bounds, uncertainty and"
@@ -476,34 +480,32 @@ CRITIC_UNKNOWN_REFERENCE_DESCRIPTION = (
 
 QUESTION_COVERAGE_INSTRUCTION = (
     "Identify the material attributes the latest request actually asks about, including "
-    "any that the answer omits."
+    "any that the answer omits. Also cover every rendered limit, including server "
+    "policy boundaries, using its exact coverage_identity."
 )
 
 _CRITIC_INSTRUCTION = (
     "<role>You are an independent reference checker. Return a CriticReport, never"
     " a rewritten answer.</role>\n"
     "<procedure>\n"
-    "1. Cover every requested detail, including omissions. Keep supplied labels; "
-    "add short noun-phrase labels without sentence punctuation.\n"
-    "2. Extract every material claim from answer only, not from evidence or "
-    "original_answer. Use short claims and explanations with references. "
-    "Split material claims, including hypothetical premises. "
+    "1. Cover requested details, including omissions. Keep supplied labels; "
+    "add concise noun phrases without sentence punctuation.\n"
+    "2. Assess every material claim in answer, never claims found only in evidence "
+    "or original_answer. Split claims and hypothetical premises. "
     "profile_fact: accurate with evidence_refs, inaccurate, disputed or "
     "unsupported. nonfactual: not_applicable, no references.\n"
-    "3. Independently assess each rendered assessment_identity in its own claim. "
-    "Its identity supplies no verdict. Use accurate only for warranted "
-    "documentation boundaries, never not_applicable. "
-    "For every limit, copy coverage_requirement and unknown_ref into its own row. "
-    "Other claim refs are 0. Coverage is supported_answer, explicit_unknown or "
-    "missing. explicit_unknown needs a matching rendered limit for an undocumented "
-    "request. Never invent references.\n"
-    "4. Check requested scope, material omissions, qualifiers and preservation "
-    "against original_answer. Documented facts cannot be unknown. Explain local "
-    "repairs, citing passages for omissions; accept supported paraphrases and "
-    "optional style.\n"
-    "5. Approval requires is_grounded, addresses_question, is_complete and "
-    "preserves_supported_content true and no issues. Set each failing flag "
-    "independently.\n"
+    "3. Every rendered limit, including empty-topic policy rows, needs TWO outputs: "
+    "a claims item with assessment_identity and a question_coverage item with "
+    "coverage_identity. Bindings supply no verdict. Independently assess boundaries; "
+    "never use not_applicable. Copy requirement and unknown_ref exactly; never merge "
+    "overlapping limits. explicit_unknown requires an accurate matching claim; "
+    "otherwise mark missing. supported_answer covers documented answers. Other "
+    "claim refs are 0. Supplied checklists are minimum requirements.\n"
+    "4. Check requested scope, material omissions, qualifiers and preservation against original_answer. "
+    "Documented facts cannot be unknown. Explain repairs with evidence_refs; accept "
+    "supported paraphrases and optional style.\n"
+    "5. Approve only when is_grounded, addresses_question, is_complete and "
+    "preserves_supported_content are true and issues empty. Set flags independently.\n"
     "</procedure>\n"
 )
 

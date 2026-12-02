@@ -104,6 +104,10 @@ class KnowledgeBaseCritic:
                             {
                                 "unknown_ref": i,
                                 "coverage_requirement": _coverage_identity(limit),
+                                "coverage_identity": {
+                                    "requirement": _coverage_identity(limit),
+                                    "unknown_ref": i,
+                                },
                                 "assessment_identity": {
                                     "claim": limit.sentence,
                                     "kind": "evidence_limit",
@@ -117,6 +121,10 @@ class KnowledgeBaseCritic:
                                 "unknown_ref": i,
                                 "topic": limit.topic,
                                 "coverage_requirement": limit.topic,
+                                "coverage_identity": {
+                                    "requirement": _coverage_identity(limit),
+                                    "unknown_ref": i,
+                                },
                                 "assessment_identity": {
                                     "claim": DOCUMENTATION_LIMIT_TEMPLATES["en"].format(
                                         detail=limit.topic
