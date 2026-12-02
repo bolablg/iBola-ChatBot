@@ -10,7 +10,9 @@ from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
 from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import (
+    _record_limit_subject,
     constraint_failures,
+    documentation_limits,
     preserve_requested_evidence,
 )
 from tests.review_fixtures import critic_report, reviewed_answer
@@ -157,12 +159,16 @@ def test_training_context_cannot_erase_a_personal_deployment_request(query):
     assert RULE in constraint_failures(CAPTURED, [document()], query)
 
 
-def test_project_only_unknown_does_not_replace_the_personal_production_boundary():
+def test_documented_project_proof_limit_is_preserved_without_duplicate_boundary():
     answer = (
         "The retrieved evidence does not establish a named project for "
         "Spark Structured Streaming."
     )
-    assert RULE in constraint_failures(answer, [document()], QUERY)
+    assert RULE not in constraint_failures(answer, [document()], QUERY)
+    restored, changes = preserve_requested_evidence(
+        answer, [document()], QUERY, "English"
+    )
+    assert restored == answer and not changes
 
 
 @pytest.mark.parametrize("kind", ["summary", "interpretation", "pending_confirmation"])
@@ -176,6 +182,41 @@ def test_nonfactual_positive_evidence_cannot_clear_the_boundary(kind):
         ),
     ]
     assert RULE in constraint_failures(CAPTURED, docs, QUERY)
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "Spark Structured Streaming",
+        r"(?i)\bSpark Structured Streaming\b",
+        r"(?:Spark Structured Streaming|Tool Alder)",
+        r"\bSpark \S+ Streaming\b",
+    ],
+)
+def test_regex_targets_preserve_complete_nominal_carriers_and_reject_finite_suffixes(
+    target,
+):
+    prefix = "There is no documented project proving personal deployment of "
+    assert not documentation_limits(prefix + "Spark Structured Streaming", [target])
+    assert (
+        _record_limit_subject(
+            prefix + "Spark Structured Streaming and he operated Tool Cedar",
+            [target],
+            subject_pattern=target,
+        )
+        is None
+    )
+    assert documentation_limits(prefix + "Tool Cedar", [target]) == [target]
+
+
+def test_alternative_targets_cannot_borrow_another_subjects_documentation_limit():
+    answer = (
+        "There is no documented project proving deployment of Tool Alder. "
+        "Bolaji operated Spark Structured Streaming in production."
+    )
+    assert documentation_limits(
+        answer, ["Spark Structured Streaming", r"(?:Tool Alder|Tool Cedar)"]
+    ) == ["Spark Structured Streaming"]
 
 
 @pytest.mark.parametrize("approved", [True, False])

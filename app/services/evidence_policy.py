@@ -292,7 +292,11 @@ def documentation_limits(answer: str, targets: List[str]) -> List[str]:
             for clause in clauses
         )
         and not any(
-            (subject := _record_limit_subject(clause, targets))
+            (
+                subject := _record_limit_subject(
+                    clause, targets, subject_pattern=_fold(target)
+                )
+            )
             and re.search(_fold(target), subject, re.I)
             for clause in clauses
         )
