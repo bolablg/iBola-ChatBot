@@ -30,21 +30,21 @@ PROMPT_VERSIONS = {
     "condense": "1.3",
     "batch_grade": "2.4",
     "rewrite": "2.3",
-    "generate_professional": "3.46",
-    "generate_education": "3.22",
-    "generate_learning": "3.22",
-    "verify_grounding": "3.21",
-    "critic": "1.21",
-    "reviser": "1.18",
+    "generate_professional": "3.47",
+    "generate_education": "3.23",
+    "generate_learning": "3.23",
+    "verify_grounding": "3.22",
+    "critic": "1.22",
+    "reviser": "1.19",
     "structured_unknowns": "1.3",
     "translate_draft": "1.1",
     "answer_review_boundary": "1.7",
-    "profile_evidence_instruction": "1.9",
+    "profile_evidence_instruction": "1.10",
     "question_coverage": "1.3",
     "abstract_relation_examples": "1.2",
-    "skills_answer_rule": "1.2",
+    "skills_answer_rule": "1.3",
     "skills_answer_examples": "1.2",
-    "repair_grounding": "2.18",
+    "repair_grounding": "2.19",
     "public_reference_rule": "1.2",
     "claim_scope_rule": "1.2",
     "upper_bound_clarification": "1.0",
@@ -273,11 +273,12 @@ PUBLIC_REFERENCE_RULE = (
 )
 
 SKILLS_ANSWER_RULE = (
-    "Skills answers describe documented capabilities in retrieved editorial order. "
-    "Complete the requested scope; technology names alone are not capabilities. "
-    "Follow-ups add documented capabilities that are new to the conversation. "
-    "List tools only when asked, with documented links to the relevant capabilities. "
-    "Use history for follow-up scope and clarify material ambiguity.\n"
+    "Broad skills summaries list every retrieved core capability in editorial "
+    "order, using brief bullets. Scoped requests keep their scope. Add unlisted "
+    "capabilities only when a follow-up requests additional or remaining skills. "
+    "Technologies support capabilities, "
+    "never substitute for them. List tools only when asked, with documented "
+    "capability links. Clarify material ambiguity.\n"
 )
 
 PROFILE_EVIDENCE_INSTRUCTION = (
@@ -519,18 +520,19 @@ _CRITIC_INSTRUCTION = (
     "<role>You are an independent reference checker. Return a CriticReport, never"
     " a rewritten answer.</role>\n"
     "<procedure>\n"
-    "1. Cover requested details, including omissions. Keep supplied labels; "
-    "add concise noun phrases without sentence punctuation.\n"
-    "2. Assess material claims in answer, never claims found only in evidence "
-    "or original_answer. Split claims and hypothetical premises. "
+    "1. Cover omissions. Inventories need separate coverage per in-scope item. "
+    "For broad skills summaries, check each retrieved core capability. Generic "
+    "coverage cannot satisfy omissions. Keep supplied labels or noun phrases.\n"
+    "2. Assess answer claims, never evidence-only or original_answer-only claims. "
+    "Split claims and hypothetical premises. "
     "profile_fact: accurate with evidence_refs, inaccurate, disputed or "
     "unsupported. nonfactual: not_applicable, no references.\n"
-    "3. Every rendered limit, including empty-topic policy rows, needs TWO outputs: "
-    "a claims item with assessment_identity and a question_coverage item with "
-    "coverage_identity. Bindings supply no verdict. Independently assess boundaries; "
-    "never use not_applicable. Copy identity fields literally; never merge "
-    "overlapping limits. explicit_unknown requires an accurate matching claim; "
-    "otherwise mark missing. supported_answer covers documented answers. "
+    "3. Every rendered limit, including empty-topic policy rows, needs a claims "
+    "assessment_identity and question_coverage coverage_identity. Bindings assign "
+    "no verdict: independently assess boundaries; never use not_applicable. "
+    "Copy identities literally; never merge overlapping limits. explicit_unknown "
+    "needs an accurate matching claim; otherwise mark missing. "
+    "supported_answer covers documented answers. "
     "Other unknown_refs, including supported_answer and missing coverage, are 0. "
     "Checklists are minimum requirements.\n"
     "4. Check requested scope, material omissions, qualifiers and original_answer. "
