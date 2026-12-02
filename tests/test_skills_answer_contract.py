@@ -10,8 +10,12 @@ from scripts.run_eval import check_facts
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "05_skills_and_tools.txt"
-MAIN = "MAIN PROFESSIONAL CAPABILITIES, IN EDITORIAL ORDER:"
-ADDITIONAL = "ADDITIONAL PROFESSIONAL CAPABILITIES:"
+MAIN = "CORE SKILLS AND CAPABILITIES:"
+ADDITIONAL = "ADDITIONAL SKILLS:"
+SUMMARIES = {
+    "CAPABILITY SUMMARY IN ENGLISH:",
+    "COMPETENCES PROFESSIONNELLES EN FRANCAIS:",
+}
 
 
 @pytest.fixture
@@ -69,7 +73,8 @@ def test_capability_evidence_does_not_mix_in_technology_entries(skills_chunks):
 def test_real_lexical_retrieval_finds_capability_evidence(lexical_search, question):
     result = lexical_search.search(question, top_k=8)
     assert any(
-        doc.metadata["source"] == SOURCE and doc.metadata["section_header"] == MAIN
+        doc.metadata["source"] == SOURCE
+        and doc.metadata["section_header"] in {MAIN, *SUMMARIES}
         for doc, _score in result
     )
 
@@ -77,7 +82,7 @@ def test_real_lexical_retrieval_finds_capability_evidence(lexical_search, questi
 @pytest.mark.parametrize(
     "question,terms",
     [
-        ("What other professional capabilities does Bolaji have?", ("mentoring",)),
+        ("What other professional capabilities does Bolaji have?", ("leadership",)),
         (
             "Which tools support Bolaji's pipeline orchestration?",
             ("Apache Airflow",),

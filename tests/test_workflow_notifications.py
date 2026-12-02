@@ -324,7 +324,7 @@ def test_flagged_case_list_is_bounded_and_deduplicated(report):
     assert text.count("recruiter-example-") == 10
 
 
-def test_workflow_conditions_preserve_validation_and_scope_candidate_release():
+def test_workflow_uses_only_standard_feature_staging_main_deployment():
     root = Path(__file__).resolve().parents[1]
     workflow = yaml.safe_load((root / ".github/workflows/deploy.yml").read_text())
     assert workflow.get("on", workflow.get(True))["workflow_dispatch"]["inputs"][
@@ -332,10 +332,10 @@ def test_workflow_conditions_preserve_validation_and_scope_candidate_release():
     ]["options"] == [
         "full",
         "production_smoke",
-        "candidate_release",
     ]
     assert "github.event_name" in workflow["concurrency"]["group"]
-    assert "candidate_release" in workflow["concurrency"]["cancel-in-progress"]
+    assert workflow["concurrency"]["cancel-in-progress"] is True
+    assert "candidate-release" not in workflow["jobs"]
     for name in ("security-scan", "create-prod-pr", "merge-to-staging", "deploy"):
         assert "github.event_name == 'push'" in workflow["jobs"][name]["if"]
     for name in ("nightly-eval", "weekly-prod-smoke"):
@@ -350,25 +350,6 @@ def test_workflow_conditions_preserve_validation_and_scope_candidate_release():
         assert step["env"]["NOTIFY_GATE"] == "${{ steps.quality_gate.outcome }}"
         assert "ls -t" not in gate["run"]
     deploy = workflow["jobs"]["deploy"]
-    candidate = workflow["jobs"]["candidate-release"]
-    assert "github.event_name == 'workflow_dispatch'" in candidate["if"]
-    assert "inputs.validation == 'candidate_release'" in candidate["if"]
-    assert "refs/heads/codex/prompt-release-1.2.12-20261201" in candidate["if"]
-    assert candidate["needs"] == ["lint-and-test", "eval-gate", "archive-storage"]
-    assert candidate["concurrency"] == {
-        "group": "deploy-production",
-        "cancel-in-progress": False,
-    }
-    verify = next(
-        s
-        for s in candidate["steps"]
-        if s.get("name") == "Verify explicitly requested candidate"
-    )
-    assert 'test "$GITHUB_SHA" = "$EXPECTED_SHA"' in verify["run"]
-    assert "git diff --quiet" in verify["run"]
-    promote = next(s for s in candidate["steps"] if s.get("id") == "promotion")
-    assert '--to-revisions "${REVISION}=100"' in promote["run"]
-    assert "--to-latest" not in promote["run"]
     assert deploy["needs"] == ["lint-and-test", "eval-gate", "archive-storage"]
     for name in ("merge-to-staging", "create-prod-pr"):
         assert "archive-storage" in workflow["jobs"][name]["needs"]

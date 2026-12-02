@@ -177,9 +177,10 @@ def test_model_question_keeps_latest_request_and_reference_resolution_distinct()
     raw_scope = evidence_policy.request_scope(state)
     data = json.loads(question_context(state, []))
     assert data["latest_request"] == state["original_query"]
-    assert data["resolved_query"] == state["query"]
+    assert data["resolved_query"] == ""
     assert data["reference_question"] == state["chat_history"][0][0]
-    assert "Unsupported claim" not in json.dumps(data)
+    assert data["conversation_coverage"][0]["answer"] == "Unsupported claim"
+    assert "Unsupported claim" not in json.dumps(data["coverage_rules"])
     assert evidence_policy.request_scope(state) == raw_scope
     state["original_query"] = state["query"] = "What languages does Bolaji speak?"
     assert json.loads(question_context(state, []))["reference_question"] == ""
@@ -258,10 +259,11 @@ def test_preservation_rechecks_each_changed_answer_but_caches_identical_text():
 
 def test_wire_label_description_preserves_strict_local_validation():
     wire = CriticReport.provider_json_schema()
-    assert (
-        wire["$defs"]["QuestionCoverage"]["properties"]["requirement"]["description"]
-        == CRITIC_COVERAGE_LABEL_DESCRIPTION
-    )
+    for branch in wire["$defs"]["QuestionCoverage"]["anyOf"]:
+        assert (
+            branch["properties"]["requirement"]["description"]
+            == CRITIC_COVERAGE_LABEL_DESCRIPTION
+        )
     with pytest.raises(ValueError):
         GeneratedAnswer(answer="", unknown_details=("Was a launch budget documented?",))
     with pytest.raises(ValueError):
@@ -473,10 +475,7 @@ def test_broad_skills_facet_retains_only_the_requested_editorial_overview(
             if selected[i].metadata.get("required_facet")
             == "main_professional_capabilities"
         )
-        assert (
-            doc.metadata["section_header"]
-            == "MAIN PROFESSIONAL CAPABILITIES, IN EDITORIAL ORDER:"
-        )
+        assert doc.metadata["section_header"] == "CORE SKILLS AND CAPABILITIES:"
         wrong = doc.model_copy(
             update={
                 "metadata": {

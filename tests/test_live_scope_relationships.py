@@ -1,3 +1,5 @@
+from tests.review_fixtures import scripted_review
+
 """Relationships missed in the v1.2.7 actual-prefix live recruiter replay."""
 
 import json
@@ -8,7 +10,7 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import grade_documents_node, verify_grounding_node
-from app.graph.state import BatchGradeResult, CriticReport, GeneratedAnswer
+from app.graph.state import BatchGradeResult, GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,
@@ -25,7 +27,7 @@ CASES = json.loads(
 GOOD = {
     "recruiter-adi-05-t5": "Bolaji a été le premier recrutement data en 2019. L'équipe initiale a grandi jusqu'à 4 personnes pendant sa période de Global Data Analyst. L'équipe est ensuite passée de 4 à plus de 14 personnes durant le mandat Head of Data, d'octobre 2022 à mars 2025. Le périmètre couvre cinq marchés opérationnels africains. Singapour était uniquement le siège de l'entreprise.",
     "recruiter-sda-05-t2": "Bolaji architected and led the Gozem Data Hub; its documented stack includes AWS EC2. The retrieved inventory lists AWS S3 and streaming tools. Personal production operation of EC2, S3, Pub/Sub, Dataflow, Spark, Apache NiFi and Lakeflow is not established by this evidence. Personal Kafka architecture delivery is not documented.",
-    "recruiter-sde-03-t4": "At Gozem, batch workloads averaged approximately 5 TB of daily upserts into existing modeled tables. A separate streaming workload averaged 45 million telemetry and operational events per day. That is not an individual MongoDB CDC pipeline count, throughput ceiling, sub-second latency or availability guarantee. Those CDC measurements are not established. The Vodun Days command center provided minute-level Operations visibility; that is a separate system.",
+    "recruiter-sde-03-t4": "At Gozem, batch workloads averaged approximately 5 TB of daily upserts into existing modeled tables. A separate streaming workload averaged 45 million telemetry and operational events per day. That is not an individual MongoDB CDC pipeline count, throughput ceiling, end-to-end latency or availability guarantee. Those CDC measurements are not established. The Vodun Days command center provided minute-level Operations visibility; that is a separate system.",
 }
 
 
@@ -718,13 +720,8 @@ def test_missing_setting_recovery_requires_exact_independent_verification(
         weak, restored = preserve_requested_evidence(weak, docs, question, "en")
         assert "requested_personal_production_scope" in restored
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = critic_report(
-        is_grounded=approved,
-        checked_limits=(
-            (("personal production operation of Pub/Sub and Dataflow", 1),)
-            if approved
-            else ()
-        ),
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
+        is_grounded=approved
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(

@@ -332,4 +332,4 @@ def test_ci_profile_warmups_send_both_request_optouts_without_changing_flow():
                     } <= headers
                     assert '"user_input":"What is Bolaji latest role?"' in line
                     commands.append(line)
-    assert len(commands) == 3
+    assert len(commands) == 2

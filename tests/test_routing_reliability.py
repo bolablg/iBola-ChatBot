@@ -334,7 +334,7 @@ def test_routing_setting_changes_cache_namespace_and_effective_provenance(monkey
             "professional",
         ),
         ("What is tomorrow's weather?", "out_of_scope", 0, "out_of_scope"),
-        ("Who operated that pipeline?", "out_of_scope", 90, "professional"),
+        ("Who operated that pipeline?", "out_of_scope", 90, "out_of_scope"),
         ("What is tomorrow's weather?", "professional", 15, "out_of_scope"),
     ],
 )
@@ -370,8 +370,9 @@ def test_low_guard_preserves_intent_routing_and_request_question(
         str(calls[0]["config"].thinking_config.thinking_level).lower().endswith("low")
     )
     assert "Classify the request's intent" in calls[0]["config"].system_instruction
-    assert query in calls[0]["contents"]
-    assert "Classify the request's intent" not in calls[0]["contents"]
+    assert calls[0]["contents"][0].role == "user"
+    assert query in calls[0]["contents"][0].parts[0].text
+    assert "Classify the request's intent" not in calls[0]["contents"][0].parts[0].text
 
 
 def test_retrieval_retry_changes_only_the_search_query(monkeypatch):
@@ -388,4 +389,5 @@ def test_retrieval_retry_changes_only_the_search_query(monkeypatch):
     state = {"query": resolved, "original_query": question}
     retried = {**state, **nodes.rewrite_query_node(state)}
     assert retried["rewritten_query"] == search_query
-    assert nodes._verification_scope(retried) == f"{question}\n{resolved}"
+    assert nodes._verification_scope(retried) == question
+    assert retried["query"] == resolved

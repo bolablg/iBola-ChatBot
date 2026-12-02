@@ -286,10 +286,11 @@ def test_synthetic_unknown_or_denied_role_is_not_an_affirmative_role_claim(answe
 def test_synthetic_bounded_budget_repair_preserves_known_outcome_and_final_verification():
     repaired = "At Gozem, Bolaji's FinOps work recorded a 42.57% Google Cloud cost reduction in one quarter. The retrieved evidence does not establish department-budget ownership, investment amount, planning horizon, approval authority or rejected options."
     verifier = Mock()
-    verifier.invoke.side_effect = [
-        critic_report(is_grounded=True),
-        critic_report(is_grounded=True),
-    ]
+    from tests.review_fixtures import review_sequence, scripted_review
+
+    verifier.invoke.side_effect = review_sequence(
+        [scripted_review(is_grounded=True), scripted_review(is_grounded=True)]
+    )
     repair = Mock()
     repair.invoke.return_value = GeneratedAnswer(answer=repaired, confidence=0.8)
     llm = Mock()

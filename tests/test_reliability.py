@@ -110,7 +110,9 @@ def test_structured_output_recovers_from_truncated_json():
     original_generate_content = models.generate_content
 
     def generate_content(**kwargs):
-        prompts.append((kwargs["contents"], kwargs["config"].system_instruction))
+        prompts.append(
+            (kwargs["contents"][0].parts[0].text, kwargs["config"].system_instruction)
+        )
         return original_generate_content(**kwargs)
 
     models.generate_content = generate_content
@@ -214,5 +216,5 @@ def test_cache_service_without_cachetools_is_safe():
 def test_professional_prompt_requires_complete_multipart_answers():
     prompt = GENERATE_SYSTEM_PROMPTS[AgentCategory.PROFESSIONAL]
 
-    assert PROMPT_VERSIONS["generate_professional"] == "3.45"
+    assert PROMPT_VERSIONS["generate_professional"] == "3.46"
     assert "Answer every supported part of the latest request" in prompt

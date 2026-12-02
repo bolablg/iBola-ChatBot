@@ -16,7 +16,11 @@ from app.graph.answer_context import (
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
 from app.graph.state import ClaimAssessment, GeneratedAnswer
-from app.services.evidence_policy import constraint_failures
+from app.services.evidence_policy import (
+    confirmed_use_conflicts,
+    constraint_failures,
+    user_answer_scope,
+)
 from tests.review_fixtures import critic_report
 
 
@@ -287,3 +291,61 @@ def test_comparison_subject_cannot_hide_the_rejected_assertions_scoped_support()
     assert claim["supporting_text"] == [
         {"evidence_ref": 1, "text": docs[0].page_content}
     ]
+
+
+@pytest.mark.parametrize("subject", ["Tool Cedar", "Service Birch"])
+def test_nominal_non_use_is_not_an_affirmative_use_predicate(subject):
+    escaped = re.escape(subject)
+    policy = {
+        "experience_confirmations": [
+            {
+                "source": "example.txt",
+                "negative_pattern": "(?i)no (?P<subject>"
+                + escaped
+                + ") experience at all",
+                "positive_pattern": r"(?i)\bBolaji\b[^.;\n]{0,70}\b(?P<operation_before>use|used|operated)\b[^.;\n]{0,30}{subject}\b",
+                "positive_predicate_groups": ["operation_before"],
+            }
+        ]
+    }
+    docs = [
+        Document(
+            page_content=f"Bolaji has no {subject} experience at all.",
+            metadata={"source": "example.txt"},
+        )
+    ]
+    with patch("app.services.evidence_policy.policy_data", return_value=policy):
+        negative = f"Bolaji has explicit confirmed non-use of {subject}."
+        assert confirmed_use_conflicts(negative, docs) == set()
+        assert confirmed_use_conflicts(
+            negative + f" Bolaji operated {subject} in production.", docs
+        ) == {subject}
+
+
+def test_locally_named_references_do_not_erase_genuine_long_followups(arbitrary_policy):
+    policy = arbitrary_policy
+    policy["assertion_rules"][0]["subjects_from_query"] = True
+    history = [("Describe an earlier system", "An earlier answer")]
+    long = "Could that be considered personal production experience for a senior data engineering position?"
+    assert (
+        user_answer_scope({"original_query": long, "chat_history": history})
+        == long + "\n" + history[0][0]
+    )
+    latest = "The vacancy requires Tool Cedar and Tool Birch with no ramp up. Has he used those, or would that be an experience gap?"
+    assert (
+        user_answer_scope({"original_query": latest, "chat_history": history}) == latest
+    )
+    prior = "Those systems involve Tool Cedar and Tool Birch, so what did he personally operate?"
+    assert (
+        user_answer_scope({"original_query": prior, "chat_history": history})
+        == prior + "\n" + history[0][0]
+    )
+    for referred in (
+        "Did he use Tool Cedar and Tool Birch in that pipeline?",
+        "Has he used Tool Cedar and Tool Birch for it?",
+        "The vacancy requires Tool Cedar and Tool Birch. Has he used those pipelines?",
+    ):
+        assert (
+            user_answer_scope({"original_query": referred, "chat_history": history})
+            == referred + "\n" + history[0][0]
+        )

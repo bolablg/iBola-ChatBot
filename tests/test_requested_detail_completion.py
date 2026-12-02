@@ -13,7 +13,7 @@ from app.graph.nodes import (
     verify_grounding_node,
 )
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import BatchGradeResult, CriticReport, GeneratedAnswer
+from app.graph.state import BatchGradeResult, GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,

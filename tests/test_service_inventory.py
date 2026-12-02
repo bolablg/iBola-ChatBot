@@ -11,7 +11,7 @@ from app.graph.nodes import (
     grade_documents_node,
     verify_grounding_node,
 )
-from app.graph.state import BatchGradeResult, CriticReport, GeneratedAnswer
+from app.graph.state import BatchGradeResult, GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,
@@ -512,12 +512,13 @@ def test_conversational_coverage_cannot_rescue_an_unsupported_profile_claim(docs
     )
     assert "conversation_coverage" in submitted
     assert "Bolaji operated Kafka in production." in submitted
-    assert verifier.call_count == 3
-    rechecked = verifier.call_args_list[2].args[0][-1].content
+    assert verifier.call_count == 2
+    assert "confirmed_non_use_contradicted:Kafka" in result["unsupported_claims"]
+    rechecked = verifier.call_args_list[1].args[0][-1].content
     assert reviewed_answer(rechecked) == state["answer"]
     assert "conversation_coverage" in rechecked
     assert PROFILE_EVIDENCE_INSTRUCTION in verifier.call_args_list[0].args[0][0].content
-    assert PROFILE_EVIDENCE_INSTRUCTION in verifier.call_args_list[2].args[0][0].content
+    assert PROFILE_EVIDENCE_INSTRUCTION in verifier.call_args_list[1].args[0][0].content
 
 
 def test_annotated_inventory_cannot_fall_outside_returned_evidence_cap(docs):

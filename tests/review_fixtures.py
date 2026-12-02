@@ -95,3 +95,79 @@ def reviewed_answer(request):
     answer = root.find("answer")
     assert answer is not None
     return answer.text or ""
+
+
+def scripted_review(
+    *,
+    is_grounded=True,
+    addresses_question=True,
+    unsupported_claims=(),
+    is_complete=True,
+    preserves_supported_content=True,
+):
+    """Script a delivery verdict while binding the new protocol's identities.
+
+    This mock does not inspect factual support. Its flags are explicit test
+    inputs, equivalent to the legacy global verdict. Native evals establish
+    semantics; malformed/missing identity tests use hand-written reports.
+    """
+
+    def invoke(messages, **kwargs):
+        root = ElementTree.fromstring(f"<request>{messages[-1].content}</request>")
+        limits = json.loads(root.findtext("rendered_limits", "[]"))
+        raw = root.findtext("requirements", "")
+        try:
+            requirements = json.loads(raw)
+        except (ValueError, TypeError):
+            requirements = ["Scripted delivery scope"]
+        if not isinstance(requirements, list):
+            requirements = ["Scripted delivery scope"]
+        claims = [
+            ClaimAssessment(
+                claim="Scripted candidate assessment",
+                kind="profile_fact",
+                status="accurate" if is_grounded else "unsupported",
+                evidence_refs=[1] if is_grounded else [],
+                explanation="Scripted delivery control, not a semantic judgment",
+            )
+        ]
+        coverage = {
+            label: QuestionCoverage(requirement=label, resolution="supported_answer")
+            for label in requirements
+        }
+        for limit in limits:
+            claims.append(
+                ClaimAssessment(
+                    **limit["assessment_identity"],
+                    status="accurate" if is_grounded else "unsupported",
+                    evidence_refs=[],
+                    explanation="Scripted assessment of the rendered boundary",
+                )
+            )
+            coverage[limit["coverage_requirement"]] = QuestionCoverage(
+                requirement=limit["coverage_requirement"],
+                resolution="explicit_unknown" if is_grounded else "missing",
+                unknown_ref=limit["unknown_ref"] if is_grounded else 0,
+            )
+        return CriticReport(
+            is_grounded=is_grounded,
+            addresses_question=addresses_question,
+            is_complete=is_complete,
+            preserves_supported_content=preserves_supported_content,
+            claims=claims,
+            question_coverage=list(coverage.values()),
+            issues=list(unsupported_claims),
+        )
+
+    return invoke
+
+
+def review_sequence(steps):
+    """Run explicit critic/editor/critic responses without inventing approval."""
+    pending = iter(steps)
+
+    def invoke(messages, **kwargs):
+        step = next(pending)
+        return step(messages, **kwargs) if callable(step) else step
+
+    return invoke

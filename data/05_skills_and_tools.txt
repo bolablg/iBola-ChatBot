@@ -2,60 +2,49 @@ BOLAJI BALOGOUN - SKILLS & TOOLS WITH APPLICATION CONTEXT
 
 ---
 
-SKILLS AND SUPPORTING TECHNOLOGIES:
+SKILLS, CAPABILITIES AND TECHNOLOGIES:
 
-Professional skills and competencies describe work Bolaji can perform. Programming languages, tools, frameworks and platforms support that work. A technology name alone does not establish a capability, equal proficiency, personal implementation or production ownership. The application contexts and responsibility limits in the technology sections below remain authoritative.
-
----
-
-MAIN PROFESSIONAL CAPABILITIES, IN EDITORIAL ORDER:
-
-For a top, main, key or core skills and competencies overview, Bolaji's five main capabilities are:
-1. Architecting data flows from source systems to trusted consumption layers.
-2. Engineering batch and streaming ETL/ELT pipelines.
-3. Designing data warehouses and advanced data models.
-4. Automating processes and orchestrating workflows.
-5. Building AI-powered and data-intensive applications.
-
-This order is the owner's presentation priority. It is not a measured proficiency score, usage frequency or business-impact ranking. The technology sections separately describe the documented contexts of this work.
-
-Principales compétences professionnelles de Bolaji, dans le même ordre :
-1. Concevoir des architectures de flux de données, des systèmes sources aux couches de consommation fiables.
-2. Développer des pipelines ETL/ELT par lots et en streaming.
-3. Concevoir des entrepôts de données et des modèles de données avancés.
-4. Automatiser des processus et orchestrer des workflows.
-5. Développer des applications utilisant l'IA et traitant des données.
+Skills and competencies describe work Bolaji can perform. Technologies are the programming languages, query languages, platforms, services and tools used to perform that work. A technology name alone does not establish a capability, equal proficiency, personal implementation or production operating responsibility. The application contexts and ownership limits in the technology sections below describe the documented experience.
 
 ---
 
-ADDITIONAL PROFESSIONAL CAPABILITIES:
+CORE SKILLS AND CAPABILITIES:
 
-Beyond the five main capabilities, Bolaji's broader skills include:
-- Data team leadership and mentoring.
-- Marketplace and product analytics.
-- Data governance and quality management.
-- Cloud cost and performance optimization.
+Bolaji's professional expertise spans the following skills and competencies.
 
-Autres compétences professionnelles : leadership et mentorat d'équipes data ; analyse de marketplaces et de produits ; gouvernance et gestion de la qualité des données ; optimisation des coûts et des performances cloud.
+Data platform architecture: Bolaji designs cloud data platforms and analytical warehouses, connecting operational data with analytical systems. His Gozem work includes a cloud migration and warehouse architecture.
 
-These are additional capabilities for a follow-up, rather than another wording of the initial five. This is not a claim that no other documented skill exists.
+Data pipeline engineering and operation: Bolaji builds and operates data ingestion, transformation and orchestration workflows, including scheduled pipelines and near-real-time processing. Personal on-call responsibility and numerical service-level targets require separate evidence.
+
+Analytics engineering and data modeling: Bolaji designs analytical data models and reusable incremental transformations. His documented transformation work includes partition-filtered merges and scoped data-quality assertions.
+
+Analytics and decision intelligence: Bolaji applies statistical analysis, product analytics, data visualization, experimentation and self-service analytics to business and product decisions.
+
+AI and LLM engineering: Bolaji develops RAG systems, agentic workflows and document-intelligence solutions and has machine-learning and NLP experience. Personal implementation, prototyping and supervision remain distinct responsibilities in each project.
+
+Data governance and reliability: Bolaji works on data-quality monitoring, data governance and role-based access to analytical systems. Governance and reliability claims retain their documented project scope.
+
+Cloud cost engineering and FinOps: Bolaji improves warehouse and pipeline cost efficiency through data-model design, partitioning, clustering, incremental processing and orchestration optimization.
+
+Technical and team leadership: Bolaji leads architecture and delivery, hires and onboards engineers, mentors colleagues and works with business and product stakeholders. These capabilities describe leadership responsibilities rather than technologies.
 
 ---
 
-TECHNOLOGIES SUPPORTING THESE CAPABILITIES:
+CAPABILITY SUMMARY IN ENGLISH:
 
-The main supporting technologies are BigQuery, SQL, Python, Apache Airflow and Dataform. For AI-powered applications and APIs, the documented tools also include FastAPI.
+Bolaji's core professional skills are data platform architecture; data pipeline engineering and operation; analytics engineering and data modeling; analytics and decision intelligence; AI and LLM engineering; data governance and reliability; cloud cost engineering and FinOps; and technical and team leadership. These are capabilities describing the work he can perform. The following technology sections separately document languages, tools, application contexts and proficiency.
 
-- Data-flow architecture and analytical warehouses: BigQuery and SQL in the documented cloud data-platform work.
-- Batch and streaming ETL/ELT: Python, SQL, Apache Airflow and Dataform in their documented ingestion, transformation and orchestration contexts. Google Dataflow and Pub/Sub support the separately documented near-real-time work.
-- Warehouse and data-model design: SQL, BigQuery and Dataform, including the documented template and incremental transformation work.
-- Process automation and workflow orchestration: Python and Apache Airflow in the documented automation and pipeline work.
-- AI-powered applications and APIs: Python and FastAPI in the documented application work. The AI section describes the separate RAG, agentic and document-intelligence contexts.
-- Cloud cost and performance optimization: BigQuery and Dataform in the documented model-design, partitioning and incremental-processing work.
-- Data quality management: Dataform assertions and Apache Airflow in the documented quality and orchestration work.
-- Product analytics and decision support: SQL, BigQuery and the separately documented visualization tools.
+---
 
-A supporting tool is not itself a skill category. These links do not assign a tool to every capability, imply equal proficiency, or broaden personal implementation and production responsibility beyond the specific entries below. Team leadership and mentoring do not imply a particular technology merely because it appears elsewhere in this source.
+COMPETENCES PROFESSIONNELLES EN FRANCAIS:
+
+Les compétences de Bolaji sont l'architecture de plateformes data ; l'ingénierie et l'exploitation de pipelines ; l'analytics engineering et la modélisation des données ; l'analyse et l'intelligence décisionnelle ; l'ingénierie IA et LLM ; la gouvernance et la fiabilité des données ; l'optimisation des coûts cloud et le FinOps ; ainsi que le leadership technique et le management d'équipes. Ces compétences décrivent le travail qu'il sait réaliser. Les sections suivantes présentent séparément les langages, outils, contextes d'utilisation et niveaux de maîtrise documentés.
+
+---
+
+TECHNOLOGIES AND APPLICATION CONTEXT:
+
+Programming languages, query languages, cloud services, databases, frameworks, analytical tools and orchestration tools support the capabilities above. Their names identify technologies rather than standalone capability categories. The documented use of a technology does not imply equal proficiency across every product in its category or ownership of every related project component. Each entry retains its own application context and responsibility limits.
 
 ---
 

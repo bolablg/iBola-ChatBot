@@ -16,9 +16,15 @@ from app.services.evidence_policy import (
     constraint_failures,
     policy_data,
     prepare_evidence,
+    preserve_requested_evidence,
 )
 from scripts.run_eval import check_facts
-from tests.review_fixtures import captured_critic_report, critic_report
+from tests.review_fixtures import (
+    captured_critic_report,
+    critic_report,
+    reviewed_answer,
+    scripted_review,
+)
 
 FIXTURE = json.loads(Path("tests/fixtures/grounding_scope_failures.json").read_text())
 CASES = {c["id"]: c for c in FIXTURE["cases"]}
@@ -61,16 +67,22 @@ def sdk(monkeypatch, responses):
     llm._max_output_tokens = 750
     llm._thinking_budget = None
     llm._thinking_level = "low"
-    generate = Mock(
-        side_effect=[
-            structured_sdk_response(
-                captured_critic_report(r).model_dump()
-                if isinstance(r, dict) and "is_grounded" in r
-                else r
+    pending = iter(responses)
+
+    def respond(**kwargs):
+        from langchain_core.messages import HumanMessage
+
+        item = next(pending)
+        if callable(item):
+            content = "\n".join(
+                part.text for turn in kwargs["contents"] for part in turn.parts
             )
-            for r in responses
-        ]
-    )
+            item = item([HumanMessage(content=content)])
+        elif isinstance(item, dict) and "is_grounded" in item and "claims" not in item:
+            item = captured_critic_report(item)
+        return structured_sdk_response(item)
+
+    generate = Mock(side_effect=respond)
     llm._client = SimpleNamespace(models=SimpleNamespace(generate_content=generate))
     monkeypatch.setattr(nodes, "_get_llm", lambda **kwargs: llm)
     return generate
@@ -285,21 +297,27 @@ def test_captured_scope_phrasing_retains_exact_final_independent_verification(
     c = PHRASING[cid]
     responses = [response(c, 4)]
     if cid == "recruiter-hda-01-t1":
-        assert not constraint_failures(response(c, 5)["answer"], docs(c), c["question"])
+        completed, changes = preserve_requested_evidence(
+            response(c, 5)["answer"], docs(c), c["question"], "en"
+        )
+        assert changes == ["department_budget_authority_unestablished"]
+        assert not constraint_failures(completed, docs(c), c["question"])
         responses += [
             response(c, 5),
-            critic_report(
-                checked_limits=(
-                    ("manager layers and direct-report counts", 1),
-                    ("clinical-domain leadership", 2),
-                )
-            ),
+            scripted_review(is_grounded=True),
         ]
     generate = sdk(monkeypatch, responses)
     result = nodes.verify_grounding_node(state(c))
     assert result["grounding_checked"]
     assert generate.call_count == (3 if cid == "recruiter-hda-01-t1" else 1)
-    assert result["answer"] in str(generate.call_args.kwargs["contents"])
+    if cid == "recruiter-hda-01-t1":
+        assert result["answer"] == completed
+    checked = "\n".join(
+        part.text
+        for turn in generate.call_args.kwargs["contents"]
+        for part in turn.parts
+    )
+    assert reviewed_answer(checked) == result["answer"]
     assert check_facts(
         result["answer"], c["golden_assertions"], result={**c, **result}
     )[0]

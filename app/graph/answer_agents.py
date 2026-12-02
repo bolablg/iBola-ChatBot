@@ -6,11 +6,15 @@ must obtain a new critic approval after normalizing any revision.
 
 import hashlib
 import json
+import re
+import unicodedata
+from string import Formatter
 
 from app.graph.prompts import (
     CRITIC_PROMPT,
     DOCUMENTATION_LIMIT_TEMPLATES,
     QUESTION_COVERAGE_INSTRUCTION,
+    REGISTERED_RECORD_LIMIT_TEMPLATES,
     REVISER_PROMPT,
     format_data_prompt,
 )
@@ -41,12 +45,54 @@ def render_unknown_details(answer, topics, language):
     return candidate, tuple(RenderedLimit(sentence, topic) for topic in topics)
 
 
+def collect_rendered_limits(answer, language, existing=()):
+    """Bind registered server wording without assigning a factual verdict.
+
+    Retain explicit topic identities and add only complete, bounded registered
+    sentences. The critic still independently checks every added boundary.
+    """
+    limits = list(existing)
+    known = {limit.sentence for limit in limits}
+    lang = "fr" if language in {"fr", "French"} else "en"
+    for template in REGISTERED_RECORD_LIMIT_TEMPLATES[lang]:
+        fields = list(Formatter().parse(template))
+        if sum(field is not None for _, field, _, _ in fields) != 1:
+            continue
+        pattern = "".join(
+            re.escape(literal) + (r"(?P<topic>[^\n]{1,180}?)" if field else "")
+            for literal, field, _, _ in fields
+        )
+        for match in re.finditer(
+            r"(?:^|(?<=[.!?])\s+)(?P<sentence>" + pattern + r")(?=\s|$)", answer
+        ):
+            topic = match["topic"]
+            if re.search(r"[!?;]|\.\s|\b(?:he|she|they|il|elle)\b", topic, re.I):
+                continue
+            sentence = match["sentence"]
+            if sentence not in known:
+                limits.append(RenderedLimit(sentence))
+                known.add(sentence)
+    return tuple(limits)
+
+
 def _coverage_identity(limit):
     return (
         limit.topic
         or "documentation boundary "
         + hashlib.sha256(limit.sentence.encode()).hexdigest()[:12]
     )
+
+
+def _assessment_claim(limit):
+    return (
+        DOCUMENTATION_LIMIT_TEMPLATES["en"].format(detail=limit.topic)
+        if limit.topic
+        else limit.sentence
+    )
+
+
+def _binding_text(value):
+    return unicodedata.normalize("NFC", " ".join(value.split())).casefold()
 
 
 def _active_rendered_limits(answer, rendered_limits):
@@ -109,7 +155,7 @@ class KnowledgeBaseCritic:
                                     "unknown_ref": i,
                                 },
                                 "assessment_identity": {
-                                    "claim": limit.sentence,
+                                    "claim": _assessment_claim(limit),
                                     "kind": "evidence_limit",
                                     "unknown_ref": i,
                                 },
@@ -126,9 +172,7 @@ class KnowledgeBaseCritic:
                                     "unknown_ref": i,
                                 },
                                 "assessment_identity": {
-                                    "claim": DOCUMENTATION_LIMIT_TEMPLATES["en"].format(
-                                        detail=limit.topic
-                                    ),
+                                    "claim": _assessment_claim(limit),
                                     "kind": "evidence_limit",
                                     "unknown_ref": i,
                                 },
@@ -162,15 +206,24 @@ class KnowledgeBaseCritic:
         if not set(requirements).issubset(labels):
             raise ValueError("Final critic dropped a requested requirement")
         for claim in result.claims:
-            if claim.unknown_ref and (
-                claim.kind != "evidence_limit"
-                or not 1 <= claim.unknown_ref <= len(limits)
-            ):
+            if (
+                claim.kind == "evidence_limit"
+                and not 1 <= claim.unknown_ref <= len(limits)
+            ) or (claim.kind != "evidence_limit" and claim.unknown_ref):
                 raise ValueError("Invalid rendered limit in claim assessment")
+        mismatched_refs = {
+            claim.unknown_ref
+            for claim in result.claims
+            if claim.kind == "evidence_limit"
+            and _binding_text(claim.claim)
+            != _binding_text(_assessment_claim(limits[claim.unknown_ref - 1]))
+        }
         approved_refs = {
             claim.unknown_ref
             for claim in result.claims
-            if claim.kind == "evidence_limit" and claim.status == "accurate"
+            if claim.kind == "evidence_limit"
+            and claim.status == "accurate"
+            and claim.unknown_ref not in mismatched_refs
         }
         verified_refs = set()
 
@@ -182,11 +235,8 @@ class KnowledgeBaseCritic:
                 limit = limits[ref - 1] if 1 <= ref <= len(limits) else None
                 if (
                     limit is None
-                    or (
-                        limit.topic
-                        and " ".join(row.requirement.split()).casefold()
-                        != limit.topic.casefold()
-                    )
+                    or _binding_text(row.requirement)
+                    != _binding_text(_coverage_identity(limit))
                     or ref not in approved_refs
                 ):
                     missing.append(row.requirement)

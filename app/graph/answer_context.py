@@ -10,12 +10,7 @@ from app.services.evidence_policy import (
     _matches_detail_query,
     constraint_failures,
     policy_data,
-    request_scope,
-)
-
-_REFERENCE = re.compile(
-    r"(?i)\b(?:those|these|that|this|it|them|other|others|his|"
-    r"ces|ceux|celles|cela|ca|autres|ce|cette|il|elle)\b"
+    user_answer_scope,
 )
 
 
@@ -267,16 +262,23 @@ def review_claim_findings(report, documents, query):
 def question_context(state, documents, *, original_findings=None):
     """Keep latest intent, reference resolution and coverage hints distinct."""
     latest = state.get("original_query") or state.get("query", "")
-    resolved = state.get("query", "")
     history = state.get("chat_history", [])
-    reference = (
-        history[-1][0][:400] if history and _REFERENCE.search(_fold(latest)) else ""
-    )
+    scope = user_answer_scope(state)
+    reference = history[-1][0][:1200] if history and scope != latest else ""
     data = {
         "latest_request": latest,
-        "resolved_query": resolved if resolved != latest else "",
+        "resolved_query": "",
         "reference_question": reference,
-        "coverage_rules": coverage_rules(documents, request_scope(state)),
+        "conversation_coverage": (
+            [
+                {"question": turn[0], "answer": turn[1]}
+                for turn in history[-5:]
+                if isinstance(turn, (list, tuple)) and len(turn) >= 2
+            ]
+            if scope != latest
+            else []
+        ),
+        "coverage_rules": coverage_rules(documents, scope),
     }
     if original_findings and original_findings != "none":
         data["original_draft_findings"] = (

@@ -227,6 +227,70 @@ class AgenticRAGService:
             logger.error("Workflow execution failed: %s", exc)
             return self._error_response(session_id, user_language)
 
+        # All graph answers, including repairs and redirects, pass this boundary
+        # before response building, handoff, turn tracing or endpoint streaming.
+        from app.graph.prompts import (
+            DISPUTED_EVIDENCE_ANSWERS,
+            INSUFFICIENT_EVIDENCE_ANSWERS,
+        )
+        from app.services.answer_safety import (
+            diagnostic_messages,
+            prompt_echo_fields,
+            redact_diagnostic_echoes,
+        )
+
+        final_state, redacted_fields = redact_diagnostic_echoes(final_state)
+        if redacted_fields:
+            logger.warning("Workflow diagnostics redacted: %s", redacted_fields)
+        blocked_fields = prompt_echo_fields(final_state, content_only=True)
+        leaked = bool(blocked_fields)
+        safe_fallback = final_state.get("answer") in (
+            *INSUFFICIENT_EVIDENCE_ANSWERS.values(),
+            *DISPUTED_EVIDENCE_ANSWERS.values(),
+        )
+        requires_grounding = final_state.get("requires_grounding") or any(
+            final_state.get(key)
+            for key in ("context_documents", "graded_documents", "documents")
+        )
+        unchecked = (
+            requires_grounding
+            and not final_state.get("grounding_checked")
+            and not safe_fallback
+        )
+        if leaked or unchecked:
+            logger.warning(
+                "Workflow output withheld: %s; fields=%s",
+                "instruction_echo" if leaked else "unverified",
+                blocked_fields,
+            )
+            final_state = {
+                **final_state,
+                "answer": INSUFFICIENT_EVIDENCE_ANSWERS.get(
+                    user_language, INSUFFICIENT_EVIDENCE_ANSWERS["en"]
+                ),
+                "confidence": 0.0,
+                "grounding_checked": False,
+                "verification_method": None,
+                "actions": [],
+                "context_documents": [],
+                "graded_documents": [],
+                "documents": [],
+                "unsupported_claims": [],
+                "workflow_errors": [],
+                "workflow_warnings": [],
+                "reasoning_steps": [
+                    ReasoningStep(
+                        node="delivery",
+                        action="warning",
+                        detail=(
+                            "instruction_echo_blocked"
+                            if leaked
+                            else "unverified_answer_withheld"
+                        ),
+                    )
+                ],
+            }
+
         elapsed = time.time() - start
 
         # Extract results
@@ -270,8 +334,8 @@ class AgenticRAGService:
                 )
 
         evidence = self._build_evidence(final_state)
-        workflow_errors = []
-        workflow_warnings = []
+        workflow_errors = diagnostic_messages(final_state.get("workflow_errors"))
+        workflow_warnings = diagnostic_messages(final_state.get("workflow_warnings"))
         for step in final_state.get("reasoning_steps", []):
             if isinstance(step, dict):
                 action = step.get("action", "")
@@ -317,6 +381,12 @@ class AgenticRAGService:
             "workflow_warnings": workflow_warnings,
             "trace_id": trace_id,
             "provenance": runtime_provenance(),
+            "delivery_safety": {
+                "blocked_content_fields": blocked_fields,
+                "redacted_diagnostic_fields": redacted_fields,
+                "unverified_withheld": bool(unchecked),
+                "handoff_action_blocked": False,
+            },
         }
         from app.graph.nodes import _detect_reply_language
         from app.services.contextual_handoff import contextual_handoff
@@ -329,8 +399,12 @@ class AgenticRAGService:
             _detect_reply_language(user_input, user_language),
             enabled=get_settings().handoff.enabled,
         )
-        if offer:
-            response["actions"] = [offer]
+        if offer and not (leaked or unchecked):
+            if prompt_echo_fields({"actions": [offer]}, content_only=True):
+                response["delivery_safety"]["handoff_action_blocked"] = True
+                logger.warning("Handoff action withheld: instruction_echo")
+            else:
+                response["actions"] = [offer]
         return response
 
     @staticmethod

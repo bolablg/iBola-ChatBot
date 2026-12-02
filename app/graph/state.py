@@ -311,6 +311,23 @@ class CriticReport(BaseModel):
                 )
                 branches.append(branch)
             schema["$defs"]["ClaimAssessment"] = {"anyOf": branches}
+        coverage = schema.get("$defs", {}).get("QuestionCoverage")
+        if coverage is not None:
+            branches = []
+            for resolution in ("supported_answer", "explicit_unknown", "missing"):
+                branch = deepcopy(coverage)
+                props = branch["properties"]
+                props["resolution"]["enum"] = [resolution]
+                props["unknown_ref"].pop("default", None)
+                if resolution == "explicit_unknown":
+                    props["unknown_ref"]["minimum"] = 1
+                else:
+                    props["unknown_ref"]["enum"] = [0]
+                branch["required"] = list(
+                    dict.fromkeys([*branch["required"], "unknown_ref"])
+                )
+                branches.append(branch)
+            schema["$defs"]["QuestionCoverage"] = {"anyOf": branches}
         return schema
 
 
@@ -399,6 +416,8 @@ class WorkflowState(TypedDict, total=False):
     unknown_details: Tuple[str, ...]
     # Chunks that actually entered the generation context (post budget+dedup)
     context_documents: List[Document]
+    # Set by generation; retained through repairs even if source arrays change.
+    requires_grounding: bool
     # Claim-level grounding verification (verify_grounding node)
     grounding_checked: bool
     verification_method: str

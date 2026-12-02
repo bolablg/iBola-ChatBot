@@ -14,7 +14,11 @@ from app.graph.answer_agents import (
     render_unknown_details,
 )
 from app.graph.nodes import _provider_generate, generate_node, verify_grounding_node
-from app.graph.prompts import CRITIC_PROMPT, REVISER_PROMPT
+from app.graph.prompts import (
+    CRITIC_PROMPT,
+    DOCUMENTATION_LIMIT_TEMPLATES,
+    REVISER_PROMPT,
+)
 from app.graph.state import (
     ClaimAssessment,
     CriticReport,
@@ -272,7 +276,9 @@ def test_critic_cannot_bypass_strict_text_validation_with_sdk_parsed_object(muta
     llm._client.models.generate_content.return_value = SimpleNamespace(
         parsed=critic_report(), text=json.dumps(invalid)
     )
-    with pytest.raises(ValidationError):
+    with pytest.raises(
+        ValueError, match="Invalid structured response for CriticReport"
+    ):
         _StructuredOutput(llm, CriticReport).invoke(["Offline malformed flag"])
     assert llm._client.models.generate_content.call_count == 2
 
@@ -348,7 +354,7 @@ def uncertainty_report(
     if include_claim:
         data["claims"].append(
             {
-                "claim": topic,
+                "claim": DOCUMENTATION_LIMIT_TEMPLATES["en"].format(detail=topic),
                 "kind": "evidence_limit",
                 "status": "accurate" if accurate else "unsupported",
                 "evidence_refs": [],
@@ -430,9 +436,19 @@ def test_affirmative_statement_cannot_claim_a_rendered_unknown_reference():
 
 @pytest.mark.parametrize("reviewed", [True, False])
 def test_policy_rendered_limit_requires_claim_and_coverage(reviewed):
+    import hashlib
+
     sentence = "The retrieved evidence does not establish manager layers and direct-report counts."
     candidate = f"{KNOWN_BODY} {sentence}"
-    original = uncertainty_report("manager layers") if reviewed else critic_report()
+    label = (
+        "documentation boundary " + hashlib.sha256(sentence.encode()).hexdigest()[:12]
+    )
+    if reviewed:
+        data = uncertainty_report(label).model_dump()
+        data["claims"][-1]["claim"] = sentence
+        original = CriticReport.model_validate(data)
+    else:
+        original = critic_report()
     critic = critic_for(original)
     effective = critic.review(
         question="What manager layers are known?",
@@ -576,13 +592,29 @@ def test_grouped_uncertainty_requires_separate_accurate_claim_for_every_topic(
     data = uncertainty_report(include_claim=False).model_dump()
     for ref in assessed_refs:
         claim = uncertainty_report().model_dump()["claims"][-1]
-        claim.update(claim=topics[max(0, ref - 1)], unknown_ref=ref)
+        claim.update(
+            claim=DOCUMENTATION_LIMIT_TEMPLATES["en"].format(
+                detail=topics[max(0, ref - 1)]
+            ),
+            unknown_ref=ref,
+        )
         data["claims"].append(claim)
     data["question_coverage"].append(
         {"requirement": topics[1], "resolution": "explicit_unknown", "unknown_ref": 2}
     )
     original = CriticReport(**data)
     critic = critic_for(original)
+    if assessed_refs == (0,):
+        with pytest.raises(ValueError, match="Invalid rendered limit"):
+            critic.review(
+                question="What authority?",
+                answer=candidate,
+                original_answer=candidate,
+                constraints="none",
+                rendered_limits=rendered,
+            )
+        assert original.is_complete is True
+        return
     report = critic.review(
         question="What formal review authority and manager layers were documented?",
         answer=candidate,
