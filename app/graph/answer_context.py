@@ -5,8 +5,10 @@ import re
 from pathlib import Path
 
 from app.services.evidence_policy import (
+    _claim_clauses,
     _fold,
     _matches_detail_query,
+    constraint_failures,
     policy_data,
     request_scope,
 )
@@ -75,7 +77,7 @@ def coverage_rules(documents, query, limit=12):
     return selected
 
 
-def violation_context(identifiers, documents):
+def violation_context(identifiers, documents, *, answer="", query=""):
     """Point each failed constraint at actual matching retrieved text."""
     if not identifiers:
         return "none"
@@ -96,10 +98,53 @@ def violation_context(identifiers, documents):
         for rule in policy.get(group, [])
     }
     result = []
+    assertion_ids = {rule["id"] for rule in policy.get("assertion_rules", [])}
+    clause_checks = {}
     for identifier in identifiers:
         rule = rules.get(identifier.split(":")[0], {})
+        aliases = rule.get("subject_aliases", {})
+
+        def canonical(value):
+            value = _fold(value).casefold()
+            return aliases.get(value, value)
+
+        rejected = []
+        if (
+            answer
+            and rule.get("id") in assertion_ids
+            and rule.get("answer_pattern")
+            and rule.get("subject_pattern")
+        ):
+            for clause in _claim_clauses(answer):
+                clause = clause.strip()
+                if not clause or len(clause) > 800 or clause not in answer:
+                    continue
+                matches = list(re.finditer(rule["answer_pattern"], _fold(clause)))
+                groups = rule.get("answer_subject_groups", ())
+                assertion_text = " ".join(
+                    (
+                        " ".join(match.groupdict().get(key) or "" for key in groups)
+                        if groups
+                        else match.group()
+                    )
+                    for match in matches
+                )
+                subjects = sorted(
+                    set(re.findall(rule["subject_pattern"], assertion_text, re.I))
+                )
+                if not subjects or not matches:
+                    continue
+                if clause not in clause_checks:
+                    clause_checks[clause] = set(
+                        constraint_failures(clause, documents, query)
+                    )
+                if identifier in clause_checks[clause]:
+                    rejected.append({"claim": clause, "subjects": subjects})
+                if len(rejected) == 3:
+                    break
         pattern = rule.get("personal_support_pattern") or rule.get("support_pattern")
         excerpts = []
+        proof_records = []
         if pattern:
             for ref, doc in enumerate(documents, 1):
                 meta = doc.metadata
@@ -120,26 +165,106 @@ def violation_context(identifiers, documents):
                 ):
                     continue
                 subject = identifier.partition(":")[2].strip().casefold()
-                alias = subject.removeprefix("aws ").removeprefix("apache ")
                 for match in re.finditer(pattern, doc.page_content):
-                    if subject and alias not in match.group().casefold():
-                        continue
                     text = _excerpt(doc.page_content, match)
                     if text:
                         item = {"evidence_ref": ref, "text": text}
+                        groups = rule.get("support_subject_groups", ())
+                        proof_text = (
+                            " ".join(match.groupdict().get(key) or "" for key in groups)
+                            if groups
+                            else match.group()
+                        )
+                        supported = {
+                            canonical(value)
+                            for value in re.findall(
+                                rule.get("subject_pattern", r"(?!)"), proof_text, re.I
+                            )
+                        }
+                        if subject:
+                            if rule.get("subject_pattern"):
+                                if canonical(subject) not in supported:
+                                    continue
+                            else:
+                                names = {subject, canonical(subject)} | {
+                                    name
+                                    for name, value in aliases.items()
+                                    if canonical(value) == canonical(subject)
+                                }
+                                if not any(
+                                    re.search(
+                                        r"(?<!\w)" + re.escape(name) + r"(?!\w)",
+                                        proof_text,
+                                        re.I,
+                                    )
+                                    for name in names
+                                ):
+                                    continue
                         if item not in excerpts:
                             excerpts.append(item)
-        result.append(
-            {
-                "id": identifier,
-                "description": rule.get("description", ""),
-                "supporting_text": excerpts[:3],
-            }
-        )
+                        if (item, supported) not in proof_records:
+                            proof_records.append((item, supported))
+        entry = {
+            "id": identifier,
+            "description": rule.get("description", ""),
+            "supporting_text": excerpts[:3],
+        }
+        if rejected:
+            for finding in rejected:
+                subjects = {canonical(value) for value in finding["subjects"]}
+                matched = []
+                for item, supported in proof_records:
+                    if subjects <= supported and item not in matched:
+                        matched.append(item)
+                finding["supporting_text"] = matched[:3]
+            entry["supporting_text"] = []
+            entry["rejected_candidate_clauses"] = rejected
+        result.append(entry)
     return json.dumps(result, ensure_ascii=False)
 
 
-def question_context(state, documents):
+def review_claim_findings(report, documents, query):
+    """Reject accurate reviewer assertions that contradict existing source rules.
+
+    Coverage/omission rules do not apply to individual assessed claims. This
+    adds no verdicts or facts and cannot approve a report rejected elsewhere.
+    """
+    assertions = {rule["id"] for rule in policy_data().get("assertion_rules", [])}
+    claims = "\n".join(
+        text
+        for claim in report.claims
+        if claim.kind == "profile_fact" and claim.status == "accurate"
+        for text in (claim.claim, claim.explanation)
+    )
+    if not claims:
+        return []
+    failures = [
+        identifier
+        for identifier in constraint_failures(claims, documents, query)
+        if identifier.split(":")[0] in assertions
+    ]
+    if not failures:
+        return []
+    findings = json.loads(
+        violation_context(failures, documents, answer=claims, query=query)
+    )
+    for finding in findings:
+        rejected = finding.pop("rejected_candidate_clauses", None)
+        finding["rejected_review_claims"] = (
+            rejected
+            or [
+                {"claim": text, "subjects": [], "supporting_text": []}
+                for claim in report.claims
+                if claim.kind == "profile_fact" and claim.status == "accurate"
+                for text in (claim.claim, claim.explanation)
+                if finding["id"] in constraint_failures(text, documents, query)
+            ][:3]
+        )
+        finding["origin"] = "critic_claim_assessment"
+    return findings
+
+
+def question_context(state, documents, *, original_findings=None):
     """Keep latest intent, reference resolution and coverage hints distinct."""
     latest = state.get("original_query") or state.get("query", "")
     resolved = state.get("query", "")
@@ -147,12 +272,16 @@ def question_context(state, documents):
     reference = (
         history[-1][0][:400] if history and _REFERENCE.search(_fold(latest)) else ""
     )
-    return json.dumps(
-        {
-            "latest_request": latest,
-            "resolved_query": resolved if resolved != latest else "",
-            "reference_question": reference,
-            "coverage_rules": coverage_rules(documents, request_scope(state)),
-        },
-        ensure_ascii=False,
-    )
+    data = {
+        "latest_request": latest,
+        "resolved_query": resolved if resolved != latest else "",
+        "reference_question": reference,
+        "coverage_rules": coverage_rules(documents, request_scope(state)),
+    }
+    if original_findings and original_findings != "none":
+        data["original_draft_findings"] = (
+            json.loads(original_findings)
+            if isinstance(original_findings, str)
+            else original_findings
+        )
+    return json.dumps(data, ensure_ascii=False)

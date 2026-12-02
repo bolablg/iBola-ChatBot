@@ -537,17 +537,6 @@ metric_scopes:
     not_established: not an individual MongoDB CDC pipeline count, throughput ceiling, sub-second latency or
       availability guarantee
 required_limits:
-- id: exact_streaming_production_record_limit
-  description: A scope exclusion in a retrieved record is a documentation boundary, never confirmed non-use. Personal production operation and a supporting named project require separate source evidence.
-  sources: [20_owner_confirmed_production_scope.txt]
-  support_pattern: '(?i)These clarifications do not add personal Spark Structured Streaming'
-  query_pattern: '(?is)^(?!(?!.*\bproduction\b).*(?<!not )(?<!than )(?<!pas )\b(?:in|during|within|for|dans|pendant|en)\s+(?:(?:an?|his|un|une|sa|son|ses)\s+)?(?:training|lab|prototype|formation|atelier)\b)(?=.*\bSpark Structured Streaming\b)(?=.*\b(?:Bolaji|he|his|il|son|ses|personally|personnel\w*)\b)(?=.*\b(?:production|deploy\w*|deplo\w*|experienc\w*|used|uses|utilis\w*|personally|personnellement)\b)'
-  target_pattern: '(?i)\bSpark Structured Streaming\b'
-  direct_support_pattern: '(?i)\b(?:Bolaji|he|il)\s+(?:(?:has|had|a)\s+)?(?:(?:personally|personnellement)\s+)?(?:designed(?:\s+and\s+operated)?|deployed|operated|used|built|deploye|deploie|exploite|utilise)\s+(?:(?:an?|the|une?)\s+)?(?:production\s+(?:Apache\s+)?Spark Structured Streaming\b|(?:Apache\s+)?Spark Structured Streaming(?:\s+(?:pipelines?|jobs?|applications?|systems?|components?))?\s+(?:in|en)\s+production\b)'
-  direct_support_exclude_pattern: '(?i)\b(?:if|would|could|should|training|bootcamp|lab|prototype|formation|atelier|taught|supervised|unverified)\b|no evidence|no documentation|not established|does not|not true|aucune preuve|pas etabli'
-  restore_limit:
-    en: personal Spark Structured Streaming production use
-    fr: l'utilisation personnelle de Spark Structured Streaming en production
 - id: requested_manager_layer_scope_unestablished
   description: Give documented team-building experience separately from the unestablished manager layers or direct-report count requested by a vacancy. Do not import the vacancy's staffing into Bolaji's history.
   sources: [19_owner_confirmed_scope.txt, 11_leadership_style.txt]

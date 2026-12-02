@@ -8,6 +8,7 @@ Every node wraps its logic in try/except with graceful fallbacks.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -19,7 +20,11 @@ from langchain_core.documents import Document
 from langchain_core.messages import SystemMessage
 
 import config
-from app.graph.answer_context import question_context, violation_context
+from app.graph.answer_context import (
+    question_context,
+    review_claim_findings,
+    violation_context,
+)
 from app.graph.prompts import (
     BATCH_GRADE_PROMPT,
     CONDENSE_PROMPT,
@@ -1707,7 +1712,6 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
     agent_type = state.get("agent_type", "professional")
     docs = state.get("context_documents", []) or []
     question = _verification_scope(state) or "(unknown)"
-    model_question = question_context(state, docs)
     language = _detect_reply_language(
         state.get("original_query") or state.get("query", ""),
         state.get("user_language", "en"),
@@ -1741,14 +1745,17 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
             len(docs),
         )
         violations = constraint_failures(answer, docs, question)
+        constraints = violation_context(violations, docs, answer=answer, query=question)
+        model_question = question_context(state, docs, original_findings=constraints)
         report = critic.review(
             question=model_question,
             answer=answer,
             original_answer=answer,
-            constraints=violation_context(violations, docs),
+            constraints=constraints,
             rendered_limits=rendered_limits,
         )
-        if critic.approves(report) and not violations:
+        assessment_findings = review_claim_findings(report, docs, question)
+        if critic.approves(report) and not violations and not assessment_findings:
             steps.append(
                 ReasoningStep(
                     node="critic", action="grounded", detail="original draft approved"
@@ -1781,7 +1788,22 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
             )
             return codes or ["critic:invalid_assessment"]
 
-        problems = list(dict.fromkeys(violations + review_codes(report)))
+        problems = list(
+            dict.fromkeys(
+                violations
+                + review_codes(report)
+                + ["critic_claim:" + finding["id"] for finding in assessment_findings]
+            )
+        )
+        if assessment_findings:
+            constraints = json.dumps(
+                (json.loads(constraints) if constraints != "none" else [])
+                + assessment_findings,
+                ensure_ascii=False,
+            )
+            model_question = question_context(
+                state, docs, original_findings=constraints
+            )
         steps.append(
             ReasoningStep(node="critic", action="rejected", detail="revision required")
         )
@@ -1796,7 +1818,7 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
             question=model_question,
             answer=answer,
             report=report,
-            constraints=violation_context(violations, docs),
+            constraints=constraints,
             language=language,
             rendered_limits=rendered_limits,
         )
@@ -1835,8 +1857,15 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
                 RenderedLimit(sentence) for sentence in dict.fromkeys(policy_limits)
             ),
         )
-        if not critic.approves(final):
-            problems = list(dict.fromkeys(problems + review_codes(final)))
+        final_findings = review_claim_findings(final, docs, question)
+        if not critic.approves(final) or final_findings:
+            problems = list(
+                dict.fromkeys(
+                    problems
+                    + review_codes(final)
+                    + ["critic_claim:" + finding["id"] for finding in final_findings]
+                )
+            )
             return withheld()
         steps.append(
             ReasoningStep(
