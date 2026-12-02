@@ -1,5 +1,3 @@
-from tests.review_fixtures import structured_sdk_response
-
 """Captured release failures, with independent SDK-budget and scope controls."""
 
 import json
@@ -24,6 +22,7 @@ from tests.review_fixtures import (
     critic_report,
     reviewed_answer,
     scripted_review,
+    structured_sdk_response,
 )
 
 FIXTURE = json.loads(Path("tests/fixtures/grounding_scope_failures.json").read_text())
@@ -256,9 +255,13 @@ def test_parse_recovery_consumes_the_spare_verifier_call(monkeypatch):
     c = CASES["skill-003-fr"]
     generate = sdk(monkeypatch, [response(c, 4), response(c, 5)])
     original = generate.side_effect
-    generate.side_effect = iter(
-        [SimpleNamespace(parsed=None, text="not JSON"), *list(original)]
-    )
+
+    def malformed_first(**kwargs):
+        if generate.call_count == 1:
+            return SimpleNamespace(parsed=None, text="not JSON")
+        return original(**kwargs)
+
+    generate.side_effect = malformed_first
     result = nodes.verify_grounding_node(state(c))
     assert not result["grounding_checked"] and generate.call_count == 2
 
