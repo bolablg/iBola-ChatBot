@@ -7,7 +7,8 @@ from unittest.mock import Mock, patch
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GroundingVerdict
+from app.graph.state import GeneratedAnswer
+from tests.review_fixtures import critic_report
 
 
 def _state(answer="Bolaji was Data Director until July 2026.", docs=None):
@@ -27,19 +28,23 @@ def _state(answer="Bolaji was Data Director until July 2026.", docs=None):
     }
 
 
-def _mock_llm(verdict):
+def _mock_llm(verdict, revision=""):
     llm = Mock()
     llm.with_structured_output.return_value.invoke.side_effect = (
         [verdict]
         if verdict.is_grounded
-        else [verdict, GroundingVerdict(is_grounded=True)]
+        else [
+            verdict,
+            GeneratedAnswer(answer=revision),
+            critic_report(is_grounded=True),
+        ]
     )
     return llm
 
 
 class TestVerifyGroundingNode:
     def test_grounded_answer_passes_through(self):
-        verdict = GroundingVerdict(is_grounded=True)
+        verdict = critic_report(is_grounded=True)
         with patch("app.graph.nodes._get_llm", return_value=_mock_llm(verdict)):
             result = verify_grounding_node(_state())
         assert result["grounding_checked"] is True
@@ -47,26 +52,24 @@ class TestVerifyGroundingNode:
         assert "answer" not in result  # unchanged: no answer override
 
     def test_unsupported_claims_fail_closed_with_corrected_answer(self):
-        verdict = GroundingVerdict(
-            is_grounded=False,
-            unsupported_claims=["He won a Nobel prize"],
-            corrected_answer="Bolaji was Data Director at Gozem until July 2026.",
-        )
-        with patch("app.graph.nodes._get_llm", return_value=_mock_llm(verdict)):
+        verdict = critic_report(is_grounded=False, issues=["He won a Nobel prize"])
+        with patch(
+            "app.graph.nodes._get_llm",
+            return_value=_mock_llm(
+                verdict, "Bolaji was Data Director at Gozem until July 2026."
+            ),
+        ):
             result = verify_grounding_node(
                 _state(answer="Bolaji was Data Director and won a Nobel prize.")
             )
         assert result["grounding_checked"] is True
-        assert result["unsupported_claims"] == ["He won a Nobel prize"]
+        assert "critic:unsupported" in result["unsupported_claims"]
+        assert "Nobel" not in str(result["unsupported_claims"])
         assert "Nobel" not in result["answer"]
         assert result["confidence"] <= 0.5
 
     def test_empty_corrected_answer_falls_back_to_refusal(self):
-        verdict = GroundingVerdict(
-            is_grounded=False,
-            unsupported_claims=["everything"],
-            corrected_answer="",
-        )
+        verdict = critic_report(is_grounded=False, issues=["everything"])
         with patch("app.graph.nodes._get_llm", return_value=_mock_llm(verdict)):
             result = verify_grounding_node(_state())
         assert "verified information" in result["answer"]
@@ -84,7 +87,7 @@ class TestVerifyGroundingNode:
         state["agent_type"] = "redirect"
         with patch(
             "app.graph.nodes._get_llm",
-            return_value=_mock_llm(GroundingVerdict(is_grounded=True)),
+            return_value=_mock_llm(critic_report(is_grounded=True)),
         ) as mock_get:
             result = verify_grounding_node(state)
         mock_get.assert_called_once()

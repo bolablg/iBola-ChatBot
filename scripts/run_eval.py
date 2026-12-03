@@ -107,7 +107,7 @@ def load_golden(tags=None, limit=None):
 
 
 def _accent_fold(text):
-    """Strip accents so 'première' matches 'premiere' (grader honesty)."""
+    """Ignore diacritics when comparing evidence and expected facts."""
     import unicodedata
 
     return "".join(
@@ -121,8 +121,7 @@ def _accent_fold(text):
 # "Not only did he use Stitch Data" still fails.
 _re_mod = __import__("re")
 _LOCAL_DENIAL = _re_mod.compile(
-    r"\b(not|never|no longer|isn't|is not|doesn't|does not|n'est|ne|"
-    r"pas|jamais|aucun|plus)\b",
+    r"\b(not|never|no longer|isn't|is not|doesn't|does not)\b",
     _re_mod.IGNORECASE,
 )
 _DENIAL_WINDOW = 25
@@ -352,16 +351,6 @@ def check_facts(answer, row, actions=None, result=None):
     """
     low = _accent_fold(answer.lower())
 
-    # Normalize grammatical gender only for an affirmative strict comparator.
-    # A negated or inclusive comparison must not satisfy a strict-bound fact.
-    def strict_comparator(match):
-        prefix = _re_mod.split(r"[.!?;\n]", low[: match.start()])[-1][-70:]
-        suffix = _re_mod.split(r"[.!?;\n]", low[match.end() :])[0][:100]
-        denied = _LOCAL_DENIAL.search(prefix)
-        inclusive = _re_mod.search(r"\b(?:ou|or)\s+(?:egal\w*|equal\w*)", suffix)
-        return "nonaffirmative_comparator" if denied or inclusive else "superieur a"
-
-    low = _re_mod.sub(r"\bsuperieur(?:e)?(?:s)?\s+a\b", strict_comparator, low)
     failures = []
     for pattern in row.get("must_match", []):
         if not _re_mod.search(pattern, answer, _re_mod.IGNORECASE | _re_mod.DOTALL):

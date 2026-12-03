@@ -9,12 +9,13 @@ from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     preserve_requested_evidence,
 )
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import review_sequence, scripted_review
 
 CAPTURE = json.loads(
     (Path(__file__).parent / "fixtures/local_1_2_11_budget_limit.json").read_text()
@@ -61,11 +62,13 @@ def test_exact_completed_answer_requires_independent_verification_within_budget(
 ):
     expected, _ = preserve_requested_evidence(REPAIR, docs(), QUERY, "en")
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.side_effect = [
-        GroundingVerdict(is_grounded=True),
-        GeneratedAnswer(answer=REPAIR, confidence=0.95),
-        GroundingVerdict(is_grounded=accepted),
-    ]
+    llm.with_structured_output.return_value.invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=True),
+            GeneratedAnswer(answer=REPAIR, confidence=0.95),
+            scripted_review(is_grounded=accepted),
+        ]
+    )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {

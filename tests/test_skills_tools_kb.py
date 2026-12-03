@@ -11,7 +11,6 @@ SOURCE = "05_skills_and_tools.txt"
 CAPABILITY_HEADERS = {
     "CORE SKILLS AND CAPABILITIES:",
     "CAPABILITY SUMMARY IN ENGLISH:",
-    "COMPETENCES PROFESSIONNELLES EN FRANCAIS:",
 }
 
 
@@ -72,8 +71,6 @@ def test_chunk_boundaries_keep_capabilities_separate_from_technology_entries(
         "What are Bolaji's key skills?",
         "Summarize his core capabilities.",
         "Describe his professional competencies.",
-        "Quelles sont les compétences clés de Bolaji ?",
-        "Quelles sont ses competences professionnelles ?",
     ],
 )
 def test_capability_paraphrases_retrieve_capability_evidence(lexical_search, question):

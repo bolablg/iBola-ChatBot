@@ -1,4 +1,4 @@
-"""Exact frozen gate failures: vacancy leakage, project metrics, French dates."""
+"""Exact frozen gate failures: vacancy leakage, project metrics."""
 
 import json
 from pathlib import Path
@@ -40,7 +40,7 @@ def test_fictional_vacancy_cannot_supply_bolajis_manager_layers():
 
 
 @pytest.mark.parametrize(
-    "count,expected", [("two", False), ("2", False), ("deux", False), ("three", True)]
+    "count,expected", [("two", False), ("2", False), ("three", True)]
 )
 def test_manager_layer_support_binds_same_count_and_relationship(count, expected):
     case = CASES["recruiter-hda-01-t1"]
@@ -149,16 +149,3 @@ def test_source03_alone_and_local_role_scope(answer, invalid):
         "migration_earlier_role_missing"
         in constraint_failures(answer, docs, case["question"])
     ) is invalid
-
-
-def test_french_head_role_restores_exact_existing_historical_quote():
-    case = CASES["tmp-009-fr"]
-    docs = documents(case)
-    draft = "Non. Son dernier poste était Data Director chez Gozem, terminé en juillet 2026."
-    restored, added = preserve_requested_evidence(draft, docs, case["question"], "fr")
-    assert "requested_current_head_role_interval_missing" in added
-    assert (
-        "En 2023, Bolaji etait Head of Data chez Gozem (octobre 2022 - mars 2025)."
-        in restored
-    )
-    assert not constraint_failures(restored, docs, case["question"])

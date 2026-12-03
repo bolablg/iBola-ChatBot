@@ -1,3 +1,5 @@
+from tests.review_fixtures import structured_sdk_response
+
 """Real truncation envelopes with explicitly synthetic SDK recovery controls."""
 
 import json
@@ -13,10 +15,11 @@ from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
 from app.graph.state import (
     BatchGradeResult,
     CondensedQuery,
+    CriticReport,
     GeneratedAnswer,
-    GroundingVerdict,
     GuardrailScoring,
 )
+from tests.review_fixtures import critic_report
 
 CAPTURE = json.loads(
     (Path(__file__).parent / "fixtures/answer_delivery_failures.json").read_text()
@@ -46,7 +49,7 @@ def test_actual_invalid_envelope_recovers_boundedly_or_raises(capture, recover):
     broken = SimpleNamespace(text=capture["response_text"], parsed=None)
     parsed = GeneratedAnswer(answer="Synthetic complete recovery.", confidence=0.8)
     llm, generate = fake_llm(
-        [broken, SimpleNamespace(parsed=parsed, text="") if recover else broken]
+        [broken, structured_sdk_response(parsed) if recover else broken]
     )
     if recover:
         assert (
@@ -71,7 +74,7 @@ def test_actual_invalid_envelope_recovers_boundedly_or_raises(capture, recover):
             GeneratedAnswer(answer="Synthetic answer.", confidence=1),
             2048,
         ),
-        (GroundingVerdict, GroundingVerdict(is_grounded=True), 4096),
+        (CriticReport, critic_report(is_grounded=True), 4096),
         (
             GuardrailScoring,
             GuardrailScoring(score=100, category="professional", reasoning="Fixture"),
@@ -88,9 +91,12 @@ def test_actual_invalid_envelope_recovers_boundedly_or_raises(capture, recover):
 def test_schema_headroom_preserves_routing_and_configured_limits(
     schema, parsed, floor, configured
 ):
-    llm, generate = fake_llm([SimpleNamespace(parsed=parsed, text="")], configured)
+    llm, generate = fake_llm([structured_sdk_response(parsed)], configured)
     ideal = nodes._StructuredOutput(llm, schema).invoke(["Fixture"])
-    assert ideal is parsed
+    if issubclass(schema, CriticReport):
+        assert ideal == parsed  # strict JSON validation creates a new instance
+    else:
+        assert ideal is parsed
     conf = generate.call_args.kwargs["config"]
     assert conf.max_output_tokens == max(configured, floor)
     assert str(conf.thinking_config.thinking_level).lower().endswith("low")
@@ -119,9 +125,7 @@ def test_repair_truncation_never_adds_a_fourth_sdk_call(monkeypatch):
     )
     llm, generate = fake_llm(
         [
-            SimpleNamespace(
-                parsed={"is_grounded": False, "corrected_answer": ""}, text=""
-            ),
+            structured_sdk_response(critic_report(is_grounded=False).model_dump()),
             broken,
             broken,
         ]
@@ -143,13 +147,12 @@ def test_larger_repair_still_requires_independent_final_acceptance(
     repaired = "Bolaji speaks French and English."
     llm, generate = fake_llm(
         [
-            SimpleNamespace(
-                parsed={"is_grounded": False, "corrected_answer": ""}, text=""
-            ),
-            SimpleNamespace(parsed={"answer": repaired, "confidence": 0.8}, text=""),
-            SimpleNamespace(
-                parsed={"is_grounded": grounded, "addresses_question": on_topic},
-                text="",
+            structured_sdk_response(critic_report(is_grounded=False).model_dump()),
+            structured_sdk_response({"answer": repaired, "confidence": 0.8}),
+            structured_sdk_response(
+                critic_report(
+                    is_grounded=grounded, addresses_question=on_topic
+                ).model_dump()
             ),
         ]
     )

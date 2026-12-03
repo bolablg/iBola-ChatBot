@@ -8,13 +8,14 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import _select_context_docs, generate_node, verify_grounding_node
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import (
     focus_single_case,
     prepare_evidence,
     supplement_facets,
 )
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import scripted_review
 
 CASE = json.loads(
     (Path(__file__).parent / "fixtures/sdk_1_2_11_customer_case_merge.json").read_text()
@@ -102,7 +103,7 @@ def test_generation_and_exact_corrected_verification_share_only_the_customer_cas
     generator.with_structured_output.return_value.invoke.return_value = GeneratedAnswer(
         answer=answer
     )
-    verifier.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    verifier.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=True
     )
     state = {

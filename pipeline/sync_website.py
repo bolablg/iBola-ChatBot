@@ -74,21 +74,6 @@ _MONTH_NAMES_EN = [
     "November",
     "December",
 ]
-_MONTH_NAMES_FR = [
-    "",
-    "janvier",
-    "fevrier",
-    "mars",
-    "avril",
-    "mai",
-    "juin",
-    "juillet",
-    "aout",
-    "septembre",
-    "octobre",
-    "novembre",
-    "decembre",
-]
 
 # Phrases that must never appear in the KB (see ASSESSMENT.md PART 1).
 # Checked line by line; iSheero's ongoing community role legitimately says
@@ -105,12 +90,32 @@ def _local_canon_path():
     return os.path.join(config.DATA_PATH, LOCAL_CANON_FILENAME)
 
 
+def english_website_canon(text: str) -> str:
+    """Ingest English publication summaries and omit obsolete chatbot language claims."""
+    text = re.sub(
+        r"(?ms)^### iBola\b.*?(?=^#{1,3} |\Z)",
+        lambda section: re.sub(
+            r"\ba (?:bilingual|multilingual) (AI assistant|portfolio chatbot)\b",
+            lambda claim: ("an " if claim[1].startswith("AI") else "a ") + claim[1],
+            section[0],
+        ),
+        text,
+    )
+    return re.sub(
+        r"^- \[[^\n\]]+\]\((?P<url>https?://[^\s)]+)\)"
+        r"(?P<credit> · [^\n·]+ · [^\n·]+) · (?P<summary>[^\n]+?)\.? \(In [A-Za-z -]+\)$",
+        r"- [\g<summary>](\g<url>)\g<credit>",
+        text,
+        flags=re.MULTILINE,
+    )
+
+
 def _fetch_remote():
     response = httpx.get(LLMS_FULL_URL, timeout=30, follow_redirects=True)
     response.raise_for_status()
     # Normalize line endings: local files are read in universal-newline mode,
     # so stray \r\n in the published file would make every comparison differ.
-    return response.text.replace("\r\n", "\n")
+    return english_website_canon(response.text.replace("\r\n", "\n"))
 
 
 def _hash(text):
@@ -345,19 +350,15 @@ def parse_roles(canon_text):
     return roles
 
 
-def _fmt_period(role, french=False):
+def _fmt_period(role):
     # Bare-year canon periods ('2023', '2019 - 2022') render as the canon
     # states them; inventing January/December would add false precision.
     if not role.get("months_explicit", True):
         return role["period_text"]
-    names = _MONTH_NAMES_FR if french else _MONTH_NAMES_EN
+    names = _MONTH_NAMES_EN
     (y1, m1), (y2, m2) = role["start"], role["end"]
     start = f"{names[m1]} {y1}"
-    end = (
-        ("present" if not french else "aujourd'hui")
-        if y2 == 9999
-        else f"{names[m2]} {y2}"
-    )
+    end = "present" if y2 == 9999 else f"{names[m2]} {y2}"
     return f"{start} - {end}"
 
 
@@ -367,7 +368,7 @@ def generate_role_timeline(canon_text):
     The graph answers dated EVENTS well but cannot map a year into a role's
     date RANGE ("what was his role in 2023?" refused despite Head of Data
     spanning Oct 2022 - Mar 2025). This document expands every year into its
-    containing role explicitly, in English and French, so the mapping is a
+    containing role explicitly, in English, so the mapping is a
     retrieval lookup instead of a reasoning step.
     """
     roles = parse_roles(canon_text)
@@ -400,7 +401,6 @@ def generate_role_timeline(canon_text):
     ]
     first_year = min(r["start"][0] for r in employment)
     last_year = max(y for r in employment for y in (r["end"][0],) if y != 9999)
-    fr_lines = []
     for year in range(first_year, last_year + 1):
         holders = [
             r
@@ -414,13 +414,6 @@ def generate_role_timeline(canon_text):
             for r in sorted(holders, key=lambda r: r["start"])
         )
         lines.append(f"- In {year}, Bolaji was {desc}.")
-        desc_fr = " puis ".join(
-            f"{r['title']} chez {r['company']} ({_fmt_period(r, french=True)})"
-            for r in sorted(holders, key=lambda r: r["start"])
-        )
-        fr_lines.append(f"- En {year}, Bolaji etait {desc_fr}.")
-
-    lines += ["", "QUEL ETAIT LE POSTE DE BOLAJI CHAQUE ANNEE:"] + fr_lines
 
     # Explicit career-start anchor: "career start / first job" asks otherwise
     # retrieve a later role's chunk (measured defect n05: answered 2017 INStaD
@@ -434,9 +427,6 @@ def generate_role_timeline(canon_text):
             f"- Bolaji's career started in {first['start'][0]} as "
             f"{first['title']} at {first['company']} ({_fmt_period(first)}). "
             f"This is his first job and the beginning of his career.",
-            f"- Le parcours de Bolaji a commence en {first['start'][0]} comme "
-            f"{first['title']} chez {first['company']} "
-            f"({_fmt_period(first, french=True)}). C'est son premier emploi.",
         ]
     lines.append("")
     return "\n".join(lines)

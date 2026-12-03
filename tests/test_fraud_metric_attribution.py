@@ -8,8 +8,9 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GroundingVerdict
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import constraint_failures, prepare_evidence
+from tests.review_fixtures import review_sequence, scripted_review
 
 CASE = json.loads(Path("tests/fixtures/fraud_metric_attribution.json").read_text())
 RULE = "fraud_metrics_exclude_ml_attribution"
@@ -42,7 +43,6 @@ def evidence():
         "A fraud worth over 25M XOF was flagged by ML screening.",
         "ML screening was used. This system surfaced 150 incidents per month.",
         "ML screening did not surface 150 incidents, but it flagged fraud worth over 25M XOF.",
-        "Le filtrage ML a signale environ 150 incidents par mois.",
     ],
 )
 def test_direct_shared_partial_reverse_and_pronominal_ml_attribution_are_rejected(
@@ -66,7 +66,6 @@ def test_direct_shared_partial_reverse_and_pronominal_ml_attribution_are_rejecte
         "ML screening is documented separately, while micro-batch monitoring surfaced 150 incidents per month.",
         "The ML screening and payment automation project reports 7x faster field-agent payment processing. Micro-batch monitoring surfaced 150 incidents per month.",
         "Fraud worth over 25M XOF was not discovered by ML screening.",
-        "Le filtrage ML n'a pas contribue aux 150 incidents par mois.",
     ],
 )
 def test_correct_separation_explicit_negation_and_separate_payment_result_remain_valid(
@@ -80,10 +79,13 @@ def test_corrected_owner_attribution_still_requires_independent_verification(app
     corrected = "Micro-batches, rules, and EDA surfaced approximately 150 incidents per month and flagged fraud worth over 25M XOF. ML screening did not contribute to either result."
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
-    invoke.side_effect = [
-        GroundingVerdict(is_grounded=True, corrected_answer=corrected),
-        GroundingVerdict(is_grounded=approved),
-    ]
+    invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=True),
+            GeneratedAnswer(answer=corrected),
+            scripted_review(is_grounded=approved),
+        ]
+    )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {
@@ -94,7 +96,7 @@ def test_corrected_owner_attribution_still_requires_independent_verification(app
                 "context_documents": evidence(),
             }
         )
-    assert invoke.call_count == 2
+    assert invoke.call_count == 3
     assert result["grounding_checked"] is approved
     assert (result["answer"] == corrected) is approved
 

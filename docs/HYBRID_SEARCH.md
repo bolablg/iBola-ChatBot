@@ -14,7 +14,7 @@ Query ──┬──▶ BM25 (keyword) ──┐
 
 ### BM25 Index (`BM25Index`)
 - Uses `rank_bm25.BM25Okapi` for term-frequency scoring
-- Tokenization: lowercase, strip punctuation, remove stopwords (English + French)
+- Tokenization: lowercase, strip punctuation, remove stopwords (English)
 - Built from all documents in ChromaDB at startup
 - Rebuilt on demand via `rebuild_bm25()`
 
@@ -29,7 +29,7 @@ Query ──┬──▶ BM25 (keyword) ──┐
 - Handles deduplication by content hash
 
 ### Cross-Encoder Reranker
-- Model: `BAAI/bge-reranker-v2-m3` (multilingual, serves EN and FR traffic)
+- Model: `BAAI/bge-reranker-v2-m3`
 - Opt-in via `ENABLE_CROSS_ENCODER_RERANKER=true` (off by default to avoid startup latency)
 - Applied after RRF fusion when result count > `top_k`
 - Scores each (query, document) pair for precise relevance

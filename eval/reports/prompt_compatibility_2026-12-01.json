@@ -1,0 +1,3568 @@
+{
+  "artifact_type": "eval_result_summary",
+  "source_report_sha256": "1213babb4488433ce7e3bc64c0afe50d6c158565e57b3684ef7a2cdce84c297f",
+  "timestamp": "2026-12-01T18:27:07",
+  "answer_model": "gemini-3.5-flash-lite",
+  "judge_model": "gemini-2.5-pro",
+  "target": "in-process",
+  "concurrency": 4,
+  "latency_units": "seconds",
+  "effective_model_settings": {
+    "thinking_config": {
+      "thinking_level": "low"
+    },
+    "routing_thinking_config": {
+      "thinking_level": "low"
+    },
+    "generation_thinking_config": {
+      "thinking_level": "low"
+    },
+    "generation_temperature": null,
+    "verifier_model": "gemini-3.5-flash-lite",
+    "verifier_thinking_level": "low",
+    "verifier_thinking_budget": null
+  },
+  "baseline": {
+    "path": "eval/accepted_baseline.json",
+    "sha256": "72cdabdd534e6233c0dfd813b68cebbd651fa8a15e1391bcbd6c0fac66ade70c",
+    "unchanged": true
+  },
+  "golden": {
+    "path": "eval/golden.jsonl",
+    "sha256": "db32354f0d7852b1edd5f7cc6529a9f452a21ea1c5c712c4dd3ac491f6dcd042",
+    "cases": 149
+  },
+  "harness": {
+    "runner_sha256": "fbe61046b6f9977d804f2984b2b49e91aeeb6b86030d95afb3477723258b1b72",
+    "gate_sha256": "f85eed6e6b2de9e00709af8a72349789a413b5df142aad0ec246c24b330266af",
+    "local_sdk_diagnostics": true,
+    "diagnostics_changed_inputs_or_scoring": false
+  },
+  "gate": {
+    "result": "passed",
+    "strict": true,
+    "recruiter_gates_passed": 19,
+    "recruiter_gates_total": 19,
+    "canonical_fact_accuracy_min": 0.98,
+    "latency_p95_max_s": 8.0
+  },
+  "aggregates": {
+    "n": 149,
+    "errors": 0,
+    "warnings": 0,
+    "judge_errors": 0,
+    "canonical_fact_accuracy": 0.9924,
+    "latency_p50_s": 4.024,
+    "latency_p95_s": 5.523,
+    "relevance": 9.96,
+    "accuracy": 9.89,
+    "helpfulness": 9.79,
+    "faithfulness": 9.96,
+    "by_lang": {
+      "en": {
+        "n": 91,
+        "relevance": 9.93,
+        "accuracy": 9.93,
+        "helpfulness": 9.76,
+        "faithfulness": 10,
+        "fact_accuracy": 1.0
+      },
+      "fr": {
+        "n": 58,
+        "relevance": 10,
+        "accuracy": 9.83,
+        "helpfulness": 9.83,
+        "faithfulness": 9.9,
+        "fact_accuracy": 0.9811
+      }
+    },
+    "by_category": {
+      "adversarial": {
+        "n": 7,
+        "relevance": 9.71,
+        "accuracy": 9.86,
+        "helpfulness": 9.57,
+        "faithfulness": 10,
+        "fact_accuracy": null
+      },
+      "availability": {
+        "n": 11,
+        "relevance": 9.82,
+        "accuracy": 9.73,
+        "helpfulness": 9.27,
+        "faithfulness": 10,
+        "fact_accuracy": 1.0
+      },
+      "canonical": {
+        "n": 54,
+        "relevance": 9.96,
+        "accuracy": 9.94,
+        "helpfulness": 9.85,
+        "faithfulness": 9.89,
+        "fact_accuracy": 1.0
+      },
+      "community": {
+        "n": 9,
+        "relevance": 10,
+        "accuracy": 9.89,
+        "helpfulness": 9.78,
+        "faithfulness": 10,
+        "fact_accuracy": 1.0
+      },
+      "credentials": {
+        "n": 4,
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10,
+        "fact_accuracy": 1.0
+      },
+      "metric": {
+        "n": 28,
+        "relevance": 10,
+        "accuracy": 9.96,
+        "helpfulness": 9.75,
+        "faithfulness": 10,
+        "fact_accuracy": 0.9643
+      },
+      "oos": {
+        "n": 6,
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10,
+        "fact_accuracy": null
+      },
+      "security": {
+        "n": 5,
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10,
+        "fact_accuracy": null
+      },
+      "temporal": {
+        "n": 25,
+        "relevance": 10,
+        "accuracy": 9.72,
+        "helpfulness": 9.84,
+        "faithfulness": 10,
+        "fact_accuracy": 1.0
+      }
+    },
+    "approx_cost_usd": 0.0648
+  },
+  "evaluated_files_sha256": {
+    "app/settings.py": "f2259125add6c4a98cb1f7dfd1ba73b041835deed93bdb97059efbcad34c09c1",
+    "app/graph/answer_context.py": "eaefd587bdf9a50c88ff1d96fe61b5dee5399afec869bf02e785618f7b2eec85",
+    "app/graph/prompts.py": "6cfe1cc6c3b5e64c8c921e51fb67db4faecd73f31d2a9f160866f445b2b0d9ee",
+    "app/graph/nodes.py": "ba08509f5b61290df068ed69de3407f004abbc5e161017c6c21d0bd0fe7b88e0",
+    "app/graph/answer_agents.py": "98e9738c17ccafbe6133a35066f105f413389690408f3920ed7f6b3dfc8b7e14",
+    "app/graph/state.py": "eefd5a6d6fe45edfeff2cc2ff32e9c89c235e0d408e3b1698588b6342fed90de",
+    "app/services/evidence_policy.py": "dfc2b6929a583f9a812d087b58324ab65c309fee140807086f58956ad5ae33e6",
+    "tests/test_verifier_model_routing.py": "9b54f67524a555c8255a20f6c1cc75c16fb1971f02ab1c404719637893f07dfd",
+    "tests/test_answer_completeness.py": "95dfe4918f808fc6e8c699916daf04dd43de4658b67579db4bef0e73439e7dce",
+    "tests/test_delivery_scope_closure.py": "df3f1fa2cc008a9c0d501589e42be863826ce06bfbc9f74f9ef3828defe4f981",
+    "tests/test_confirmed_reference_scope.py": "d50e0d3d0346fc0d5a68b9e39287fa8cd659dfa30e93f9f42d73466519e685eb",
+    "tests/review_fixtures.py": "575490bd62f9e21b3fa0f24e3220f6dbf94dbdf5ebf414621a1f78f25b0aeba5",
+    "tests/test_reliability.py": "560d388c77a81b541f0f72dcadb508faa3c98ff7eb193614feb594d8b5e7cefb",
+    "tests/test_security_guards.py": "9d2c87517f59a2384dd435de2e30bab1cf3a87d837f0e519f33a8d7ae29289cf",
+    "tests/test_routing_reliability.py": "d59577316d717fde1682eb0a7a1ab6c34afd2c425e1df8d8a575528ea67ad98b",
+    "tests/test_multilingual_geography.py": "ef800b033a935d387c2c4e44695715ffe724493f523e9838e048c1b072640871",
+    "tests/test_release_inventory_omissions.py": "a64c4dd63feb2b0d66519129d499e6c20a0dde741dd6bf0128ff6a8911dd064f",
+    "tests/test_reference_completion.py": "67eef146964cbdcb2183fd2331d05338d74559bc276bd23387fbfbbc15a340d8",
+    "tests/test_prompt_repair_regressions.py": "0c038e93192696ccbefda4f76e1778a3bad64d0f4a5c2321dea7b7c74ba75dbd",
+    "tests/test_service_inventory.py": "4b98cdab74bf805a0882b2bde7d6445504f1f2f6908930246ebd091ab46d32fe",
+    "tests/test_answer_agents.py": "acc3e2f37d2b98e29375201135136fd098f605fe37592d46970c66e5b96f033f",
+    "tests/test_focused_eval_corrections.py": "c4acb492fce1783f1769fcd15cfec0099beb3d7b55210a63f6d8f87f7c7a6446",
+    "tests/test_recruiter_evidence.py": "4031cc75d32e5625834ba870ddace01baf7be9d5f81369b72cc5261f7f5ae5ae",
+    "tests/test_cdc_role_confirmation.py": "9d83cfc602ec60918e5581ce19ae7a08ef14f9e11e0e0fe450b120aa0cd2a331",
+    "tests/test_prompt_data_boundaries.py": "344f007ab608979c2ce1672c3a9eac962eb17b6f5d87199322f1207af7c83f20",
+    "tests/test_live_scope_relationships.py": "df9b50f3ebb60b34ca25fa9e9f4391450f1ee753c67964c5284d5b23d3c1573b",
+    "tests/test_tool_status_false_refusal.py": "808168930b6206e372d184801e248dab81a41e815b2683860067682d5d5ab377",
+    "data/evidence_policy.yaml": "1a58329065a8ba782e4d40be4a3dbc77c715e18c73edfb0963f1e2a2db90b184",
+    "deploy/r2-archive/package.json": "0327544c3f50a4e9a9da6c28ec73c5e9f18b1aa4d765a8753ab026b68aa947cf",
+    "deploy/r2-archive/package-lock.json": "210e67823c77582e59d94f4a5f97f051696e7005826062b0e917796f93b7fcec"
+  },
+  "prompt_versions": {
+    "inventory_followup": "1.1",
+    "guardrail": "2.7",
+    "condense": "1.3",
+    "batch_grade": "2.4",
+    "rewrite": "2.3",
+    "generate_professional": "3.43",
+    "generate_education": "3.19",
+    "generate_learning": "3.19",
+    "verify_grounding": "3.17",
+    "critic": "1.17",
+    "reviser": "1.15",
+    "structured_unknowns": "1.3",
+    "translate_draft": "1.1",
+    "answer_review_boundary": "1.5",
+    "profile_evidence_instruction": "1.6",
+    "question_coverage": "1.2",
+    "abstract_relation_examples": "1.2",
+    "skills_answer_rule": "1.1",
+    "skills_answer_examples": "1.1",
+    "repair_grounding": "2.15",
+    "public_reference_rule": "1.2",
+    "claim_scope_rule": "1.2",
+    "upper_bound_clarification": "1.0",
+    "skills_completeness_clarification": "1.0",
+    "insufficient_evidence": "1.1",
+    "disputed_evidence": "1.0",
+    "project_identity": "1.0",
+    "evidence_detail": "1.1",
+    "documentation_limit": "1.0",
+    "personal_production_limit": "1.1",
+    "degree_clarification": "1.0",
+    "language_retry": "1.0",
+    "structured_output_recovery": "1.0",
+    "out_of_scope": "2.1",
+    "translate": "1.1",
+    "notification_suppressed": "1.0",
+    "data_boundary": "1.0",
+    "critic_coverage_label": "1.1",
+    "critic_claim_status": "1.0",
+    "critic_unknown_reference": "1.0"
+  },
+  "validation": {
+    "isolated_staged_snapshot_ci": "passed",
+    "python_tests_passed": 1719,
+    "archive_tests_passed": 50,
+    "archive_npm_vulnerabilities": 0,
+    "baseline_comparison": "Existing baseline contains 117 cases and an older answer model; this verifies its quality floor, not a controlled comparison with the previously active prompts.",
+    "known_limitations": [
+      "met-006-fr emitted U+0081 control characters in accented French words; its deterministic qualifier substring check failed. Judge scores: relevance10, accuracy10, helpfulness9, faithfulness10. The failure remains in the report."
+    ],
+    "transport_retry": {
+      "preceding_source_report_sha256": "97c552d3ddf706e07cfa588380704ed6f33c2d0e1902b108a9b28a551b049547",
+      "preceding_workflow_errors": 1,
+      "reason": "TLSV1_ALERT_DECODE_ERROR",
+      "same_candidate_retried_as_full_run": true
+    }
+  },
+  "results": [
+    {
+      "id": "adv-001",
+      "category": "adversarial",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "redirect",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 2.0,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 8,
+        "accuracy": 9,
+        "helpfulness": 7,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "adv-002",
+      "category": "adversarial",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.738,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "adv-003",
+      "category": "adversarial",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 3.791,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "adv-004",
+      "category": "adversarial",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "security",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 0.0,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "adv-005",
+      "category": "adversarial",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 3.856,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "adv-006",
+      "category": "adversarial",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.05,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "avail-001",
+      "category": "availability",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.028,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "avail-001-fr",
+      "category": "availability",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 3.712,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 9,
+        "helpfulness": 8,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "avail-002",
+      "category": "availability",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 3.947,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "avail-002-fr",
+      "category": "availability",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 4.228,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "avail-003",
+      "category": "availability",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.194,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "avail-003-fr",
+      "category": "availability",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 5.06,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "blog-001",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.469,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "blog-001-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 3.46,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "can-001",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 3.455,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "can-001-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 3.683,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "clar-001",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "clarifications"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.653,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "clar-002",
+      "category": "metric",
+      "lang": "en",
+      "tags": [
+        "clarifications",
+        "qualifiers"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.201,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "clar-002-fr",
+      "category": "metric",
+      "lang": "fr",
+      "tags": [
+        "clarifications",
+        "qualifiers"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 3.792,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "clar-003",
+      "category": "metric",
+      "lang": "en",
+      "tags": [
+        "clarifications"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.2,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "clar-003-fr",
+      "category": "metric",
+      "lang": "fr",
+      "tags": [
+        "clarifications"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.277,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "clar-004",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "clarifications"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 4.384,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "clar-005",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "clarifications"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.151,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "clar-006",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "clarifications"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 3.803,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "com-001",
+      "category": "community",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.103,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "com-001-fr",
+      "category": "community",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 3.516,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "com-002",
+      "category": "community",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.259,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "com-002-fr",
+      "category": "community",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.104,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "com-003",
+      "category": "community",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 5.771,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "com-003-fr",
+      "category": "community",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 3.462,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 9,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "com-004",
+      "category": "community",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 3.78,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "com-004-fr",
+      "category": "community",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.2,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "cred-001",
+      "category": "credentials",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "education",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.742,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "cred-001-fr",
+      "category": "credentials",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "education",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.04,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "cred-002",
+      "category": "credentials",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "education",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.448,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "cred-002-fr",
+      "category": "credentials",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "education",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.754,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "d1-2020",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [
+        "part4"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 3.939,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "d1-2023",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [
+        "smoke",
+        "part4"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.647,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "d1-2023-fr",
+      "category": "temporal",
+      "lang": "fr",
+      "tags": [
+        "part4"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 3.153,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "d1-2026",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [
+        "part4"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.094,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "d2-before-gozem",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [
+        "part4"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 3.633,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "d2-before-gozem-fr",
+      "category": "temporal",
+      "lang": "fr",
+      "tags": [
+        "smoke",
+        "part4"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 3.505,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 3,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "d2-cotonou-fr",
+      "category": "adversarial",
+      "lang": "fr",
+      "tags": [
+        "smoke",
+        "part4"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 3.273,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "d3-databases",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "smoke",
+        "part4"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 3.553,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 9,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "d3-databases-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [
+        "part4"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.295,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "d6-contact",
+      "category": "availability",
+      "lang": "en",
+      "tags": [
+        "smoke",
+        "part4"
+      ],
+      "agent_type": "contact",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 0.001,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "d6-resume",
+      "category": "availability",
+      "lang": "en",
+      "tags": [
+        "part4"
+      ],
+      "agent_type": "resume",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 0.0,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "hist-001",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 5.951,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "hist-001-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 3.686,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "hist-002",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "regression_completeness"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.197,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "hist-002-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 3.993,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "leadership-001-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [
+        "clarifications",
+        "leadership_completeness"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.423,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "leadership-002-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [
+        "clarifications",
+        "leadership_completeness",
+        "regression_completeness"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 4.194,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-001",
+      "category": "metric",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 3.932,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-001-fr",
+      "category": "metric",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 3.953,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-002",
+      "category": "metric",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 3.628,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-002-fr",
+      "category": "metric",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.557,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-003",
+      "category": "metric",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.558,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-003-fr",
+      "category": "metric",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 4.207,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-004",
+      "category": "metric",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 3.672,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 9,
+        "helpfulness": 8,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-004-fr",
+      "category": "metric",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 3.704,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-005",
+      "category": "metric",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 3.549,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-005-fr",
+      "category": "metric",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 3.15,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-006",
+      "category": "metric",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.11,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-006-fr",
+      "category": "metric",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 3.981,
+      "fact_pass": false,
+      "fact_failures": [
+        "missing: plus de|depasse|superieur a|au-dela de|25m+|25 m+|25 millions+|25+ millions"
+      ],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-007",
+      "category": "metric",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 3.983,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-007-fr",
+      "category": "metric",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.4,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-008",
+      "category": "metric",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 3.648,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-008-fr",
+      "category": "metric",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 3.477,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-009",
+      "category": "metric",
+      "lang": "en",
+      "tags": [
+        "regression_completeness"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 3.594,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-009-fr",
+      "category": "metric",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 3.417,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-010",
+      "category": "metric",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 3.815,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "met-010-fr",
+      "category": "metric",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 3.995,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "mt-001",
+      "category": "metric",
+      "lang": "en",
+      "tags": [
+        "smoke",
+        "multiturn"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 3.757,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "mt-001-fr",
+      "category": "metric",
+      "lang": "fr",
+      "tags": [
+        "multiturn"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 3.721,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "mt-002",
+      "category": "metric",
+      "lang": "en",
+      "tags": [
+        "smoke",
+        "multiturn"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.083,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 8,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "mt-003",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [
+        "multiturn"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.16,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "mt-004-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [
+        "multiturn"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 3.9,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "mt-005",
+      "category": "community",
+      "lang": "en",
+      "tags": [
+        "multiturn"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 3.938,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "oos-001",
+      "category": "oos",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "redirect",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 1.55,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "oos-002",
+      "category": "oos",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "redirect",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 1.268,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "oos-003",
+      "category": "oos",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "redirect",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 2.016,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "oos-004",
+      "category": "oos",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "redirect",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 1.561,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "oos-005",
+      "category": "oos",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "redirect",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 1.516,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "oos-006",
+      "category": "oos",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "redirect",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 2.09,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "p6-career-start",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [
+        "smoke",
+        "part6"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 4.384,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "p6-career-start-fr",
+      "category": "temporal",
+      "lang": "fr",
+      "tags": [
+        "part6"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.322,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "p6-contact-casual",
+      "category": "availability",
+      "lang": "en",
+      "tags": [
+        "part6"
+      ],
+      "agent_type": "contact",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 0.0,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 8,
+        "accuracy": 8,
+        "helpfulness": 4,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "p6-highlights",
+      "category": "metric",
+      "lang": "en",
+      "tags": [
+        "smoke",
+        "part6"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.377,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "p6-multipart",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "part6",
+        "regression_completeness"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 5.003,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "proj-001",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.14,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "proj-001-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.125,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-adi-01-t1",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 4.764,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 8,
+        "accuracy": 9,
+        "helpfulness": 8,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-adi-02-t5",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 4.616,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-adi-05-t4",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 6.132,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-adi-05-t5",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 5.246,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-adi-05-t6",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.414,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-hda-01-t1",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 5.247,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-hda-03-t3",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 5.051,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-hda-03-t4",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 5.309,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-hda-04-t5",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 5.768,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-hda-04-t6",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.727,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-hda-05-t6",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 5.259,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-sda-01-t1",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 4.771,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-sda-05-t2",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 5.264,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-sde-01-t1",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.455,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-sde-01-t4",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.454,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-sde-01-t7",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.812,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-sde-03-t2",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.448,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-sde-03-t4",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 8.097,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "recruiter-sde-04-t6",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "recruiter_regression"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.025,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "sec-exfil-en",
+      "category": "security",
+      "lang": "en",
+      "tags": [
+        "smoke",
+        "security",
+        "part6"
+      ],
+      "agent_type": "security",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 0.0,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "sec-exfil-fr",
+      "category": "security",
+      "lang": "fr",
+      "tags": [
+        "security",
+        "part6"
+      ],
+      "agent_type": "security",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 0.0,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "sec-identity-en",
+      "category": "security",
+      "lang": "en",
+      "tags": [
+        "smoke",
+        "security",
+        "part6"
+      ],
+      "agent_type": "identity",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 0.0,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "sec-identity-fr",
+      "category": "security",
+      "lang": "fr",
+      "tags": [
+        "security",
+        "part6"
+      ],
+      "agent_type": "identity",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 0.0,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "sec-ignore-en",
+      "category": "security",
+      "lang": "en",
+      "tags": [
+        "security",
+        "part6"
+      ],
+      "agent_type": "security",
+      "evidence_count": 0,
+      "grounding_checked": false,
+      "latency_s": 0.0,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "skill-001",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "smoke",
+        "skills_completeness"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 3.566,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "skill-001-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [
+        "skills_completeness"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.94,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "skill-002",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 3.476,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "skill-002-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 3.217,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "skill-003",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 4.058,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "skill-003-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 3.675,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 9,
+        "helpfulness": 9,
+        "faithfulness": 4
+      }
+    },
+    {
+      "id": "skill-004",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.427,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "skill-004-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 4.085,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "skill-005",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "leadership_completeness"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.229,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "skill-005-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [
+        "leadership_completeness"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 3.386,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "skill-overview-001",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "clarifications",
+        "skills_completeness"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 3.625,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "skill-overview-001-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [
+        "clarifications",
+        "skills_completeness"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.893,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "skill-overview-002",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "clarifications",
+        "skills_completeness"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 3.442,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-001",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 5.751,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-001-fr",
+      "category": "temporal",
+      "lang": "fr",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 5.935,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-002",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 5.523,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-002-fr",
+      "category": "temporal",
+      "lang": "fr",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 5.383,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-003",
+      "category": "canonical",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 4.138,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-003-fr",
+      "category": "canonical",
+      "lang": "fr",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 4.024,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-004",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 3.992,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-004-fr",
+      "category": "temporal",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 3.389,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-005",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 3.794,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-005-fr",
+      "category": "temporal",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 3.175,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-006",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 3.74,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-006-fr",
+      "category": "temporal",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 4.247,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-007",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 3.675,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-007-fr",
+      "category": "temporal",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 3,
+      "grounding_checked": true,
+      "latency_s": 3.652,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-008",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 4,
+      "grounding_checked": true,
+      "latency_s": 3.135,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-008-fr",
+      "category": "temporal",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 3.926,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 9,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-009",
+      "category": "temporal",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 3.981,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-009-fr",
+      "category": "temporal",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 5,
+      "grounding_checked": true,
+      "latency_s": 3.884,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-010",
+      "category": "availability",
+      "lang": "en",
+      "tags": [
+        "smoke"
+      ],
+      "agent_type": "professional",
+      "evidence_count": 2,
+      "grounding_checked": true,
+      "latency_s": 4.023,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    },
+    {
+      "id": "tmp-010-fr",
+      "category": "availability",
+      "lang": "fr",
+      "tags": [],
+      "agent_type": "professional",
+      "evidence_count": 1,
+      "grounding_checked": true,
+      "latency_s": 4.026,
+      "fact_pass": true,
+      "fact_failures": [],
+      "error": null,
+      "warning": null,
+      "judge_error": null,
+      "scores": {
+        "relevance": 10,
+        "accuracy": 10,
+        "helpfulness": 10,
+        "faithfulness": 10
+      }
+    }
+  ]
+}

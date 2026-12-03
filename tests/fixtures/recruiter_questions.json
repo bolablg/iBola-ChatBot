@@ -384,34 +384,6 @@
     "question": "Before a simulated technical interview, what is known about his current availability, work location and willingness to do hands-on operational analytics? Which of these still need direct confirmation?"
   },
   {
-    "id": "ADI-05-T1",
-    "question": "Ceci est une simulation de recrutement pour une mission fictive de spécialiste senior en analytics et intelligence des données. Une entreprise de services présente dans plusieurs pays cherche à fiabiliser ses indicateurs et à rendre ses équipes autonomes. Quelle expérience concrète de Bolaji correspond à ce besoin ?"
-  },
-  {
-    "id": "ADI-05-T2",
-    "question": "Dans cet exemple, quelles réalisations a-t-il produites personnellement, et lesquelles relèvent de la direction ou de la coordination de son équipe ?"
-  },
-  {
-    "id": "ADI-05-T3",
-    "question": "Vous mentionnez une équipe développée de zéro à plus de quatorze personnes dans six pays et à Singapour. Quelles sont les dates et les limites exactes de cette affirmation ? Je dois distinguer l’effectif hérité, les recrutements personnels et le périmètre opérationnel."
-  },
-  {
-    "id": "ADI-05-T4",
-    "question": "Pour notre mission, je dois documenter des résultats vérifiables. La réduction de moitié des demandes de requêtes et les douze managers formés sont-elles mesurées sur une période connue, avec une méthode de comparaison documentée ?"
-  },
-  {
-    "id": "ADI-05-T5",
-    "question": "Le panneau de cette page indique une croissance de quatre à plus de quatorze personnes et cinq pays africains. Votre réponse parle de zéro à quatorze et de six pays, mais en nomme cinq. Quelle formulation puis-je retenir sans ajouter de faits non établis ?"
-  },
-  {
-    "id": "ADI-05-T6",
-    "question": "La mission se déroulerait à distance avec des interlocuteurs francophones et anglophones. Quelles langues professionnelles, disponibilité et modalités de travail sont confirmées, et quels éléments contractuels dois-je vérifier directement avec lui ?"
-  },
-  {
-    "id": "ADI-05-T7",
-    "question": "Avant de proposer un entretien exploratoire fictif, quels liens ou livrables publics permettraient de vérifier son travail analytique, et quels points de notre échange doivent rester non confirmés plutôt que figurer comme acquis dans une proposition ?"
-  },
-  {
     "id": "HDA-01-T1",
     "question": "This is a recruiter simulation for a fictional regional healthcare organization, with no real vacancy or hiring action. I am assessing Bolaji for Head of Data and Analytics: 12 analysts and engineers, two managers, clinical and finance KPIs, and a constrained transformation budget. Which documented experience is most relevant, and what was his personal leadership responsibility?"
   },

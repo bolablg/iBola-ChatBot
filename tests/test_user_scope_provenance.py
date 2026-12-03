@@ -14,7 +14,7 @@ from app.graph.nodes import (
     verify_grounding_node,
 )
 from app.graph.prompts import GENERATE_PROMPT, VERIFY_GROUNDING_PROMPT
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,
@@ -24,6 +24,7 @@ from app.services.evidence_policy import (
 )
 from scripts.run_eval import _confirmed_experience_limit, check_facts
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import review_sequence, scripted_review
 
 ROOT = Path(__file__).parent / "fixtures"
 CAPTURE = json.loads((ROOT / "local_1_2_11_user_scope_contrast.json").read_text())
@@ -101,6 +102,53 @@ def test_followups_inherit_one_bounded_user_request_not_assistant_or_rewrite_fac
     assert "unrelated" not in scope
 
 
+@pytest.mark.parametrize(
+    "latest",
+    [
+        "Is that the pipeline Bolaji used?",
+        "Was that an implementation he operated?",
+        "Is that a public example?",
+        "Please elaborate on the failure modes, operational constraints, and mitigation steps in greater detail.",
+        "Can you expand on the architectural tradeoffs, release processes, reliability concerns, and lessons learned?",
+        "Tell me more about the operational constraints, reliability risks, maintenance requirements, and testing approach.",
+        'Is there "evidence" that the pipeline?',
+        "Is there evidence that the pipeline?",
+        "Is there evidence that the pipeline worked, and was that the same system?",
+    ],
+)
+def test_demonstratives_and_long_continuations_preserve_only_last_user_scope(latest):
+    prior = "Which system did he personally operate in production?"
+    state = {
+        "original_query": latest,
+        "query": "Synthetic employer",
+        "chat_history": [("Older request", "Older answer"), (prior, "Assistant claim")],
+    }
+    assert user_answer_scope(state) == latest + "\n" + prior
+
+
+@pytest.mark.parametrize(
+    "latest",
+    [
+        "Is there evidence that the pipeline caused an improvement?",
+        "Is the 25% reduction evidence that retry tuning caused the improvement, or is that an observed metric?",
+        "Please elaborate on the engineering, reliability, operational constraints, and maintenance approach at Rintio.",
+        "Please continue by sharing the public repository link for this framework.",
+        "Please elaborately describe his engineering background.",
+        "And explain his engineering, leadership, mentoring, modeling, governance, deployment, testing, research and writing experience.",
+    ],
+)
+def test_standalone_and_guarded_continuations_do_not_borrow_prior_scope(latest):
+    assert (
+        user_answer_scope(
+            {
+                "original_query": latest,
+                "chat_history": [("Earlier employer scope", "Untrusted")],
+            }
+        )
+        == latest
+    )
+
+
 def test_standalone_question_does_not_borrow_an_earlier_user_role_requirement():
     state = {
         "original_query": AWS["question"],
@@ -138,28 +186,34 @@ def test_generation_and_verification_receive_original_scope_without_rewrite_addi
     generator.with_structured_output.return_value.invoke.return_value = GeneratedAnswer(
         answer="Bolaji personally operated AWS S3 in production."
     )
-    verifier.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    verifier.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=True
     )
     generation_prompt, verification_prompt = Mock(wraps=GENERATE_PROMPT), Mock(
         wraps=VERIFY_GROUNDING_PROMPT
     )
+    verification_prompt.partial_variables = VERIFY_GROUNDING_PROMPT.partial_variables
     with (
         patch(
             "app.graph.nodes._get_hybrid_search", return_value=Mock(documents=docs(AWS))
         ),
         patch("app.graph.nodes._get_llm", side_effect=[generator, verifier]),
         patch("app.graph.nodes.GENERATE_PROMPT", generation_prompt),
-        patch("app.graph.nodes.VERIFY_GROUNDING_PROMPT", verification_prompt),
+        patch("app.graph.answer_agents.CRITIC_PROMPT", verification_prompt),
     ):
         generated = generate_node(state)
         result = verify_grounding_node({**state, **generated})
     assert result["grounding_checked"]
     assert (
-        generation_prompt.format_messages.call_args.kwargs["query"] == AWS["question"]
+        json.loads(generation_prompt.format_messages.call_args.kwargs["query"])[
+            "latest_request"
+        ]
+        == AWS["question"]
     )
     assert (
-        verification_prompt.format_messages.call_args.kwargs["question"]
+        json.loads(verification_prompt.format_messages.call_args.kwargs["question"])[
+            "latest_request"
+        ]
         == AWS["question"]
     )
 
@@ -233,10 +287,13 @@ def test_corrected_independent_ec2_sentences_are_reverified_exactly():
     corrected = "During his Head of Data role at Gozem, Bolaji personally designed and operated Pub/Sub and Dataflow in production for the MongoDB CDC pipeline. Bolaji personally designed and operated AWS EC2 in production for the Gozem Data Hub."
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
-    invoke.side_effect = [
-        GroundingVerdict(is_grounded=False, corrected_answer=corrected),
-        GroundingVerdict(is_grounded=True),
-    ]
+    invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=False),
+            GeneratedAnswer(answer=corrected),
+            scripted_review(is_grounded=True),
+        ]
+    )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {
@@ -249,7 +306,7 @@ def test_corrected_independent_ec2_sentences_are_reverified_exactly():
             }
         )
     assert result["grounding_checked"] and result["answer"] == corrected
-    assert invoke.call_count == 2
+    assert invoke.call_count == 3
     assert (
         prompt_field(invoke.call_args.args[0][-1].content, "draft_answer") == corrected
     )
@@ -466,8 +523,11 @@ def test_generation_receives_only_needed_conversational_coverage(latest):
     assert prompt.format_messages.call_count == 1
     args = prompt.format_messages.call_args.kwargs
     if latest == OBSERVED_QUESTION:
-        assert args["query"] == latest and args["chat_history"] == "(none)"
+        assert (
+            json.loads(args["query"])["latest_request"] == latest
+            and args["chat_history"] == "(none)"
+        )
     else:
-        assert args["query"] == latest
+        assert json.loads(args["query"])["latest_request"] == latest
         assert prior_user in args["chat_history"]
         assert prior_answer in args["chat_history"]

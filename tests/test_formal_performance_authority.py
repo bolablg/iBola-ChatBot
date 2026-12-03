@@ -8,13 +8,14 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GroundingVerdict
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import (
     bound_record_limits,
     constraint_failures,
     prepare_evidence,
 )
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import review_sequence, scripted_review
 
 CASE = json.loads(
     (Path(__file__).parent / "fixtures/local_1_2_11_formal_authority.json").read_text()
@@ -93,11 +94,13 @@ def test_positive_verdict_cannot_bypass_guard_and_corrected_answer_is_independen
     corrected = "Direct-report counts and manager layers are unknown. He partnered with HR on performance management, hiring decisions and onboarding. Formal performance-management authority is not documented."
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
-    invoke.side_effect = [
-        GroundingVerdict(is_grounded=True, corrected_answer=corrected),
-        GroundingVerdict(is_grounded=accept_corrected),
-        GroundingVerdict(is_grounded=accept_corrected),
-    ]
+    invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=True),
+            GeneratedAnswer(answer=corrected),
+            scripted_review(is_grounded=accept_corrected),
+        ]
+    )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {
@@ -114,7 +117,7 @@ def test_positive_verdict_cannot_bypass_guard_and_corrected_answer_is_independen
     if accept_corrected:
         assert (
             result["answer"] == bound_record_limits(corrected, "en")
-            and invoke.call_count == 2
+            and invoke.call_count == 3
         )
         assert (
             prompt_field(invoke.call_args.args[0][-1].content, "draft_answer")

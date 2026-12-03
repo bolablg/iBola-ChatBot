@@ -8,8 +8,9 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import constraint_failures, prepare_evidence
+from tests.review_fixtures import critic_report, review_sequence, scripted_review
 
 CASE = json.loads(
     (Path(__file__).parent / "fixtures/sdk_1_2_11_ec2_role_failure.json").read_text()
@@ -132,10 +133,9 @@ def test_synthetic_same_actor_project_production_role_proof_is_sufficient(answer
 def test_wrong_approval_and_unchanged_repair_still_withhold():
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
-    invoke.side_effect = [
-        GroundingVerdict(is_grounded=True, corrected_answer=CASE["answer"]),
-        GeneratedAnswer(answer=CASE["answer"]),
-    ]
+    invoke.side_effect = review_sequence(
+        [scripted_review(is_grounded=True), GeneratedAnswer(answer=CASE["answer"])]
+    )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(CASE["answer"]))
     assert not result["grounding_checked"]
@@ -148,20 +148,21 @@ def test_corrected_ec2_scope_is_independently_verified_within_existing_budget(re
     invoke = llm.with_structured_output.return_value.invoke
     invoke.side_effect = (
         [
-            GroundingVerdict(is_grounded=False, corrected_answer=CASE["answer"]),
+            critic_report(is_grounded=False),
             GeneratedAnswer(answer=GOOD),
-            GroundingVerdict(is_grounded=True),
+            critic_report(is_grounded=True),
         ]
         if repair
         else [
-            GroundingVerdict(is_grounded=False, corrected_answer=GOOD),
-            GroundingVerdict(is_grounded=True),
+            critic_report(is_grounded=True),
+            GeneratedAnswer(answer=GOOD),
+            critic_report(is_grounded=True),
         ]
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(CASE["answer"]))
     assert result["grounding_checked"] and result["answer"] == GOOD
-    assert invoke.call_count == (3 if repair else 2)
+    assert invoke.call_count == 3
     from tests.prompt_fields import prompt_field
 
     assert prompt_field(invoke.call_args.args[0][-1].content, "draft_answer") == GOOD
@@ -170,11 +171,13 @@ def test_corrected_ec2_scope_is_independently_verified_within_existing_budget(re
 def test_second_verifier_correction_needs_its_own_approval():
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
-    invoke.side_effect = [
-        GroundingVerdict(is_grounded=False, corrected_answer=CDC),
-        GroundingVerdict(is_grounded=False, corrected_answer=GOOD),
-        GroundingVerdict(is_grounded=True),
-    ]
+    invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=False),
+            GeneratedAnswer(answer=GOOD),
+            scripted_review(is_grounded=True),
+        ]
+    )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(CASE["answer"]))
     assert result["grounding_checked"] and result["answer"] == GOOD

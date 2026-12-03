@@ -1,4 +1,4 @@
-"""Broad skills summaries retain a primary language only with retrieved proof."""
+"""Requested language details retain proof without altering capability answers."""
 
 from unittest.mock import Mock, patch
 
@@ -9,7 +9,7 @@ from app.graph.answer_completeness import (
     preserve_primary_language,
     preserve_requested_degrees,
 )
-from tests.prompt_fields import prompt_field
+from tests.review_fixtures import critic_report, reviewed_answer
 
 
 @pytest.fixture
@@ -24,27 +24,29 @@ def primary_language_doc():
     "query,language,expected",
     [
         (
-            "What are the candidate's key skills?",
+            "What programming language does he use?",
+            "en",
+            "primary programming language is Rust",
+        ),
+        (
+            "What are the candidate's programming languages?",
             "English",
             "primary programming language is Rust",
         ),
         (
-            "Summarize the core competencies.",
+            "What is the primary programming language?",
             "en",
             "primary programming language is Rust",
         ),
-        ("What are his skills?", "en", "primary programming language is Rust"),
-        ("What skills does he have?", "en", "primary programming language is Rust"),
-        ("Quelles sont ses compétences ?", "fr", "programmation principal est Rust"),
         (
-            "Quelles sont ses compétences clés ?",
-            "French",
-            "programmation principal est Rust",
+            "What are his programming languages?",
+            "en",
+            "primary programming language is Rust",
         ),
         (
-            "Quels langages de programmation utilise-t-il ?",
-            "fr",
-            "programmation principal est Rust",
+            "What is his main programming language?",
+            "en",
+            "primary programming language is Rust",
         ),
     ],
 )
@@ -67,6 +69,13 @@ def test_restores_explicit_primary_language_and_is_idempotent(
         "Does he use SQL?",
         "What languages does he speak?",
         "Describe his leadership skills.",
+        "What are the candidate's key skills?",
+        "Summarize the core competencies.",
+        "What are his top skills?",
+        "What are his main skills?",
+        "What are his skills?",
+        "What skills does he have?",
+        "Which technologies support the leadership skills just listed?",
     ],
 )
 def test_narrow_or_spoken_language_queries_are_unchanged(primary_language_doc, query):
@@ -78,21 +87,24 @@ def test_narrow_or_spoken_language_queries_are_unchanged(primary_language_doc, q
 def test_does_not_infer_primary_from_unordered_tool_list():
     doc = Document(page_content="Tools: Rust, SQL, R.")
     assert preserve_primary_language(
-        "Advanced SQL.", [doc], "What are his key skills?", "en"
+        "Advanced SQL.", [doc], "What are his programming languages?", "en"
     ) == ("Advanced SQL.", False)
 
 
 def test_conflicting_primary_fields_cause_abstention(primary_language_doc):
     other = Document(page_content="Primary programming language: Julia")
     assert preserve_primary_language(
-        "Advanced SQL.", [primary_language_doc, other], "What are his key skills?", "en"
+        "Advanced SQL.",
+        [primary_language_doc, other],
+        "What are his programming languages?",
+        "en",
     ) == ("Advanced SQL.", False)
 
 
 def test_already_mentioned_language_is_not_duplicated(primary_language_doc):
     answer = "Rust and advanced SQL."
     assert preserve_primary_language(
-        answer, [primary_language_doc], "What are his key skills?", "en"
+        answer, [primary_language_doc], "What are his programming languages?", "en"
     ) == (answer, False)
 
 
@@ -101,16 +113,15 @@ def test_final_verifier_correction_remains_final(
     primary_language_doc, verifier_drops_language
 ):
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import GroundingVerdict
+    from app.graph.state import CriticReport
 
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=not verifier_drops_language,
-        corrected_answer="Advanced SQL." if verifier_drops_language else "",
-        unsupported_claims=["another claim"] if verifier_drops_language else [],
+        issues=["another claim"] if verifier_drops_language else [],
     )
     state = {
-        "query": "What are his key skills?",
+        "query": "What are his programming languages?",
         "answer": "Advanced SQL.",
         "context_documents": [primary_language_doc],
         "agent_type": "professional",
@@ -121,7 +132,7 @@ def test_final_verifier_correction_remains_final(
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state)
     messages = llm.with_structured_output.return_value.invoke.call_args_list[0].args[0]
-    answer_to_verify = prompt_field(messages[-1].content, "draft_answer")
+    answer_to_verify = reviewed_answer(messages[-1].content)
     assert "Rust" in answer_to_verify
     if verifier_drops_language:
         assert "Rust" not in result["answer"]
@@ -261,7 +272,7 @@ def test_completion_status_cannot_leak_from_unrecognized_credential_heading(
 
 def test_degree_completion_does_not_override_verifier_correction():
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import GroundingVerdict
+    from app.graph.state import CriticReport
 
     document = Document(
         page_content=(
@@ -271,10 +282,8 @@ def test_degree_completion_does_not_override_verifier_correction():
         metadata={"source": "06_education.txt"},
     )
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
-        is_grounded=False,
-        unsupported_claims=["degree"],
-        corrected_answer="Bolaji's last role was Data Director.",
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
+        is_grounded=False, issues=["degree"]
     )
     state = {
         "query": "What degree does he hold?",

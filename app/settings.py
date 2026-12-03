@@ -12,7 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List, Literal, Optional
 
-from pydantic import AliasChoices, Field, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from config import CALENDAR_BOOKING_URL
@@ -27,7 +27,10 @@ class LLMSettings(BaseSettings):
 
     model_name: str = "gemini-3.5-flash-lite"
     default_thinking_level: Literal["minimal", "low", "medium", "high"] = "low"
-    # None selects minimal for the current Flash-Lite family only. Other
+    generation_thinking_level: Optional[Literal["minimal", "low", "medium", "high"]] = (
+        None
+    )
+    # None selects low for the current Flash-Lite family only. Other
     # models retain their default level unless explicitly configured.
     routing_thinking_level: Optional[Literal["minimal", "low", "medium", "high"]] = None
     generation_thinking_budget: int = 256
@@ -48,7 +51,13 @@ class LLMSettings(BaseSettings):
             return {
                 "thinking_budget": self.generation_thinking_budget if generation else 0
             }
-        return {"thinking_level": self.default_thinking_level}
+        return {
+            "thinking_level": (
+                self.generation_thinking_level or self.default_thinking_level
+                if generation
+                else self.default_thinking_level
+            )
+        }
 
     def verifier_parameters(self):
         if self.verifier_model_name.startswith("gemini-2.5-"):
@@ -65,7 +74,7 @@ class LLMSettings(BaseSettings):
         level = self.routing_thinking_level
         if level is None:
             level = (
-                "minimal"
+                "low"
                 if self.model_name.startswith("gemini-3.5-flash-lite")
                 else self.default_thinking_level
             )
@@ -94,8 +103,6 @@ class SearchSettings(BaseSettings):
     generation_context_docs: int = 5
     # Near-duplicate filter applied when assembling the generation context.
     context_dedup_overlap: float = 0.8
-    # Multilingual cross-encoder: the bot serves French users, so the
-    # English-only MS MARCO models are not acceptable defaults.
     reranker_model: str = "BAAI/bge-reranker-v2-m3"
 
 
@@ -104,6 +111,21 @@ class HandoffSettings(BaseSettings):
 
     model_config = SettingsConfigDict(env_prefix="HANDOFF_")
     enabled: bool = False
+
+
+class ArchiveSettings(BaseSettings):
+    """Private analytics archives, inactive until explicitly configured."""
+
+    model_config = SettingsConfigDict(env_prefix="ARCHIVE_", hide_input_in_errors=True)
+    enabled: bool = False
+    auth_key: SecretStr | None = None
+    worker_version: str = ""
+    timeout_seconds: float = Field(default=1.8, ge=0.1, le=2.0)
+
+
+@lru_cache(maxsize=1)
+def get_archive_settings() -> ArchiveSettings:
+    return ArchiveSettings()
 
 
 class CacheSettings(BaseSettings):

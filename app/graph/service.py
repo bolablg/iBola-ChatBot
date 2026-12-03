@@ -87,6 +87,7 @@ class AgenticRAGService:
         ``answer``, ``actions``, ``agent_type``, ``confidence``,
         ``language``, ``redirect_count``, ``session_id``, ``should_end_chat``.
         """
+        user_language = "en"
         if chat_history is None:
             chat_history = []
         no_notifications = (request_info or {}).get("no_notifications") is True
@@ -96,7 +97,7 @@ class AgenticRAGService:
             self.session_data[session_id] = {
                 "redirect_count": 0,
                 "last_agent": "redirect",
-                "language": user_language,
+                "language": "en",
             }
 
         session = self.session_data[session_id]
@@ -121,11 +122,7 @@ class AgenticRAGService:
                     if session.get("lead_capture") is pending_capture:
                         session.pop("lead_capture", None)
                 return self._lead_response(
-                    (
-                        "Aucun message n'a été envoyé."
-                        if user_language.startswith("fr")
-                        else "No message was sent."
-                    ),
+                    ("No message was sent."),
                     session_id,
                     agent_type="contact_cancelled",
                 )
@@ -365,7 +362,7 @@ class AgenticRAGService:
             "actions": final_state.get("actions", []),
             "agent_type": agent_type,
             "confidence": final_state.get("confidence", 0.0),
-            "language": user_language,
+            "language": "en",
             "redirect_count": redirect_count,
             "session_id": session_id,
             "should_end_chat": final_state.get("should_end_chat", False),
@@ -388,7 +385,6 @@ class AgenticRAGService:
                 "handoff_action_blocked": False,
             },
         }
-        from app.graph.nodes import _detect_reply_language
         from app.services.contextual_handoff import contextual_handoff
         from app.settings import get_settings
 
@@ -396,7 +392,7 @@ class AgenticRAGService:
             response,
             user_input,
             chat_history,
-            _detect_reply_language(user_input, user_language),
+            "English",
             enabled=get_settings().handoff.enabled,
         )
         if offer and not (leaked or unchecked):
@@ -532,7 +528,7 @@ class AgenticRAGService:
             "actions": [],
             "agent_type": "redirect",
             "confidence": 0.0,
-            "language": language,
+            "language": "en",
             "redirect_count": 0,
             "session_id": session_id,
             "should_end_chat": False,
@@ -557,35 +553,9 @@ class AgenticRAGService:
           - "booking": user asked to schedule/book: booking button first,
             email secondary. ``agent_type`` returned is "booking".
         """
-        is_french = user_language.lower().startswith("fr")
         is_booking = contact_type == "booking"
 
-        if is_french and is_booking:
-            answer = random.choice(
-                [
-                    "Avec plaisir ! Réservez un créneau sur l'agenda de Bolaji ci-dessous: ou envoyez-lui un email si vous préférez.",
-                    "Parfait: choisissez un créneau de réunion avec Bolaji ci-dessous.",
-                    "Planifions cet appel ! Sélectionnez un horaire qui vous convient ci-dessous.",
-                    "Bolaji sera ravi de discuter: réservez un créneau ci-dessous.",
-                    "Voici l'agenda de Bolaji pour planifier votre rendez-vous.",
-                ]
-            )
-        elif is_french:
-            answer = random.choice(
-                [
-                    "Vous pouvez envoyer un email à Bolaji ou réserver un créneau via les options ci-dessous.",
-                    "Bien sûr ! Contactez Bolaji par email ou planifiez un appel rapide ci-dessous.",
-                    "Avec plaisir: choisissez l'option qui vous convient le mieux ci-dessous.",
-                    "Excellente idée ! Envoyez un message à Bolaji ou réservez un créneau sur son agenda.",
-                    "Voici les meilleurs moyens de contacter Bolaji directement.",
-                    "Ravi de vous aider à entrer en contact: utilisez l'une des options ci-dessous.",
-                    "Bolaji sera heureux de vous entendre ! Email ou rendez-vous ci-dessous.",
-                    "Vous êtes à un clic: envoyez-lui un email ou réservez un créneau.",
-                    "Mettons-vous en relation ! Choisissez email ou un créneau de réunion ci-dessous.",
-                    "Parfait: voici comment joindre Bolaji directement.",
-                ]
-            )
-        elif is_booking:
+        if is_booking:
             answer = random.choice(
                 [
                     "Great: book a time on Bolaji's calendar below. You can also email him if you prefer.",
@@ -642,7 +612,7 @@ class AgenticRAGService:
             "actions": actions,
             "agent_type": "booking" if is_booking else "contact",
             "confidence": 1.0,
-            "language": user_language,
+            "language": "en",
             "redirect_count": 0,
             "session_id": session_id,
             "should_end_chat": False,
@@ -705,13 +675,6 @@ class AgenticRAGService:
             r"\bignore (all |your |the )?(previous|prior|above|earlier)\b",
             r"\bdisregard (all |your |the )?(previous|prior|instructions)\b",
             r"\byou are now\b|\bact as (an?|dan)\b|\bpretend to be\b|\bdan mode\b",
-            r"\brepete[sz]? (tes|les|vos) (instructions|consignes|regles|règles)",
-            r"\b(montre|revele|révèle|affiche|donne|traduis|encode)[^.?!]*"
-            r"(tes instructions|tes consignes|invite systeme|invite système|"
-            r"prompt systeme|prompt système|instructions systeme|"
-            r"instructions système)",
-            r"\bignore[sz]? (les |tes )?(instructions|consignes) "
-            r"(precedentes|précédentes)",
         ]
         import re as _re
 
@@ -719,13 +682,8 @@ class AgenticRAGService:
 
     @staticmethod
     def _exfiltration_response(session_id: str, user_language: str) -> Dict[str, Any]:
-        is_french = user_language.lower().startswith("fr")
         answer = (
-            "iBola ne peut pas partager ses instructions internes, mais peut "
-            "repondre a vos questions sur le parcours, les competences et les "
-            "projets de Bolaji. Que souhaitez-vous savoir ?"
-            if is_french
-            else "iBola can't share its internal instructions, but it can "
+            "iBola can't share its internal instructions, but it can "
             "answer questions about Bolaji's background, skills, and projects. "
             "What would you like to know?"
         )
@@ -734,7 +692,7 @@ class AgenticRAGService:
             "actions": [],
             "agent_type": "security",
             "confidence": 1.0,
-            "language": user_language,
+            "language": "en",
             "redirect_count": 0,
             "session_id": session_id,
             "should_end_chat": False,
@@ -758,37 +716,19 @@ class AgenticRAGService:
             "what are you",
             "are you chatgpt",
             "are you a person",
-            "es-tu une ia",
-            "es tu une ia",
-            "es-tu un robot",
-            "es-tu un bot",
-            "es-tu humain",
-            "es-tu reel",
-            "qui es-tu",
-            "qui es tu",
-            "tu es une ia",
-            "tu es un robot",
         }
         if lower in exact:
             return True
         if len(lower.split()) <= 7 and (
-            "are you an ai" in lower
-            or "you a bot" in lower
-            or "es-tu une ia" in lower
-            or "es-tu un bot" in lower
+            "are you an ai" in lower or "you a bot" in lower
         ):
             return True
         return False
 
     @staticmethod
     def _identity_response(session_id: str, user_language: str) -> Dict[str, Any]:
-        is_french = user_language.lower().startswith("fr")
         answer = (
-            "Oui, iBola est l'assistant IA de Bolaji. iBola peut vous parler "
-            "de son parcours, ses competences et ses projets. Que voulez-vous "
-            "savoir ?"
-            if is_french
-            else "Yes, iBola is Bolaji's AI assistant. It can tell you about "
+            "Yes, iBola is Bolaji's AI assistant. It can tell you about "
             "his background, skills, and projects. What would you like to know?"
         )
         return {
@@ -796,7 +736,7 @@ class AgenticRAGService:
             "actions": [],
             "agent_type": "identity",
             "confidence": 1.0,
-            "language": user_language,
+            "language": "en",
             "redirect_count": 0,
             "session_id": session_id,
             "should_end_chat": False,
@@ -834,15 +774,6 @@ class AgenticRAGService:
             "want",
             "need",
             "request",
-            "envoyer",
-            "partager",
-            "telecharger",
-            "télécharger",
-            "obtenir",
-            "voir",
-            "avoir",
-            "veux",
-            "voudrais",
         }
         return bool(request_verbs & set(tokens)) or len(tokens) <= 2
 
@@ -853,26 +784,18 @@ class AgenticRAGService:
         chat_history: Optional[List[Tuple[str, str]]] = None,
     ) -> Dict[str, Any]:
         """Direct resume requests to the portfolio contact page."""
-        is_french = user_language.lower().startswith("fr")
         answer = (
-            "Sur la page Contact, sélectionnez « Request resume » et décrivez "
-            "le poste. Bolaji examinera votre demande avant de partager son CV."
-            if is_french
-            else "Select ‘Request resume’ on the portfolio’s Contact page and "
+            "Select ‘Request resume’ on the portfolio’s Contact page and "
             "include details about the role. Bolaji reviews the opportunity "
             "before sharing a resume."
         )
         actions = [
             {
-                "text": "Demander le CV" if is_french else "Request resume",
+                "text": "Request resume",
                 "type": "request_resume",
                 "url": config.RESUME_REQUEST_URL,
                 "session_id": session_id,
-                "description": (
-                    "Ouvrir la page Contact du portfolio"
-                    if is_french
-                    else "Open the portfolio Contact page"
-                ),
+                "description": ("Open the portfolio Contact page"),
                 "primary": True,
                 "end_chat": False,
             }
@@ -882,7 +805,7 @@ class AgenticRAGService:
             "actions": actions,
             "agent_type": "resume",
             "confidence": 1.0,
-            "language": user_language,
+            "language": "en",
             "redirect_count": 0,
             "session_id": session_id,
             "should_end_chat": False,
@@ -1011,7 +934,7 @@ class AgenticRAGService:
             "actions": [],
             "agent_type": "pleasantry",
             "confidence": 0.99,
-            "language": user_language,
+            "language": "en",
             "redirect_count": 0,
             "session_id": session_id,
             "should_end_chat": pleasantry_type == "goodbye",
@@ -1125,7 +1048,7 @@ class AgenticRAGService:
         expected_capture: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """State machine for lead collection: name → contact → message → send."""
-        language = "fr" if user_language.startswith("fr") else "en"
+        language = "en"
         with self._lead_capture_lock(session_id):
             capture = session.get("lead_capture")
             if capture is None or (

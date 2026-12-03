@@ -13,7 +13,7 @@ from app.graph.nodes import (
     verify_grounding_node,
 )
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import BatchGradeResult, GroundingVerdict
+from app.graph.state import BatchGradeResult, GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,
@@ -22,6 +22,7 @@ from app.services.evidence_policy import (
     supplement_facets,
 )
 from scripts.run_eval import check_facts, load_golden
+from tests.review_fixtures import critic_report
 
 CASES = json.loads(
     (Path(__file__).parent / "fixtures/requested_detail_completion.json").read_text()
@@ -129,8 +130,9 @@ def test_restored_correction_requires_final_independent_verification(case, accep
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
     invoke.side_effect = [
-        GroundingVerdict(is_grounded=False, corrected_answer=case["answer"]),
-        GroundingVerdict(is_grounded=accepted),
+        critic_report(is_grounded=False),
+        GeneratedAnswer(answer=case["answer"]),
+        critic_report(is_grounded=accepted),
     ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
@@ -143,7 +145,7 @@ def test_restored_correction_requires_final_independent_verification(case, accep
                 "confidence": 0.9,
             }
         )
-    assert invoke.call_count == 2
+    assert invoke.call_count == 3
     assert restored in "\n".join(
         str(m.content) for m in invoke.call_args_list[-1].args[0]
     )

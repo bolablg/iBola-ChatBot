@@ -8,13 +8,13 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GroundingVerdict
 from app.services.evidence_policy import (
     _assertion_clauses,
     constraint_failures,
     policy_data,
 )
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import scripted_review
 
 CAPTURE = json.loads(
     (Path(__file__).parent / "fixtures/local_1_2_11_system_contrast.json").read_text()
@@ -47,7 +47,7 @@ def test_exact_captured_repair_keeps_both_systems_and_unknown_retry_details():
 @pytest.mark.parametrize("accepted", [True, False])
 def test_exact_repair_still_requires_independent_verification(accepted):
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=accepted
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):

@@ -12,7 +12,7 @@ from app.graph.nodes import (
     grade_documents_node,
     verify_grounding_node,
 )
-from app.graph.state import BatchGradeResult, GeneratedAnswer, GroundingVerdict
+from app.graph.state import BatchGradeResult, GeneratedAnswer
 from app.services.evidence_policy import (
     confirmed_use_conflicts,
     constraint_failures,
@@ -21,6 +21,7 @@ from app.services.evidence_policy import (
     retained_facet_indices,
     supplement_facets,
 )
+from tests.review_fixtures import review_sequence, scripted_review
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LOCAL = json.loads((FIXTURES / "local_1_2_11_failures.json").read_text())["records"]
@@ -76,10 +77,7 @@ def test_streaming_restoration_does_not_answer_a_different_inventory(question):
 
 @pytest.mark.parametrize(
     "language,expected",
-    [
-        ("en", "Bolaji has no experience with Kafka."),
-        ("fr", "Bolaji n'a aucune expérience avec Kafka."),
-    ],
+    [("en", "Bolaji has no experience with Kafka.")],
 )
 def test_synthetic_partial_documentation_limit_preserves_confirmed_non_use(
     language, expected
@@ -330,10 +328,13 @@ def test_actual_governance_withholding_needs_repair_and_independent_verification
         "en",
     )
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.side_effect = [
-        GroundingVerdict(is_grounded=False, corrected_answer=corrected),
-        GroundingVerdict(is_grounded=True),
-    ]
+    llm.with_structured_output.return_value.invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=False),
+            GeneratedAnswer(answer=corrected),
+            scripted_review(is_grounded=True),
+        ]
+    )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {
@@ -345,7 +346,7 @@ def test_actual_governance_withholding_needs_repair_and_independent_verification
             }
         )
     assert result["grounding_checked"] is True
-    assert llm.with_structured_output.return_value.invoke.call_count == 2
+    assert llm.with_structured_output.return_value.invoke.call_count == 3
     assert "does not specify what changed" not in result["answer"]
 
 
@@ -364,8 +365,12 @@ def test_positive_verdict_and_unchanged_repair_cannot_override_hard_conflicts(
     record, answer
 ):
     verifier, repair = Mock(), Mock()
-    verifier.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
-        is_grounded=True, corrected_answer=answer
+    verifier.with_structured_output.return_value.invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=True),
+            GeneratedAnswer(answer=answer),
+            scripted_review(is_grounded=True),
+        ]
     )
     repair.with_structured_output.return_value.invoke.return_value = GeneratedAnswer(
         answer=answer

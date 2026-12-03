@@ -22,7 +22,6 @@ GOZEM AI STRATEGY KNOWLEDGE BASE
 - Tools: data collection and analysis, internal stakeholder interviews, market data scraping, LLM-powered tools profiling, strategic framework documentation.
 - Outcome: 49 validated use cases catalogued; 6 in implementation, with near-full top-management adoption of daily AI assistance.
 
-Quelle etait la portee de la strategie IA que Bolaji a co-dirigee chez Gozem: il a documente les besoins IA de 9 unites d'affaires avec plus de 50 parties prenantes, scanne 133 outils et fournisseurs dans 38 categories, catalogue 49 cas d'usage valides, et mis 6 en implementation.
 
 ---
 
@@ -117,8 +116,8 @@ SELF-SERVICE NO-CODE DATA EXPLORATION PLATFORM - Data Democratization
 - Action: Bolaji assessed data literacy and exploration needs across all Gozem markets, then coordinated configuration of a no-code query and exploration layer (Metabase) integrated with Gozem's central data warehouse.
 - Tools: Metabase, BigQuery, Looker.
 - Outcome: adoption reached 12+ active manager users, halving routine query volume on the central data team.
+These were active users. The number of managers trained, measurement period, and comparison method are undocumented.
 
-Résumé français (traduction des faits ci-dessus): L'adoption de Metabase a atteint plus de 12 utilisateurs managers actifs et a divisé par deux le volume des requêtes courantes adressées à l'équipe data centrale. Il s'agit d'utilisateurs actifs, pas d'un effectif confirmé de managers formés. La période précise de mesure et la méthode de comparaison ne sont pas documentées dans ce dossier.
 
 ---
 

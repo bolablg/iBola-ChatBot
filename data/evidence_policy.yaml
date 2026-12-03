@@ -1,4 +1,4 @@
-version: 39
+version: 43
 source_types:
   21_production_service_inventory.txt: candidate_confirmed
   20_owner_confirmed_production_scope.txt: candidate_confirmed
@@ -16,38 +16,37 @@ assertion_rules:
   binding_groups: [threshold]
   literal_mention: true
 - id: onsite_availability_requires_same_actor_evidence
-  description: Working hours and employment type do not establish physical location. Preserve remote, full-time and consulting as their own categories. Do not translate them into affirmative availability for on-site work, présentiel or en mode present without retrieved availability for the same actor and location arrangement.
-  answer_pattern: '(?i)\b(?:available|open|willing|disponible|ouvert|prete?|pret)\w*[^.;\n]{0,120}(?:on.site|in.person|presentiel|en mode present)\b|\b(?:on.site|in.person|presentiel|en mode present)[^.;\n]{0,80}\b(?:available|disponible)\b'
-  affirmation_pattern: '(?i)\b(?:Bolaji|he|il)\b'
-  support_pattern: '(?i)\bBolaji\s+(?:(?:is|est|remains|reste)\s+)?(?:(?:currently|actuellement|now)\s+)?(?:available|open|willing|disponible|ouvert|pret)\w*\s+(?:(?:to|for|pour|a|des|du|un|une|en|full.time|part.time)\s+){0,8}(?:(?:work|roles?|positions?|missions?|travail|travailler|opportunities)\s+(?:en\s+)?(?:on.site|in.person|presentiel|en mode present)|(?:on.site|in.person|presentiel|en mode present)\s+(?:work|roles?|positions?|missions?|travail|opportunities))\b'
-  uncertainty_prefix_pattern: '(?i)(?:(?:not (?:documented|established|confirmed)|does not (?:establish|document|confirm|specify))\s+(?:whether|if|that)\s+(?:he|Bolaji)\s+(?:is\s+)?(?:currently\s+)?|ne (?:precise|confirme|documente) pas s\x27il est\s+(?:actuellement\s+)?)$'
-  exclude_support_pattern: '(?i)\b(?:training|teaching|bootcamp|historical|previously|former|previous role|past role|earlier role|requirement|vacancy|fictional|hypothetical|formations?|auparavant|ancien\w*|interviews?|meetings?|conferences?|entretiens?|reunions?)\b'
-  support_continuation_pattern: '(?i)^\s*(?:(?:only|solely|exclusively|uniquement|seulement)\b|(?:this|that|it|availability|arrangement|ceci|cela|cette?)\b.{0,40}\b(?:only|solely|limited|restricted|confined|uniquement|seulement|limite|restreint|reserve)\w*\b|(?:for|pour)\s+[^.;\n]{1,35}\b(?:only|uniquement|seulement)\b)'
+  description: Working hours and employment type do not establish physical location. Preserve remote, full-time and consulting as their own categories. Do not translate them into affirmative availability for on-site work without retrieved availability for the same actor and location arrangement.
+  answer_pattern: '(?i)\b(?:available|open|willing)\w*[^.;\n]{0,120}(?:on.site|in.person)\b|\b(?:on.site|in.person)[^.;\n]{0,80}\b(?:available)\b'
+  affirmation_pattern: '(?i)\b(?:Bolaji|he)\b'
+  support_pattern: '(?i)\bBolaji\s+(?:(?:is|remains)\s+)?(?:(?:currently|now)\s+)?(?:available|open|willing)\w*\s+(?:(?:to|for|a|full.time|part.time)\s+){0,8}(?:(?:work|roles?|positions?|missions?|opportunities)\s+(?:on.site|in.person)|(?:on.site|in.person)\s+(?:work|roles?|positions?|missions?|opportunities))\b'
+  uncertainty_prefix_pattern: '(?i)(?:(?:not (?:documented|established|confirmed)|does not (?:establish|document|confirm|specify))\s+(?:whether|if|that)\s+(?:he|Bolaji)\s+(?:is\s+)?(?:currently\s+)?)$'
+  exclude_support_pattern: '(?i)\b(?:training|teaching|bootcamp|historical|previously|former|previous role|past role|earlier role|requirement|vacancy|fictional|hypothetical|interviews?|meetings?|conferences?)\b'
+  support_continuation_pattern: '(?i)^\s*(?:(?:only|solely|exclusively)\b|(?:this|that|it|availability|arrangement)\b.{0,40}\b(?:only|solely|limited|restricted|confined)\w*\b|(?:for)\s+[^.;\n]{1,35}\b(?:only)\b)'
   clause_support: true
   local_negation: true
   local_uncertainty: true
 - id: operating_model_requires_retrieved_support
   description: An operating-model design claim requires retrieved evidence of that responsibility. General team leadership or platform strategy is insufficient. The documented operating model concerns the data function.
   answer_pattern: '(?i)(?:(?:design\w*|creat\w*|built|build\w*|develop\w*|defin\w*|establish\w*)[^.!?;\n]{0,80}operating models?|operating models?[^.!?;\n]{0,60}(?:design\w*|creat\w*|built|build\w*|develop\w*|defin\w*|establish\w*))'
-  affirmation_pattern: '(?i)\b(?:Bolaji|he|his|il|son|ses)\b'
+  affirmation_pattern: '(?i)\b(?:Bolaji|he|his)\b'
   support_pattern: 'designed the operating model for the data function across Analytics, Data Engineering, and Data Science'
 - id: streaming_operation_requires_operation_evidence
   description: Personal production design of a streaming implementation does not establish personal production operation of its services. Retain the documented design responsibility and mark operation unconfirmed unless the same tool has direct operation evidence.
-  answer_pattern: '(?i)\b(?:operated|operates|operating|ran|maintained|exploite\w*)\s+[^.;\n]{0,85}\b(?:Pub/Sub|Dataflow)\b'
-  support_pattern: '(?i)\b(?:Bolaji|he|il)\s+(?:(?:has|had|a|personally|directly|personnellement)\s+){0,3}(?:operated|operates|ran|maintained|exploite\w*|designed and operated)\s+(?P<tools>(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow)(?:\s*(?:,|and|et|with)\s*(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow))*)(?:\s+(?:components?|pipelines?|systems?))?\s+(?:in|en)\s+production'
+  answer_pattern: '(?i)\b(?:operated|operates|operating|ran|maintained)\s+[^.;\n]{0,85}\b(?:Pub/Sub|Dataflow)\b'
+  support_pattern: '(?i)\b(?:Bolaji|he)\s+(?:(?:has|had|personally|directly)\s+){0,3}(?:operated|operates|ran|maintained|designed and operated)\s+(?P<tools>(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow)(?:\s*(?:,|and|with)\s*(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow))*)(?:\s+(?:components?|pipelines?|systems?))?\s+(?:in)\s+production'
   subject_pattern: '(?i)\b(?:Pub/Sub|Dataflow)\b'
   support_subject_groups: [tools]
   clause_support: true
   local_negation: true
 - id: manager_layers_require_direct_evidence
-  answer_pattern: (?i)(?:manager.of.managers|management of managers)|(?i:management de managers|manager de
-    managers)
+  answer_pattern: '(?i)(?:manager.of.managers|management of managers)'
   support_pattern: (?i)(?:directly managed|supervised|led)\s+(?:\w+\s+){0,3}(?:managers|team leads)\b
 - id: quantified_manager_layers_require_direct_evidence
   description: Vacancy staffing requirements do not establish Bolaji's manager layers. An assertion about managers within his organization needs direct retrieved support for the same count and relationship. Manager users or stakeholders are a separate population.
-  answer_pattern: '(?i)(?:(?:team|organization|organisation|equipe|staff)[^.!?;\n]{0,120}?(?:including|included|includes|compris|dont|avec)|(?:Bolaji|he|il)\s+(?:directly\s+)?(?:managed|supervised|led|encadrait|dirigeait))\s+(?P<count>\d+|one|two|three|un|deux|trois)\s+(?:managers|team leads|responsables)\b'
-  support_pattern: '(?i)(?:(?:Bolaji|he|il)\s+(?:directly\s+)?(?:managed|supervised|led|encadrait|dirigeait)|(?:his|Bolaji.s)\s+(?:team|organization|organisation|equipe)[^.!?;\n]{0,80}(?:included|includes|comprised|comprenait))\s+(?P<count>\d+|one|two|three|un|deux|trois)\s+(?:managers|team leads|responsables)\b'
-  exclude_support_pattern: '(?i)training|users|utilisateurs|adoption|stakeholders|vacancy|requires|fictional|hypothetical'
+  answer_pattern: '(?i)(?:(?:team|organization|organisation|staff)[^.!?;\n]{0,120}?(?:including|included|includes)|(?:Bolaji|he)\s+(?:directly\s+)?(?:managed|supervised|led))\s+(?P<count>\d+|one|two|three)\s+(?:managers|team leads)\b'
+  support_pattern: '(?i)(?:(?:Bolaji|he)\s+(?:directly\s+)?(?:managed|supervised|led)|(?:his|Bolaji.s)\s+(?:team|organization|organisation)[^.!?;\n]{0,80}(?:included|includes|comprised))\s+(?P<count>\d+|one|two|three)\s+(?:managers|team leads)\b'
+  exclude_support_pattern: '(?i)training|users|adoption|stakeholders|vacancy|requires|fictional|hypothetical'
   binding_groups: [count]
   clause_support: true
   local_negation: true
@@ -73,28 +72,17 @@ assertion_rules:
   clause_support: true
   local_negation: true
 - id: budget_authority_requires_direct_evidence
-  answer_pattern: (?i)(?:budget (?:authority|ownership|approval)|(?:department|operating|multi.year) budget|approval
-    authority)|(?i:(?:autorite|responsabilite|approbation) (?:du |de )?budget|budget (?:departemental|pluriannuel|de
-    fonctionnement))
+  description: A cost-reduction metric does not establish budget ownership or approval authority; each requires retrieved evidence of that responsibility.
+  answer_pattern: '(?i)(?:budget (?:authority|ownership|approval)|(?:department|operating|multi.year) budget|approval authority)'
   support_pattern: (?i)(?:owned|approved|held|was accountable for)\s+(?:\w+\s+){0,4}(?:department budget|operating
     budget|budget approval authority)
-  affirmation_pattern: (?i)(?:(?:has|had|holds?|held|owns?|owned|approved|manages?|managed|demonstrates?|demonstrated|shows?|proves?|evidences?|establishes?|confirms?|includes?|included|detient|detenait|possede|approuvait|assume|gerait|evidence
-    of|(?:is|was) accountable for|(?:est|etait) responsable (?:du|de))\b.{0,90}(?:budget (?:authority|ownership|approval)|(?:department|operating|multi.year)
-    budget|approval authority|(?:autorite|responsabilite|approbation) (?:du |de )?budget|budget (?:departemental|pluriannuel|de
-    fonctionnement))|(?:budget (?:authority|ownership|approval)|(?:department|operating|multi.year) budget|approval
-    authority|(?:autorite|responsabilite|approbation) (?:du |de )?budget|budget (?:departemental|pluriannuel|de
-    fonctionnement)).{0,50}\b(?:is|was|has been)\s+(?:confirmed|documented|established|demonstrated|held|owned)|(?:budget
-    (?:authority|ownership|approval)|(?:department|operating|multi.year) budget|approval authority|(?:autorite|responsabilite|approbation)
-    (?:du |de )?budget|budget (?:departemental|pluriannuel|de fonctionnement))\s*:\s*(?:yes|confirmed))
+  affirmation_pattern: '(?i)(?:(?:has|had|holds?|held|owns?|owned|approved|manages?|managed|demonstrates?|demonstrated|shows?|proves?|evidences?|establishes?|confirms?|includes?|included|assume|evidence of|(?:is|was) accountable for)\b.{0,90}(?:budget (?:authority|ownership|approval)|(?:department|operating|multi.year) budget|approval authority)|(?:budget (?:authority|ownership|approval)|(?:department|operating|multi.year) budget|approval authority).{0,50}\b(?:is|was|has been)\s+(?:confirmed|documented|established|demonstrated|held|owned)|(?:budget (?:authority|ownership|approval)|(?:department|operating|multi.year) budget|approval authority)\s*:\s*(?:yes|confirmed))'
 - id: non_use_requires_explicit_negative_evidence
+  description: An explicit non-use claim requires a same-tool source confirming absence of use. Missing documentation supports only a documentation limit.
   record_limit_subjects: [Spark Structured Streaming, Apache Spark Structured Streaming]
   resolve_confirmed_non_use_reference: true
-  answer_pattern: (?i)(?:has (?:not|never) (?:directly )?(?:used|worked with)|never used|no (?:(?:personal|direct) )?production
-    experience (?:with|in))\s+[^.;,]+|(?i:(?:n'a (?:jamais|pas) (?:directement )?utilise|aucune experience
-    (?:directe )?en production (?:avec|sur))\s+[^.;,]+)
-  support_pattern: (?i)(?:has (?:not|never) (?:directly )?(?:used|worked with)|never used|no (?:(?:personal|direct) )?production
-    experience (?:with|in))\s+[^.;,]+|(?i:(?:n'a (?:jamais|pas) (?:directement )?utilise|aucune experience
-    (?:directe )?en production (?:avec|sur))\s+[^.;,]+)
+  answer_pattern: '(?i)(?:has (?:not|never) (?:directly )?(?:used|worked with)|never used|no (?:(?:personal|direct) )?production experience (?:with|in))\s+[^.;,]+'
+  support_pattern: '(?i)(?:has (?:not|never) (?:directly )?(?:used|worked with)|never used|no (?:(?:personal|direct) )?production experience (?:with|in))\s+[^.;,]+'
   match_subject: true
 - id: lab_tool_requires_own_production_evidence
   answer_pattern: (?i)(?:production.{0,100}\b(?:Lakeflow|Databricks|Delta Lake|Unity Catalog)\b|\b(?:Lakeflow|Databricks|Delta
@@ -104,8 +92,8 @@ assertion_rules:
   subject_pattern: (?i)\b(?:Lakeflow|Databricks|Delta Lake|Unity Catalog)\b
 - id: growth_baseline_requires_explicit_endpoints
   description: A first hire or growth to a size does not establish a zero starting size. Retain the documented growth endpoints and their own role period; remove the inferred baseline.
-  answer_pattern: '(?i)(?:team|organization|organisation|equipe|effectif)[^.;\n]{0,100}(?:from|de)\s+(?:zero|0)\s+(?:to|a)\s+(?:plus de\s+)?(?P<endpoint>\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|quatre|quatorze)'
-  support_pattern: '(?i)(?:team|organization|organisation|equipe|effectif)[^.;\n]{0,100}(?:from|de)\s+(?:zero|0)\s+(?:to|a)\s+(?:plus de\s+)?(?P<endpoint>\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|quatre|quatorze)'
+  answer_pattern: '(?i)(?:team|organization|organisation)[^.;\n]{0,100}(?:from)\s+(?:zero|0)\s+to\s+(?P<endpoint>\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)'
+  support_pattern: '(?i)(?:team|organization|organisation)[^.;\n]{0,100}(?:from)\s+(?:zero|0)\s+to\s+(?P<endpoint>\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)'
   binding_groups: [endpoint]
   clause_support: true
   local_negation: true
@@ -113,8 +101,8 @@ assertion_rules:
   record_limit_subjects: [Spark Structured Streaming, Apache Spark Structured Streaming]
   description: Missing documentation is a verification gap, not established absence of experience. Bind qualified absence to the actual tool and setting. Production-only absence does not establish total non-use, and an experience gap does not establish absolute absence.
   resolve_confirmed_non_use_reference: true
-  answer_pattern: '(?i)\b(?:(?P<absence_before>(?:has\s+)?no)\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}(?P<tools_before>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or|et|ou)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*)\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}experience|(?:(?P<absence_after>lack(?:s|ed| of)?|(?:has\s+)?no)\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}experience|experience gap|lacune d.experience|manque d.experience)(?:\s+(?:(?:with|in|of|for|using|en|avec|sur|de)\s+)?(?P<tools_after>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or|et|ou)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*))?|(?P<absence_never>(?:has\s+)?never\s+(?:used|worked with))\s+(?P<tools_never>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or|et|ou)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*))\b(?:\s+(?:in|en)\s+production)?'
-  support_pattern: '(?i)\b(?:(?P<absence_before>(?:has\s+)?no)\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}(?P<tools_before>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or|et|ou)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*)\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}experience|(?:(?P<absence_after>lack(?:s|ed| of)?|(?:has\s+)?no)\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}experience|experience gap|lacune d.experience|manque d.experience)\s+(?:(?:with|in|of|for|using|en|avec|sur|de)\s+)?(?P<tools_after>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or|et|ou)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*)|(?P<absence_never>(?:has\s+)?never\s+(?:used|worked with))\s+(?P<tools_never>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or|et|ou)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*))\b(?:\s+(?:in|en)\s+production)?'
+  answer_pattern: '(?i)\b(?:(?P<absence_before>(?:has\s+)?no)\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}(?P<tools_before>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*)\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}experience|(?:(?P<absence_after>lack(?:s|ed| of)?|(?:has\s+)?no)\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}experience|experience gap)(?:\s+(?:(?:with|in|of|for|using)\s+)?(?P<tools_after>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*))?|(?P<absence_never>(?:has\s+)?never\s+(?:used|worked with))\s+(?P<tools_never>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*))\b(?:\s+(?:in)\s+production)?'
+  support_pattern: '(?i)\b(?:(?P<absence_before>(?:has\s+)?no)\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}(?P<tools_before>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*)\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}experience|(?:(?P<absence_after>lack(?:s|ed| of)?|(?:has\s+)?no)\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}experience|experience gap)\s+(?:(?:with|in|of|for|using)\s+)?(?P<tools_after>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*)|(?P<absence_never>(?:has\s+)?never\s+(?:used|worked with))\s+(?P<tools_never>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*))\b(?:\s+(?:in)\s+production)?'
   subject_pattern: '(?i)\b(?:Power BI|DAX|Tableau|dbt|Kafka|Spark Structured Streaming|Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)\b'
   qualifier_pattern: '(?i)\b(?:personal|direct|production|professional|practical|hands[ -]on)\b'
   exclude_support_pattern: '(?i)\b(?:if|unless|hypothetical|suppose|assuming|would|could|might|you|your)\b'
@@ -127,8 +115,8 @@ assertion_rules:
   local_negation: true
 - id: proficiency_deficiency_requires_same_tool_evidence
   description: Absence of tool use does not establish lack of proficiency or inability. A proficiency or capability gap requires explicit deficiency evidence for that same tool and setting.
-  answer_pattern: '(?i)\b(?:skills? gap|capability gap|lack(?:s|ed| of)?\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}proficiency|lacune de competences?|manque de competences?)(?:\s+(?:(?:with|in|of|for|using|en|avec|sur|de)\s+)?(?P<tools_after>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or|et|ou)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*))?\b(?:\s+(?:in|en)\s+production)?'
-  support_pattern: '(?i)\b(?:skills? gap|capability gap|lack(?:s|ed| of)?\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}proficiency|lacune de competences?|manque de competences?)\s+(?:(?:with|in|of|for|using|en|avec|sur|de)\s+)?(?P<tools_after>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or|et|ou)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*)\b(?:\s+(?:in|en)\s+production)?'
+  answer_pattern: '(?i)\b(?:skills? gap|capability gap|lack(?:s|ed| of)?\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}proficiency)(?:\s+(?:(?:with|in|of|for|using)\s+)?(?P<tools_after>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*))?\b(?:\s+(?:in)\s+production)?'
+  support_pattern: '(?i)\b(?:skills? gap|capability gap|lack(?:s|ed| of)?\s+(?:(?:personal|direct|production|professional|practical|hands[ -]on)\s+){0,3}proficiency)\s+(?:(?:with|in|of|for|using)\s+)?(?P<tools_after>(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)(?:\s*(?:,|and|or)\s*(?:Power BI|DAX|Tableau|dbt|Kafka|(?:Apache\s+)?Spark Structured Streaming|(?:Apache\s+)?Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks))*)\b(?:\s+(?:in)\s+production)?'
   subject_pattern: '(?i)\b(?:Power BI|DAX|Tableau|dbt|Kafka|Spark Structured Streaming|Spark|Snowflake|Redshift|Dagster|Pub/Sub|Dataflow|Lakeflow|Databricks)\b'
   qualifier_pattern: '(?i)\b(?:personal|direct|production|professional|practical|hands[ -]on)\b'
   exclude_support_pattern: '(?i)\b(?:if|unless|hypothetical|suppose|assuming|would|could|might|you|your)\b'
@@ -141,35 +129,34 @@ assertion_rules:
 - id: streaming_production_requires_scoped_evidence
   description: A tool inventory or teaching module does not establish personal production experience. Bind each tool to the named actor's operation and experience setting. Retain documented implementations at their stated scope, or label production ownership unverified.
   answer_pattern: '(?i)(?:\bproduction\b[^.;\n]*\b(?:Pub/Sub|Dataflow)\b[^.;\n]*|\b(?:Pub/Sub|Dataflow)\b[^.;\n]*\bproduction\b[^.;\n]*)'
-  support_pattern: |-
-    (?ix)\b(?:Bolaji|he|il)\s+(?:(?:has|had|a|personally|directly|personnellement|directement)\s+){0,3}
-    (?:
-      (?:uses?|used|operates?|operated|builds?|built|designs?|designed(?:\s+and\s+operated)?|deploys?|deployed|set\s+up|provisioned|configured|utilise|exploite|construit|concu|deploye)\s+(?:an?\s+)?
-      (?P<tools_before>(?:Google\s+)?(?:Pub/Sub|Dataflow)(?:\s*(?:,|and|et|with|avec)\s*(?:Google\s+)?(?:Pub/Sub|Dataflow))*)
-      (?:\s+(?:buckets?|pipelines?|systems?|applications?|components?)(?:\s+(?:of|for|within)\s+[^.;\n]{1,80}?)?)?\s+(?:in|en)\s+production
-    |
-      (?:has|had)\s+(?:personal\s+)?production\s+experience\s+with\s+
-      (?P<tools_after>(?:Google\s+)?(?:Pub/Sub|Dataflow)(?:\s*(?:,|and|et)\s*(?:Google\s+)?(?:Pub/Sub|Dataflow))*)
-    )
+  support_pattern: '(?ix)\b(?:Bolaji|he)\s+(?:(?:has|had|personally|directly)\s+){0,3}
+(?:
+  (?:uses?|used|operates?|operated|builds?|built|designs?|designed(?:\s+and\s+operated)?|deploys?|deployed|set\s+up|provisioned|configured)\s+(?:an?\s+)?
+  (?P<tools_before>(?:Google\s+)?(?:Pub/Sub|Dataflow)(?:\s*(?:,|and|with)\s*(?:Google\s+)?(?:Pub/Sub|Dataflow))*)
+  (?:\s+(?:buckets?|pipelines?|systems?|applications?|components?)(?:\s+(?:of|for|within)\s+[^.;\n]{1,80}?)?)?\s+(?:in)\s+production
+|
+  (?:has|had)\s+(?:personal\s+)?production\s+experience\s+with\s+
+  (?P<tools_after>(?:Google\s+)?(?:Pub/Sub|Dataflow)(?:\s*(?:,|and)\s*(?:Google\s+)?(?:Pub/Sub|Dataflow))*)
+)'
   subject_pattern: '(?i)\b(?:Pub/Sub|Dataflow)\b'
   support_subject_groups: [tools_before, tools_after]
-  negation_pattern: '(?i)\b(?:not|no|pas|non)\s+(?:(?:a|in|personal|confirmed|documented|en)\s+){0,3}production\b'
+  negation_pattern: '(?i)\b(?:not|no|non)\s+(?:(?:a|in|personal|confirmed|documented)\s+){0,3}production\b'
   clause_support: true
   local_negation: true
-  exclude_support_pattern: '(?i)\b(?:taught|teaches|teaching|supervised|delivered|designed)\b[^.;\n]{0,60}\b(?:training|bootcamp|certificate|certification|module|lab|prototype|formation|atelier)\b|\b(?:for|during|in|en|pour)\s+(?:a\s+|an\s+)?(?:training|bootcamp|lab|prototype|formation|atelier)\b'
+  exclude_support_pattern: '(?i)\b(?:taught|teaches|teaching|supervised|delivered|designed)\b[^.;\n]{0,60}\b(?:training|bootcamp|certificate|certification|module|lab|prototype)\b|\b(?:for|during|in)\s+(?:a\s+|an\s+)?(?:training|bootcamp|lab|prototype)\b'
 - id: first_hire_title_requires_explicit_role
   description: A first data hire is hiring status, not an engineering job title. Retain the documented hiring status and assert a formal first-role title only when that same title is explicitly established.
-  answer_pattern: '(?i)(?:first|premier)\s+(?P<title>data engineer|data scientist|data architect|ingenieur (?:data|donnees)|scientifique des donnees)\b'
-  support_pattern: '(?i)(?:first|premier)\s+(?P<title>data engineer|data scientist|data architect|ingenieur (?:data|donnees)|scientifique des donnees)\b'
+  answer_pattern: '(?i)(?:first)\s+(?P<title>data engineer|data scientist|data architect)\b'
+  support_pattern: '(?i)(?:first)\s+(?P<title>data engineer|data scientist|data architect)\b'
   binding_groups: [title]
   clause_support: true
   local_negation: true
 - id: system_visibility_requires_own_evidence
-  independent_clause_separator_pattern: '(?i)\s+\b(?:while|whereas|tandis\s+que|alors\s+que)\b\s+(?=(?:the\s+|le\s+)?(?:Vodun Days\s+command cent(?:er|re)|(?:MongoDB\s+)?CDC\s+(?:pipeline|system))\s+(?:provided|provides|gave|gives|delivered|delivers|offered|offers|supports?|supported|used|uses|has|had|was|is)\b)'
-  negation_pattern: '(?i)\b(?:not|pas|et non)\s+(?:(?:the|a|le|un)\s+)?(?:MongoDB\s+)?CDC\b'
+  independent_clause_separator_pattern: '(?i)\s+\b(?:while|whereas)\b\s+(?=(?:the\s+)?(?:Vodun Days\s+command cent(?:er|re)|(?:MongoDB\s+)?CDC\s+(?:pipeline|system))\s+(?:provided|provides|gave|gives|delivered|delivers|offered|offers|supports?|supported|used|uses|has|had|was|is)\b)'
+  negation_pattern: '(?i)\b(?:not)\s+(?:(?:the|a)\s+)?(?:MongoDB\s+)?CDC\b'
   description: Visibility for an event command center must not be attributed to a CDC pipeline. Retain each system's own documented measurement and explicitly mark unestablished pipeline metrics unknown.
-  answer_pattern: '(?i)(?:\bCDC\b[^.;\n]{0,220}(?:minute.level|visibility|visibilite)|(?:minute.level|visibility|visibilite)[^.;\n]{0,220}\bCDC\b)'
-  support_pattern: '(?i)(?:\bCDC\b[^.;\n]{0,220}(?:minute.level|visibility|visibilite)|(?:minute.level|visibility|visibilite)[^.;\n]{0,220}\bCDC\b)'
+  answer_pattern: '(?i)(?:\bCDC\b[^.;\n]{0,220}(?:minute.level|visibility)|(?:minute.level|visibility)[^.;\n]{0,220}\bCDC\b)'
+  support_pattern: '(?i)(?:\bCDC\b[^.;\n]{0,220}(?:minute.level|visibility)|(?:minute.level|visibility)[^.;\n]{0,220}\bCDC\b)'
   clause_support: true
   local_negation: true
 metric_constraints:
@@ -203,6 +190,31 @@ metric_constraints:
   - (?i)(?:six|6)\s+(?:AI\s+)?use cases\s+(?:were|are|have been)\s+(?:implemented|completed|deployed)
   - '(?i)(?:completed|deployed|delivered)\s+(?:all\s+)?(?:six|6)\s+(?:(?:AI|strategic|high.priority)\s+)?(?:use cases|initiatives|implementations)'
 facets:
+- id: main_professional_capabilities
+  match_each_query_line: true
+  query_pattern: '(?is)\A\s*(?:what\s+(?:are|is)|which|describe|list|summarize|tell me about)\s+(?:(?:Bolaji(?:[\x27’]s)?|his|the|main|key|top|core|professional|technical|techniques)\s+){0,7}(?:skills?|competenc\w*|capabilit\w*)(?:\s+(?:techniques))?(?:\s+(?:and\s+competenc\w*))?\s*[?.!]*\s*\Z'
+  terms: capabilities architecture pipelines warehouses automation applications
+  sources: [05_skills_and_tools.txt]
+  section_pattern: '^CORE SKILLS AND CAPABILITIES:$'
+  support_pattern: 'professional expertise spans the following skills and competencies'
+  retain_for_query: true
+- id: metrics_reconciliation_access
+  query_pattern: '(?is)(?=.*(?:metric|KPI|governance))(?=.*(?:reconcil|conflict|definition|reporting needs))(?=.*(?:access|permission|safeguard))'
+  query_scope:
+    subject_pattern: '(?i)metric|KPI|governance'
+    detail_pattern: '(?i)access|permission|safeguard'
+    competing_subject_pattern: '(?i)MongoDB|\bCDC\b|Data Hub|self.service'
+  terms: metrics definitions reconciliation governance IAM access
+  sources: [90_website_canon_llms_full.txt]
+  section_pattern: '^Enterprise metrics governance & AI-ready semantic layer$'
+  support_pattern: 'existing Google Cloud IAM permissions'
+  retain_for_query: true
+  single_case_context:
+    query_pattern: '(?i)\b(?:one|single)\s+(?:(?:documented|concrete|specific)\s+)?(?:case|example)\b'
+    comparison_pattern: '(?i)\b(?:compar\w*|contrast\w*|both|multiple|two|cases|examples)\b'
+    exclude:
+    - sources: [13_gozem_internal_projects.txt, 10_apps_and_projects.txt, 90_website_canon_llms_full.txt]
+      section_pattern: '(?i)^Gozem Data Hub\b'
 - id: single_customer_intelligence_implementation
   query_pattern: '(?is)\A(?=[^\n]*\bcustomer\s+(?:analytics|intelligence)\b)'
   terms: customer intelligence platform rider driver profiling RFM segmentation cohort lifecycle
@@ -220,7 +232,7 @@ facets:
   support_pattern: 'Hadoop data lake, an Apache Spark cluster, and ElasticSearch, ingesting 100GB\+ of agricultural data'
   retain_for_query: true
 - id: detailed_ibola_side_project
-  query_pattern: '(?is)(?:(?=.*(?:side projects?|personal projects?|projets? personnels?|portfolio apps?))(?=.*(?:what|which|list|quels|quelles))|(?=.*\biBola\b)(?=.*(?:architecture|project|chatbot|implementation)))'
+  query_pattern: '(?is)(?:(?=.*(?:side projects?|personal projects?|portfolio apps?))(?=.*(?:what|which|list))|(?=.*\biBola\b)(?=.*(?:architecture|project|chatbot|implementation)))'
   terms: iBola production-grade agentic RAG portfolio assistant LangGraph
   sources: [10_apps_and_projects.txt]
   section_pattern: '^iBOLA - AI-POWERED PORTFOLIO CHATBOT$'
@@ -233,114 +245,100 @@ facets:
   section_pattern: '^Enterprise metrics governance & AI-ready semantic layer$'
   support_pattern: '(?s)enterprise metrics governance framework.*MCP-enabled BigQuery integration in Claude'
   retain_for_query: true
-  single_case_query_pattern: '(?i)^\s*(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?(?:describe|give(?:\s+me)?|show(?:\s+me)?|provide|outline|present|explain|tell\s+me\s+about|what\s+is|which\s+is)\s+(?:one|a\s+single|single)\s+(?:documented\s+)?case\b|^\s*(?:decris|decrivez|donne|donnez|presente|presentez)\s+(?:moi\s+)?un\s+(?:seul\s+)?cas(?:\s+documente)?\b'
-  single_case_exclude_pattern: '(?i)\b(?:multiple|several|cases|examples|projects|projets|exemples|compare|comparison|plusieurs|comparer|comparaison|Data Hub|observability|Head of Data)\b|\b(?:no|not|avoid)\s+(?:one|single)\b|\b(?:do not|don.t)\s+(?:give|limit|restrict)\b|\b(?:deux|trois|autres|un autre)\s+cas\b|\b(?:another|other)\s+(?:case|project|example)\b'
+  single_case_query_pattern: '(?i)^\s*(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?(?:describe|give(?:\s+me)?|show(?:\s+me)?|provide|outline|present|explain|tell\s+me\s+about|what\s+is|which\s+is)\s+(?:one|a\s+single|single)\s+(?:documented\s+)?case\b'
+  single_case_exclude_pattern: '(?i)\b(?:multiple|several|cases|examples|projects|compare|comparison|Data Hub|observability|Head of Data)\b|\b(?:no|not|avoid)\s+(?:one|single)\b|\b(?:do not|don.t)\s+(?:give|limit|restrict)\b|\b(?:another|other)\s+(?:case|project|example)\b'
 - id: confirmed_fraud_metric_attribution
-  query_pattern: '(?i)fraud|fraude|Gozem Money|\b150\s+(?:incidents?|cas)\b|\b25\s*(?:M|million\w*)\s*(?:XOF|CFA|FCFA)\b|\bEDA\b'
+  query_pattern: '(?i)fraud|Gozem Money|\b150\s+(?:incidents?)\b|\b25\s*(?:M|million\w*)\s*(?:XOF|CFA|FCFA)\b|\bEDA\b'
   terms: Gozem Money fraud micro-batch rules EDA incidents discovery ML contribution
   sources: [18_confirmed_clarifications.txt]
   section_pattern: '^OWNER-CONFIRMED GOZEM MONEY FRAUD METRIC ATTRIBUTION$'
   support_pattern: 'ML-based fraud screening did not contribute to either of those results'
   retain_for_query: true
 - id: ebanking_fraud_monitoring_results
-  query_pattern: '(?i)fraud|fraude|Gozem Money|\b150\s+(?:incidents?|cas)\b|\b25\s*(?:M|million\w*)\s*(?:XOF|CFA|FCFA)\b|\bEDA\b'
+  query_pattern: '(?i)fraud|Gozem Money|\b150\s+(?:incidents?)\b|\b25\s*(?:M|million\w*)\s*(?:XOF|CFA|FCFA)\b|\bEDA\b'
   terms: Gozem Money micro-batch rules EDA 150 incidents month 25M XOF
   sources: [13_gozem_internal_projects.txt]
   section_pattern: '^EBANKING ANALYTICS & REPORTING INFRASTRUCTURE'
   support_pattern: 'micro-batch processing pipeline'
   retain_for_query: true
 - id: separate_ml_payment_result
-  query_pattern: '(?is)(?=.*(?:fraud|fraude|ML|machine.learning))(?=.*(?:attribut|contribut|compar|separ|payment|paiement|7x))'
+  query_pattern: '(?is)(?=.*(?:fraud|ML|machine.learning))(?=.*(?:attribut|contribut|compar|separ|payment|7x))'
   terms: ML-based fraud screening payment automation field-agent payments 7x faster
   sources: [13_gozem_internal_projects.txt]
   section_pattern: '^ML-BASED FRAUD SCREENING & PAYMENT AUTOMATION$'
   support_pattern: 'field-agent payment processing became 7x faster'
   retain_for_query: true
 - id: platform_definition_adoption_scope
-  query_pattern: '(?i)(?:what(?: is|\x27s)|define|describe|qu.est.ce\s+que|c.est quoi|presente|decris)\s+(?:(?:the|le|la)\s+)?(?:Gozem\s+)?Data\s+Hub\b'
+  query_pattern: '(?i)(?:what(?: is|\x27s)|define|describe)\s+(?:(?:the)\s+)?(?:Gozem\s+)?Data\s+Hub\b'
   terms: Gozem Data Hub central platform adoption people operational analytics governance
   sources: [10_apps_and_projects.txt]
   section_pattern: '(?i)^GOZEM DATA HUB'
   support_pattern: 'served over 700 people'
   retain_for_query: true
 - id: actual_management_responsibilities
-  query_pattern: '(?is)(?=.*(?:Bolaji|Gozem|\bhis\b|\bhe\b|\bses\b|\bson\b))(?=.*(?:management|leadership|coordina\w*|delivery|connaiss\w*|knowledge))(?=.*(?:responsibilit\w*|coordina\w*|transfer\w*|knowledge|connaiss\w*|countries|locations|pays|sites))'
+  query_pattern: '(?is)(?=.*(?:Bolaji|Gozem|\bhis\b|\bhe\b))(?=.*(?:management|leadership|coordina\w*|delivery|knowledge))(?=.*(?:responsibilit\w*|coordina\w*|transfer\w*|knowledge|countries|locations|sites))'
   terms: operating model data function role charters workforce planning coordination
   sources: [90_website_canon_llms_full.txt]
   section_pattern: '^Scaling the data organization for multi-country growth$'
   support_pattern: 'designed the operating model for the data function across Analytics, Data Engineering, and Data Science'
   retain_for_query: true
 - id: requested_manager_layer_boundary
-  query_pattern: '(?i)manager.of.managers|(?:two|2|deux|\d+)\s+managers|manager(?:ial)? layers?|direct.report|line.management(?: authority)?'
+  query_pattern: '(?i)manager.of.managers|(?:two|2|\d+)\s+managers|manager(?:ial)? layers?|direct.report|line.management(?: authority)?'
   terms: direct-report counts manager layers
   sources: [19_owner_confirmed_scope.txt]
   section_pattern: '^GOZEM TEAM GROWTH AND ROLE PERIODS$'
   support_pattern: 'does not establish direct-report counts, manager layers'
   retain_for_query: true
-- id: requested_french_head_role_interval
-  query_pattern: '(?is)(?=.*head of data)(?=.*(?:encore|actuel|toujours))'
-  terms: Head Data octobre mars
-  sources: [91_role_timeline.txt]
-  section_pattern: '^QUEL ETAIT LE POSTE DE BOLAJI CHAQUE ANNEE:$'
-  support_pattern: 'Head of Data chez Gozem \(octobre 2022 - mars 2025\)'
-  retain_for_query: true
 - id: leadership_operating_principles
-  query_pattern: '(?is)\A(?![^\n]*\b(?:one|single|seul)\b)(?=.*(?:leadership|management))(?=.*(?:principles|principes))'
+  query_pattern: '(?is)\A(?![^\n]*\b(?:one|single)\b)(?=.*(?:leadership|management))(?=.*(?:principles))'
   terms: metrics architecture budget adoption principles
   sources: [11_leadership_style.txt]
   section_pattern: '^THREE OPERATING PRINCIPLES:$'
   support_pattern: 'metrics before dashboards; architecture is the budget; adoption is the deliverable'
   retain_for_query: true
 - id: confirmed_team_stages
-  query_pattern: '(?i)(?:growth|croissance|developp).{0,180}(?:countries|pays)|(?:team|equipe).{0,100}\b(?:dates|limites|boundaries)\b'
+  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limites|boundaries)\b'
   terms: first data hire initial team grew Global Data Analyst
   sources: [19_owner_confirmed_scope.txt]
   section_pattern: '^GOZEM TEAM GROWTH AND ROLE PERIODS$'
   support_pattern: 'first data hire in 2019.*initial team grew to 4'
   retain_for_query: true
-- id: confirmed_team_stages_french
-  query_pattern: '(?is)(?=.*(?:croissance|equipe))(?=.*(?:pays|dates|limites))'
-  terms: première embauche data équipe initiale personnes
-  sources: [19_owner_confirmed_scope.txt]
-  section_pattern: '^FRENCH SUMMARY OF CONFIRMED TEAM STAGES$'
-  support_pattern: 'première embauche data en 2019.*initiale a atteint 4 personnes'
-  retain_for_query: true
 - id: human_language_proficiency
-  query_pattern: '(?is)\A(?:(?!.*\b(?:programming|programmation|coding)\b)|(?=.*\b(?:spoken|human|French|English|francais|anglais)\b))(?=.*(?:language|langue|francophone|anglophone))(?=.*(?:speak|spoken|parle|capabilit|proficien|fluen|couran|francophone|anglophone))'
+  query_pattern: '(?is)\A(?:(?!.*\b(?:programming|coding)\b)|(?=.*\b(?:spoken|human|French|English)\b))(?=.*(?:language|francophone|anglophone))(?=.*(?:speak|spoken|capabilit|proficien|fluen|francophone|anglophone))'
   terms: spoken languages native English French professional proficiency
   sources: [00_identity.txt]
   section_pattern: '^SPOKEN LANGUAGES:$'
   support_pattern: 'French \(native\) and English \(full professional proficiency\)'
   retain_for_query: true
 - id: current_head_role_interval
-  query_pattern: '(?is)(?=.*head of data)(?=.*(?:current|still|encore|actuel))'
+  query_pattern: '(?is)(?=.*head of data)(?=.*(?:current|still))'
   terms: Head Data Gozem employment timeline
   sources: [91_role_timeline.txt]
   section_pattern: '^EMPLOYMENT TIMELINE:$'
   support_pattern: 'Head of Data at Gozem: October 2022 - March 2025'
   retain_for_query: true
 - id: production_service_inventory
-  query_pattern: '(?is)\A(?=[^\n]*\b(?:which|what|list|name|other|quels|quelles|liste|autres)\b)(?=[^\n]*\b(?:services|technologies|tools|outils)\b)(?=.*\b(?:Bolaji|he|his|il|son|ses)\b)(?=.*(?:production|personal|operat|design|used|document|GCP|AWS|exploit|concu|utilis))'
+  query_pattern: '(?is)\A(?=[^\n]*\b(?:which|what|list|name|other)\b)(?=[^\n]*\b(?:services|technologies|tools)\b)(?=.*\b(?:Bolaji|he|his)\b)(?=.*(?:production|personal|operat|design|used|document|GCP|AWS))'
   terms: production personally designed operated services inventory BigQuery Airflow AWS
   sources: [21_production_service_inventory.txt]
   section_pattern: '^PRODUCTION SERVICE INVENTORY$'
   support_pattern: 'Service inventory: BigQuery, Apache Airflow, Dataform, Google Cloud Storage'
   retain_for_query: true
 - id: owner_confirmed_production_responsibility
-  query_pattern: '(?is)(?=.*(?:personal|personnel))(?=.*(?:production|AWS|EC2|S3|streaming|Pub/Sub|Dataflow|Kafka))'
+  query_pattern: '(?is)(?=.*(?:personal))(?=.*(?:production|AWS|EC2|S3|streaming|Pub/Sub|Dataflow|Kafka))'
   terms: personally production designed operated MongoDB CDC Pub/Sub Dataflow AWS EC2 S3 Kafka
   sources: [20_owner_confirmed_production_scope.txt]
   support_pattern: '(?is)Bolaji personally designed(?: and operated)? Pub/Sub and Dataflow.{0,160}production.*Bolaji personally designed and operated AWS EC2 in production'
   retain_for_query: true
 - id: budget_cloud_cost_evidence
-  query_pattern: '(?is)(?=.*(?:budget|investment|investissement))(?=.*(?:cloud|cost|cout))'
+  query_pattern: '(?is)(?=.*(?:budget|investment))(?=.*(?:cloud|cost))'
   terms: cloud cost FinOps BigQuery one quarter
   sources: [90_website_canon_llms_full.txt]
   section_pattern: '(?i)^Data platform modernization and FinOps transformation$'
   support_pattern: '42\.57%.*one quarter'
   retain_for_query: true
 - id: streaming_workload_measurement
-  query_pattern: '(?is)(?=.*(?:throughput|event volume|latency|availability|measurements|debit|latence|disponibilite))(?=.*(?:streaming|CDC|MongoDB|flux|event processing))'
+  query_pattern: '(?is)(?=.*(?:throughput|event volume|latency|availability|measurements))(?=.*(?:streaming|CDC|MongoDB|event processing))'
   terms: separate streaming workload averaged telemetry operational events
   sources: [90_website_canon_llms_full.txt]
   section_pattern: '(?i)^Workload and measurement scope$'
@@ -353,20 +351,20 @@ facets:
   retain_for_query: true
   sources: [90_website_canon_llms_full.txt, 13_gozem_internal_projects.txt]
 - id: ai_project_overview
-  query_pattern: (?i)(?:AI work|AI projects?|travaux en IA|projets? (?:en )?IA|LLM projects?)
+  query_pattern: '(?i)(?:AI work|AI projects?|LLM projects?)'
   terms: Gozem LLM invoice extraction support chatbot AI strategy RAG
   sources:
   - 02_last_role_gozem_data_director.txt
   - 13_gozem_internal_projects.txt
   - 90_website_canon_llms_full.txt
 - id: professional_credentials
-  query_pattern: (?i)\b(?:certifications?|certificats?|credentials?)\b
+  query_pattern: (?i)\b(?:certifications?|credentials?)\b
   terms: Google Cloud Professional Data Engineer McKinsey Forward Airflow certification
   sources:
   - 06_education.txt
   - 90_website_canon_llms_full.txt
 - id: requested_degree
-  query_pattern: (?i)\b(?:degree|degrees|diplome|diplomes|academic qualifications)\b
+  query_pattern: '(?i)\b(?:degree|degrees|academic qualifications)\b'
   terms: Master Science Statistics completed degree
   sources:
   - 06_education.txt
@@ -378,7 +376,7 @@ facets:
   - 05_skills_and_tools.txt
   - 90_website_canon_llms_full.txt
 - id: early_statistics
-  query_pattern: (?i)(?:before.{0,35}data science|avant.{0,35}data science|early career|statistician|statisticien)
+  query_pattern: '(?i)(?:before.{0,35}data science|early career|statistician)'
   terms: Statistician INStaD Pantagruel survey R
   sources:
   - 04_previous_roles_early.txt
@@ -393,7 +391,7 @@ facets:
   - 12_product_analytics.txt
   - 90_website_canon_llms_full.txt
 - id: team_scope
-  query_pattern: (?i)\b(?:team|headcount|organization|organisation|effectif|equipe)\b
+  query_pattern: '(?i)\b(?:team|headcount|organization|organisation)\b'
   terms: team size growth headcount professionals organization management
   sources:
   - 19_owner_confirmed_scope.txt
@@ -401,12 +399,12 @@ facets:
   - 13_gozem_internal_projects.txt
   - 90_website_canon_llms_full.txt
 - id: languages
-  query_pattern: (?i)\b(?:languages?|langues?|francophone|anglophone)\b
+  query_pattern: '(?i)\b(?:languages?|francophone|anglophone)\b'
   terms: spoken languages native professional proficiency
   sources:
   - 00_identity.txt
 - id: availability
-  query_pattern: (?i)\b(?:available|availability|location|remote|work arrangement|regions?|disponibilite|distance)\b
+  query_pattern: '(?i)\b(?:available|availability|location|remote|work arrangement|regions?|distance)\b'
   terms: location current availability remote work style consulting
   sources:
   - 00_identity.txt
@@ -439,7 +437,7 @@ facets:
   - 11_leadership_style.txt
   - 05_skills_and_tools.txt
 - id: artifacts
-  query_pattern: (?i)\b(?:public|artifacts?|repository|write.up|liens?|livrables?|udownloader)\b
+  query_pattern: '(?i)\b(?:public|artifacts?|repository|write.up|udownloader)\b'
   terms: public project article GitHub PyPI
   sources:
   - 10_apps_and_projects.txt
@@ -461,8 +459,7 @@ conflicts:
   - 01_career_overview.txt:40
   - 90_website_canon_llms_full.txt:320
   redact_pattern: (?im)^.*(?:\bNPS\b|Net Promoter Score).*$
-  answer_pattern: (?is)(?:\b(?:8|9|eight|nine|huit|neuf)\s*[- ]?(?:point|points)\b.{0,100}\b(?:NPS|net promoter)|\b(?:NPS|net
-    promoter).{0,100}\b(?:8|9|eight|nine|huit|neuf)\s*[- ]?(?:point|points)\b)
+  answer_pattern: '(?is)(?:\b(?:8|9|eight|nine)\s*[- ]?(?:point|points)\b.{0,100}\b(?:NPS|net promoter)|\b(?:NPS|net promoter).{0,100}\b(?:8|9|eight|nine)\s*[- ]?(?:point|points)\b)'
   superseded_summary: The NPS change differs between the curated career summaries (8 points, causal wording)
     and the website canon (approximately 9 points, observed association). The magnitude and attribution require
     owner confirmation.
@@ -470,7 +467,7 @@ conflicts:
   confirmation_source: 19_owner_confirmed_scope.txt
 - id: team_growth_baseline
   status: owner_confirmed
-  query_pattern: (?i)\b(?:team|headcount|staff|organization|organisation|equipe|effectif|growth|croissance)\b
+  query_pattern: '(?i)\b(?:team|headcount|staff|organization|organisation|growth)\b'
   label: team-growth baseline and period
   summary: 'Owner-confirmed November 19, 2026: first data hire in 2019; initial team grew to 4 during the Global
     Data Analyst era; 4 to 14+ during Head of Data, October 2022 to March 2025.'
@@ -478,8 +475,8 @@ conflicts:
   - 03_previous_role_gozem_gda.txt:48
   - 13_gozem_internal_projects.txt:77
   - 90_website_canon_llms_full.txt:194
-  redact_pattern: (?i)(?:from|de)\s+(?:0|zero|zéro|4|four|quatre)\s+(?:to|a|à)\s+(?:14|fourteen|quatorze)\+?
-  answer_pattern: (?i)(?:from|de)\s+(?:0|zero|zéro|4|four|quatre)\s+(?:to|a|à)\s+(?:14|fourteen|quatorze)\+?
+  redact_pattern: '(?i)(?:from)\s+(?:0|zero|4|four)\s+to\s+(?:14|fourteen)\+?'
+  answer_pattern: '(?i)(?:from)\s+(?:0|zero|4|four)\s+to\s+(?:14|fourteen)\+?'
   superseded_summary: First-hire foundation, the four-person analyst-era team, and Head of Data expansion are
     different periods. Some curated summaries use 0 to 14+ while the published Head of Data case uses 4 to
     14+. The role-specific growth baseline requires owner confirmation; the documented organization size of
@@ -488,16 +485,15 @@ conflicts:
   confirmation_source: 19_owner_confirmed_scope.txt
 - id: team_geography
   status: owner_confirmed
-  query_pattern: (?i)\b(?:countr\w*|geograph\w*|singapore|pays|locations|team|equipe)\b
+  query_pattern: '(?i)\b(?:countr\w*|geograph\w*|singapore|locations|team)\b'
   label: team-location count
   summary: 'Owner-confirmed November 19, 2026: five African operating markets; Singapore was headquarters only,
     not a team-member work location in this claim.'
   source_spans:
   - 11_leadership_style.txt:25
   - 90_website_canon_llms_full.txt:10
-  redact_pattern: (?i)(?:across|in|dans|répartis dans|distributed across)\s+(?:six|6)\s+(?:countries|pays)(?:\s+in
-    Sub-Saharan Africa)?
-  answer_pattern: (?i)(?:six|6)\s+(?:African countries|countries in Sub-Saharan Africa|pays d.Afrique)
+  redact_pattern: '(?i)(?:across|in|distributed across)\s+(?:six|6)\s+(?:countries)(?:\s+in Sub-Saharan Africa)?'
+  answer_pattern: '(?i)(?:six|6)\s+(?:African countries|countries in Sub-Saharan Africa)'
   superseded_summary: Five African operating markets and Singapore headquarters are documented. Whether Singapore
     was also a team-member work location requires owner confirmation. Operating countries, headquarters and
     staff locations must not be conflated.
@@ -623,55 +619,52 @@ required_limits:
   restore_with_limit:
     id: department_budget_authority_unestablished
     en: manager layers, direct-report counts and department budget authority
-    fr: les niveaux de management, le nombre de rapports directs et son autorite sur le budget du departement
   description: Give documented team-building experience separately from the unestablished manager layers or direct-report count requested by a vacancy. Do not import the vacancy's staffing into Bolaji's history.
   sources: [19_owner_confirmed_scope.txt, 11_leadership_style.txt]
-  query_pattern: '(?i)manager.of.managers|(?:two|2|deux|\d+)\s+managers|manager(?:ial)? layers?|direct.report|line.management(?: authority)?'
-  target_pattern: 'manager.layers?|manager.of.managers|direct.report|management layers|line.management|niveaux de management|rapports directs'
-  direct_support_pattern: '(?i)(?:Bolaji|he|il)\s+(?:directly\s+)?(?:managed|supervised|led)\s+(?P<count>\d+|one|two|three|un|deux|trois)\s+(?:managers|team leads)\b'
-  query_binding_pattern: '(?i)(?P<count>\d+|one|two|three|un|deux|trois)\s+(?:managers|team leads)\b'
+  query_pattern: '(?i)manager.of.managers|(?:two|2|\d+)\s+managers|manager(?:ial)? layers?|direct.report|line.management(?: authority)?'
+  target_pattern: 'manager.layers?|manager.of.managers|direct.report|management layers|line.management'
+  direct_support_pattern: '(?i)(?:Bolaji|he)\s+(?:directly\s+)?(?:managed|supervised|led)\s+(?P<count>\d+|one|two|three)\s+(?:managers|team leads)\b'
+  query_binding_pattern: '(?i)(?P<count>\d+|one|two|three)\s+(?:managers|team leads)\b'
   direct_support_bindings: [count]
-  direct_support_exclude_pattern: '(?i)training|users|utilisateurs|adoption|stakeholders|vacancy|requires|fictional|hypothetical'
+  direct_support_exclude_pattern: '(?i)training|users|adoption|stakeholders|vacancy|requires|fictional|hypothetical'
   restore_limit:
     en: manager layers and direct-report counts
-    fr: les niveaux de management et le nombre de rapports directs
 - id: self_service_measurement_period_unknown
   scope_id: self_service_adoption
   restore_sources: [13_gozem_internal_projects.txt]
   restore_section_pattern: '(?i)^SELF-SERVICE NO-CODE DATA EXPLORATION PLATFORM'
-  restore_support_pattern: '(?i)La periode precise de mesure et la methode de comparaison ne sont pas documentees dans ce dossier'
+  restore_support_pattern: '(?i)measurement period, and comparison method are undocumented'
   restore_limit:
     en: measurement period
-    fr: la periode de mesure
-  query_pattern: (?i)(?:measurement (?:period|interval|window)|time period|over what period|periode (?:connue|de
-    mesure)|mesurees sur une periode)
-  target_pattern: (?:period|interval|window|periode|fenetre)
+  query_pattern: '(?i)(?:measurement (?:period|interval|window)|time period|over what period)'
+  target_pattern: '(?:period|interval|window)'
 - id: self_service_comparison_method_unknown
   scope_id: self_service_adoption
   restore_sources: [13_gozem_internal_projects.txt]
   restore_section_pattern: '(?i)^SELF-SERVICE NO-CODE DATA EXPLORATION PLATFORM'
-  restore_support_pattern: '(?i)La periode precise de mesure et la methode de comparaison ne sont pas documentees dans ce dossier'
+  restore_support_pattern: '(?i)measurement period, and comparison method are undocumented'
   restore_limit:
     en: comparison method
-    fr: la methode de comparaison
-  query_pattern: (?i)(?:comparison (?:method|methodology)|methode de comparaison|measurement method)
-  target_pattern: (?:method|comparison|methode|comparaison|methodologie)
+  query_pattern: '(?i)(?:comparison (?:method|methodology)|measurement method)'
+  target_pattern: '(?:method|comparison)'
 - id: on_call_willingness_unknown
+  description: Interest in hands-on work or an individual-contributor role does not establish willingness to take on-call duties. Keep that requested willingness explicitly unconfirmed without inferring refusal.
+  restore_limit:
+    en: on-call willingness
   sources:
   - 00_identity.txt
   - 16_current_status.txt
-  query_pattern: (?i)\bon.call\b
-  target_pattern: on.call|production support
+  query_pattern: '(?i)\bon.call\b'
+  target_pattern: 'on.call|production support'
 - id: production_on_call_scope_unknown
   description: Personal production design and operation do not establish on-call responsibility. Retain the retrieved record's explicit limitation without inferring willingness, refusal, rotation, response times or an uptime guarantee.
   sources: [20_owner_confirmed_production_scope.txt, 21_production_service_inventory.txt]
   support_pattern: '(?i)(?:does not|do not)[^.\n]{0,260}establish on.call responsibility'
   query_pattern: '(?i)\bon.call\b'
   target_pattern: on.call
-  explicit_record_boundary_pattern: '(?i)evidence|record|documentation|documented|dossier|documente'
+  explicit_record_boundary_pattern: '(?i)evidence|record|documentation|documented'
   restore_limit:
     en: on-call responsibility
-    fr: les responsabilités d'astreinte
 - id: department_budget_authority_unestablished
   description: Keep the retrieved owner-confirmed budget-authority limit alongside relevant leadership evidence when the request asks for a department or transformation budget. Cost savings and hiring business cases do not establish budget ownership.
   sources:
@@ -684,30 +677,28 @@ required_limits:
   - 19_owner_confirmed_scope.txt
   restore_section_pattern: ^GOZEM TEAM GROWTH AND ROLE PERIODS$
   restore_support_pattern: This\ confirmation\ does\ not\ establish\ direct\-report\ counts,\ manager\ layers,\ department\ budget\ authority,\ or\ the\ precise\ dates\ of\ all\ 12\ hires\.
-  query_pattern: (?i)\b(?:(?:constrained(?:\s+transformation)?|transformation|department|operating|multi.year)\s+budget|budget\s+(?:authority|ownership|approval)|budget\s+(?:contraint|departemental|de transformation))\b
-  target_pattern: budget|budgetaire
+  query_pattern: '(?i)\b(?:(?:constrained(?:\s+transformation)?|transformation|department|operating|multi.year)\s+budget|budget\s+(?:authority|ownership|approval))\b'
+  target_pattern: 'budget'
   direct_support_pattern: (?i)^\s*Bolaji\s+(?:(?:personally|directly)\s+)?(?:(?:owned|approved|held|was accountable for)\s+(?:(?:the|his|a)\s+)?(?:department|operating|transformation)\s+budget(?:\s+authority)?|(?:has|had)\s+(?:(?:the|his|a)\s+)?(?:department|operating|transformation)\s+budget\s+authority)\s*$
   direct_support_exclude_pattern: (?i)\b(?:if|unless|whether|assuming|suppose|might|would|could|hypothetical|vacancy|fictional|another|colleague)\b
   restore_limit:
     en: department budget authority
-    fr: son autorite sur le budget du departement
 - id: clinical_domain_not_established
   description: Preserve documented leadership examples while distinguishing whether retrieved evidence establishes clinical-domain leadership. This boundary concerns the evidence, not an assertion of absent capability or experience.
-  direct_support_pattern: '(?i)(?:Bolaji|he|il).{0,40}(?:led|directed|managed|dirige).{0,60}(?:clinical|healthcare|public.health)'
+  direct_support_pattern: '(?i)(?:Bolaji|he).{0,40}(?:led|directed|managed).{0,60}(?:clinical|healthcare|public.health)'
   restore_limit:
     en: clinical-domain leadership
-    fr: des responsabilités de direction dans le domaine clinique
   sources:
   - 11_leadership_style.txt
   - 19_owner_confirmed_scope.txt
   - 90_website_canon_llms_full.txt
   query_pattern: (?i)\b(?:clinical|healthcare|public.health)\b
-  target_pattern: clinical|clinique|healthcare|public.health
+  target_pattern: 'clinical|healthcare|public.health'
 required_identity:
 - scope_id: self_service_adoption
   name: Metabase
-  query_pattern: (?i)(?:self.service|routine|query|requet|exploration|manager|adoption)
-  answer_pattern: (?i)(?:12|douze|halv|moiti|self.service|libre.service|requet|query)
+  query_pattern: '(?i)(?:self.service|routine|query|exploration|manager|adoption)'
+  answer_pattern: '(?i)(?:12|halv|self.service|query)'
 - sources:
   - 90_website_canon_llms_full.txt
   - 13_gozem_internal_projects.txt
@@ -720,8 +711,8 @@ required_details:
   description: A broad request for personally delivered streaming technologies, including a mixed AWS and streaming list, must preserve the retrieved Pub/Sub and Dataflow implementation. Do not substitute an AWS-only answer or omit the streaming part.
   sources: [20_owner_confirmed_production_scope.txt]
   support_pattern: 'At Gozem, Bolaji personally designed and operated Pub/Sub and Dataflow in production for the MongoDB CDC pipeline'
-  query_pattern: '(?is)\A(?=[^\n]*(?:which|what|list|quels|quelles))(?=[^\n]*(?:streaming technologies|streaming services|technologies de streaming))(?=[^\n]*(?:personal|designed|operated|personnel|concu|exploit))'
-  query_exclude_pattern: '(?is)\A[^\n]*\b(?:other|additional|besides|except|excluding|autres)\b|\A[^\n]*\b(?:only|uniquement)\s+(?:Kafka|Spark|NiFi|Lakeflow|AWS|Pub/Sub|Dataflow)\b'
+  query_pattern: '(?is)\A(?=[^\n]*(?:which|what|list))(?=[^\n]*(?:streaming technologies|streaming services))(?=[^\n]*(?:personal|designed|operated))'
+  query_exclude_pattern: '(?is)\A[^\n]*\b(?:other|additional|besides|except|excluding)\b|\A[^\n]*\b(?:only)\s+(?:Kafka|Spark|NiFi|Lakeflow|AWS|Pub/Sub|Dataflow)\b'
   false_unknown_pattern: '(?i)I don.t have enough verified information'
   false_unknown_exclude_pattern: '(?i)\b(?:if|unless|hypothetical|suppose|incorrect|false|wrong|not true)\b|["«»]'
   answer_pattern: '(?is)(?=.*Pub/Sub)(?=.*Dataflow)(?=.*MongoDB)(?=.*Gozem)'
@@ -738,7 +729,7 @@ required_details:
   query_pattern: '(?is)(?=.*(?:metrics?|definitions?|reporting))(?=.*(?:governance|quality|access|safeguards))(?=.*(?:people|users?|changed|outcomes?))'
   query_exclude_pattern: '(?is)\A(?=[^\n]*(?:Data Hub|observability|Head of Data))(?![^\n]*(?:enterprise metrics|MCP|Data Director))'
   answer_activation_pattern: '(?i)enterprise metrics|MCP(?:.enabled)? BigQuery|standardized metric definitions with BigQuery and Dataform|I don.t have enough verified information'
-  answer_pattern: '(?i)single source of truth|source unique de verite'
+  answer_pattern: '(?i)single source of truth'
   restore_quote:
     language: en
     label: Governance outcome
@@ -769,36 +760,31 @@ required_details:
   support_pattern: 'Project page: https://www\.bolablg\.com/projects/dataform-modeling-lab/(?=$|[\s)\]"»]|[.,;](?=$|[\s)\]"»]))'
   topic_pattern: '(?i)\bDataform\b'
   query_exclude_pattern: '(?is)^(?!.*\bDataform\b).*\bdbt\b'
-  query_pattern: '(?i)(?:public|article|repository|\brepo\b|inspect|link|lien|documentation)'
+  query_pattern: '(?i)(?:public|article|repository|\brepo\b|inspect|link|documentation)'
   answer_pattern: '(?i)https://www\.bolablg\.com/projects/dataform-modeling-lab/(?=$|[\s)\]"»]|[.,;](?=$|[\s)\]"»]))'
   restore_quotes:
     en:
       language: en
       label: Public project reference
       pattern: 'https://www\.bolablg\.com/projects/dataform-modeling-lab/(?=$|[\s)\]"»]|[.,;](?=$|[\s)\]"»]))'
-    fr:
-      language: fr
-      label: Référence publique du projet
-      section_label: Documentation du projet
-      pattern: 'https://www\.bolablg\.com/projects/dataform-modeling-lab/(?=$|[\s)\]"»]|[.,;](?=$|[\s)\]"»]))'
 - id: platform_definition_adoption_scope_missing
   description: A platform definition should include the retrieved adoption bound and the mixed population it describes. Preserve the documented scope and period; do not turn the bound into an exact number, employee-only count, or current active-user metric.
   sources: [10_apps_and_projects.txt, 13_gozem_internal_projects.txt]
   section_pattern: '(?i)^GOZEM DATA HUB'
   support_pattern: 'over 700 people'
-  query_pattern: '(?i)(?:what(?: is|\x27s)|define|describe|qu.est.ce\s+que|c.est quoi|presente|decris)\s+(?:(?:the|le|la)\s+)?(?:Gozem\s+)?Data\s+Hub\b'
-  answer_pattern: '(?i)(?:700\s*\+|(?:over|more than|plus de)\s+700)\s+(?:(?:internal and external|internes et externes)\s+)?(?:people|stakeholders|personnes|parties prenantes|utilisateurs)'
-  answer_clause_pattern: '(?i)(?:700\s*\+|(?:over|more than|plus de)\s+700)\s+(?:(?:internal and external|internes et externes)\s+)?(?:people|stakeholders|personnes|parties prenantes|utilisateurs)'
-  answer_clause_exclude_pattern: '(?i)\b(?:active|actif\w*)\b|\b(?:all(?: of whom)?|only|exclusively)\s+(?:(?:are|were)\s+)?(?:(?:company|internal)\s+)?(?:employees|staff|partners|field agents)\b|\b(?:employees|staff|partners|field agents)\s+only\b|\buniquement\s+(?:des\s+)?(?:employe\w*|partenaires|agents)\b'
+  query_pattern: '(?i)(?:what(?: is|\x27s)|define|describe)\s+(?:(?:the)\s+)?(?:Gozem\s+)?Data\s+Hub\b'
+  answer_pattern: '(?i)(?:700\s*\+|(?:over|more than)\s+700)\s+(?:(?:internal and external)\s+)?(?:people|stakeholders)'
+  answer_clause_pattern: '(?i)(?:700\s*\+|(?:over|more than)\s+700)\s+(?:(?:internal and external)\s+)?(?:people|stakeholders)'
+  answer_clause_exclude_pattern: '(?i)\b(?:active)\b|\b(?:all(?: of whom)?|only|exclusively)\s+(?:(?:are|were)\s+)?(?:(?:company|internal)\s+)?(?:employees|staff|partners|field agents)\b|\b(?:employees|staff|partners|field agents)\s+only\b'
 - id: operating_model_data_function_scope_missing
   description: The retrieved record documents one operating model for the data function. Every affirmative operating-model claim must preserve that scope, rather than imply company-wide organizational models. An appended scoped quotation cannot repair an earlier broader assertion.
   sources: [90_website_canon_llms_full.txt]
   section_pattern: '^Scaling the data organization for multi-country growth$'
   support_pattern: 'designed the operating model for the data function across Analytics, Data Engineering, and Data Science'
   query_pattern: '(?s).*'
-  claim_subject_pattern: '(?i)\b(?:Bolaji|he|his|il|son|ses)\b'
-  claim_pattern: '(?i)(?:(?:for|within)\s+the\s+data function,?\s+(?:\w+\s+){0,12}?)?(?:(?:company.wide|enterprise.wide|organization.wide|organization|whole.company)\s+)?(?:(?:multiple|several|many|numerous|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)(?:\s+(?:distinct|different|separate))?\s+)?\boperating models?\b(?:,[ \t]*role charters,[ \t]*and[ \t]+competency frameworks)?(?:\s+(?:for|of)\s+the\s+data function)?'
-  answer_pattern: '(?is)\A(?!.*(?:company.wide|enterprise.wide|organization.wide|whole company))(?!.*\b(?:multiple|several|many|numerous|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)(?:\s+(?:distinct|different|separate))?\s+operating models\b)(?=.*(?:operating models?(?:,[ \t]*role charters,[ \t]*and[ \t]+competency frameworks)?\s+(?:for|of)\s+the\s+data function|(?:for|within)\s+the\s+data function[^.!?;\n]{0,100}operating models?\b))'
+  claim_subject_pattern: '(?i)\b(?:Bolaji|he|his)\b'
+  claim_pattern: '(?i)(?:(?:(?:company.wide|enterprise.wide|organization.wide|whole.company)\s+)?(?:the\s+)?data function[\x27’]s\s+(?:(?:company.wide|enterprise.wide|organization.wide|whole.company)\s+)?operating model\b|(?:(?:for|within)\s+the\s+data function,?\s+(?:\w+\s+){0,12}?)?(?:(?:company.wide|enterprise.wide|organization.wide|organization|whole.company)\s+)?(?:(?:multiple|several|many|numerous|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)(?:\s+(?:distinct|different|separate))?\s+)?\boperating models?\b(?:,[ \t]*role charters,[ \t]*and[ \t]+competency frameworks)?(?:(?:,?\s+(?:specifically|solely|exclusively|only))?\s+(?:for|of)\s+the\s+data function)?)(?:\s+(?:for|across|throughout)\s+(?:the\s+)?(?:(?:whole|entire)\s+)?(?:company|organization|enterprise))?'
+  answer_pattern: '(?is)\A(?!.*(?:for|across|throughout)\s+(?:the\s+)?(?:(?:whole|entire)\s+)?(?:company|organization|enterprise))(?!.*(?:company.wide|enterprise.wide|organization.wide|whole company))(?!.*\b(?:multiple|several|many|numerous|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)(?:\s+(?:distinct|different|separate))?\s+operating models\b)(?=.*(?:operating models?(?:,[ \t]*role charters,[ \t]*and[ \t]+competency frameworks)?(?:,?\s+(?:specifically|solely|exclusively|only))?\s+(?:for|of)\s+the\s+data function|(?:for|within)\s+the\s+data function[^.!?;\n]{0,100}operating models?\b|data function[\x27’]s\s+operating model\b))'
   restore_quote:
     language: en
     label: Data-function responsibility
@@ -808,40 +794,30 @@ required_details:
   sources: [11_leadership_style.txt]
   section_pattern: '^THREE OPERATING PRINCIPLES:$'
   support_pattern: 'metrics before dashboards; architecture is the budget; adoption is the deliverable'
-  query_pattern: '(?is)\A(?![^\n]*\b(?:one|single|seul)\b)(?=.*(?:leadership|management))(?=.*(?:principles|principes))'
-  answer_pattern: '(?is)(?=.*(?:metrics before dashboards|metriques avant les tableaux de bord))(?=.*(?:architecture is the budget|architecture est le budget))(?=.*(?:adoption is the deliverable|adoption est le livrable))'
+  query_pattern: '(?is)\A(?![^\n]*\b(?:one|single)\b)(?=.*(?:leadership|management))(?=.*(?:principles))'
+  answer_pattern: '(?is)(?=.*(?:metrics before dashboards))(?=.*(?:architecture is the budget))(?=.*(?:adoption is the deliverable))'
   restore_quotes:
     en:
       language: en
       label: Named operating principles
       pattern: 'metrics before dashboards; architecture is the budget; adoption is the deliverable\.'
-    fr:
-      language: fr
-      label: Principes opérationnels
-      section_label: Trois principes opérationnels
-      pattern: 'les metriques avant les tableaux de bord ; l\x27architecture est le budget ; l\x27adoption est le livrable\.'
 - id: requested_self_service_query_reduction_missing
   description: Retain the halving of routine query volume addressed to the central data team, not a general company-query reduction or confirmed training outcome.
   scope_id: self_service_adoption
   sources: [13_gozem_internal_projects.txt]
   section_pattern: '(?i)^SELF-SERVICE NO-CODE DATA EXPLORATION PLATFORM'
-  query_pattern: '(?i)(?:self.service|routine quer|requete|requetes|Metabase|moitie|query load)'
-  answer_pattern: '(?is)(?:halv\w* routine query volume (?:on|addressed to) the central data team|routine query volume (?:on|addressed to) the central data team [^.!?\n]{0,30}(?:halv\w*|half)|divise par deux le volume des requetes courantes adressees a l\x27equipe data centrale)'
+  query_pattern: '(?i)(?:self.service|routine quer|Metabase|query load)'
+  answer_pattern: '(?is)(?:halv\w* routine query volume (?:on|addressed to) the central data team|routine query volume (?:on|addressed to) the central data team [^.!?\n]{0,30}(?:halv\w*|half))'
   restore_quotes:
     en:
       language: en
       label: Routine query workload
       pattern: '(?<=- Outcome: )adoption reached 12\+ active manager users, halving routine query volume on the central data team\.'
-    fr:
-      language: fr
-      label: Charge des requêtes courantes
-      section_label: Exploration Metabase en libre-service
-      pattern: 'L\x27adoption de Metabase a atteint plus de 12 utilisateurs managers actifs et a divisé par deux le volume des requêtes courantes adressées à l\x27équipe data centrale\.'
 - id: requested_ec2_project_binding_missing
   description: Bind the confirmed EC2 production responsibility to Gozem Data Hub locally. This establishes no S3 employer or project.
   sources: [20_owner_confirmed_production_scope.txt]
   support_pattern: 'For the Gozem Data Hub, Bolaji personally designed and operated AWS EC2 in production'
-  query_pattern: '(?is)\A(?=[^\n]*AWS)(?=[^\n]*(?:personal|personnel))(?=[^\n]*(?:services|technologies|EC2))'
+  query_pattern: '(?is)\A(?=[^\n]*AWS)(?=[^\n]*(?:personal))(?=[^\n]*(?:services|technologies|EC2))'
   answer_pattern: '(?i)(?:For the Gozem Data Hub, Bolaji personally designed and operated AWS EC2 in production|(?:Bolaji|he)\s+(?:has\s+)?personally\s+(?:designed\s+and\s+operated|operated\s+and\s+designed)\s+(?:AWS\s+)?EC2\s+in production\s+for\s+(?:the\s+)?Gozem Data Hub|(?:Bolaji|he)\s+(?:has\s+)?personally\s+designed and operated\s+(?:the following\s+)?production AWS services:\s*(?:AWS\s+)?EC2\s+for\s+(?:the\s+)?Gozem Data Hub\b)'
   restore_quote:
     language: en
@@ -852,7 +828,7 @@ required_details:
   sources: [21_production_service_inventory.txt]
   section_pattern: '^PRODUCTION SERVICE INVENTORY$'
   support_pattern: 'Service inventory: BigQuery, Apache Airflow, Dataform, Google Cloud Storage'
-  query_pattern: '(?is)\A(?![^\n]*\b(?:other|others|additional|autres)\b)(?!.*\b(?:AWS|GCP|Google Cloud|streaming)\b)(?=[^\n]*\b(?:which|what|list|quels|quelles|liste)\b)(?=[^\n]*\b(?:services|technologies)\b)(?=.*production)(?=.*(?:personal|personnel|designed|operated|concu|exploit))'
+  query_pattern: '(?is)\A(?![^\n]*\b(?:other|others|additional)\b)(?!.*\b(?:AWS|GCP|Google Cloud|streaming)\b)(?=[^\n]*\b(?:which|what|list)\b)(?=[^\n]*\b(?:services|technologies)\b)(?=.*production)(?=.*(?:personal|designed|operated))'
   answer_pattern: '(?is)(?=.*\bBigQuery\b)(?=.*\b(?:Google Cloud Storage|Cloud Storage|GCS)\b)(?=.*\bDataform\b)(?=.*\bAirflow\b)(?=.*\bPub/Sub\b)(?=.*\bDataflow\b)(?=.*\bCloud Run\b)(?=.*\bCloud Functions\b)(?=.*\bVertex AI\b)(?=.*\bArtifact Registry\b)(?=.*\bCloud Logging\b)(?=.*\bCloud Build\b)(?=.*\bEC2\b)(?=.*\bS3\b)'
   restore_quote:
     language: en
@@ -863,8 +839,8 @@ required_details:
   sources: [90_website_canon_llms_full.txt]
   section_pattern: '(?i)^Workload and measurement scope$'
   support_pattern: 'batch workloads averaged approximately 5 TB of daily upserts'
-  query_pattern: '(?is)\A(?=[^\n]*(?:systems|workloads|systemes|charges))(?=[^\n]*(?:throughput|measurements|event volume|debit|mesures|volume))(?![^\n]*(?:only|uniquement))(?:(?=[^\n]*\b(?:batch|lot)\b)(?=[^\n]*\b(?:streaming|flux)\b)|(?![^\n]*\b(?:streaming|CDC|MongoDB|batch|flux|lot)\b))'
-  answer_pattern: '(?is)(?=.*(?:approximate\w*|about|around|environ))(?=.*5\s*(?:TB|To))(?=.*(?:day|daily|jour))(?=.*(?:batch|lot))(?=.*(?:upsert|mise a jour|insert))'
+  query_pattern: '(?is)\A(?=[^\n]*(?:systems|workloads))(?=[^\n]*(?:throughput|measurements|event volume|volume))(?![^\n]*(?:only))(?:(?=[^\n]*\b(?:batch)\b)(?=[^\n]*\b(?:streaming)\b)|(?![^\n]*\b(?:streaming|CDC|MongoDB|batch)\b))'
+  answer_pattern: '(?is)(?=.*(?:approximate\w*|about|around))(?=.*5\s*(?:TB|To))(?=.*(?:day|daily))(?=.*(?:batch))(?=.*(?:upsert|insert))'
   restore_quote:
     language: en
     label: Separate batch workload measurement
@@ -879,24 +855,16 @@ required_details:
   activation_negation_prefix_pattern: '(?i)(?:without|(?:did|does|has|have|had)\s+not\s+(?:use|used|design|operate|deploy)|(?:doesn\x27t|didn\x27t)\s+use|never\s+(?:used|operated|designed))\s+$'
   answer_match_required_pattern: '(?i)\bGozem\b'
   answer_clause_exclude_pattern: '(?i)\b(?:not|never|unknown|unverified|unrelated|undocumented|no evidence)\b'
-  answer_clause_pattern: |-
-    (?ix)
-    (?:
-    (?:At\s+Gozem,?\s+)?
-    \b(?:Bolaji|he)\s+(?:has\s+)?(?:personally\s+)?
-    (?:designed|operated|built|implemented|used|designs|operates|uses)\s+
-    (?:(?:production|services?|components?|including|the|and|operated|using)\s+){0,6}
-    (?:(?:Google\s+Cloud|Google)\s+)?(?:Pub/Sub|Dataflow)(?:\s*(?:,|and|et)\s*(?:(?:Google\s+Cloud|Google)\s+)?(?:Pub/Sub|Dataflow))*
-    (?:\s+in\s+production)?(?:\s+at\s+Gozem,?)?\s+for\s+(?:(?:the|a)\s+)?
-    (?:Gozem(?:\x27s)?\s+)?MongoDB\s+(?:CDC|change\s+data\s+capture)(?:\s+pipeline)?(?:\s+at\s+Gozem)?\b
-    |
-    (?:Chez\s+Gozem,?\s+)?
-    \b(?:Bolaji|il)\s+a\s+(?:personnellement\s+)?
-    (?:concu|exploite|construit|implemente|utilise)(?:\s+et\s+exploite)?\s+
-    (?:(?:Google\s+Cloud|Google)\s+)?(?:Pub/Sub|Dataflow)(?:\s*(?:,|et)\s*(?:(?:Google\s+Cloud|Google)\s+)?(?:Pub/Sub|Dataflow))*
-    (?:\s+en\s+production)?(?:\s+chez\s+Gozem,?)?\s+pour\s+(?:(?:le|un)\s+)?
-    (?:pipeline\s+)?(?:MongoDB\s+CDC|CDC\s+MongoDB)(?:\s+(?:chez|de)\s+Gozem)?\b
-    )
+  answer_clause_pattern: '(?ix)
+(?:
+(?:At\s+Gozem,?\s+)?
+\b(?:Bolaji|he)\s+(?:has\s+)?(?:personally\s+)?
+(?:designed|operated|built|implemented|used|designs|operates|uses)\s+
+(?:(?:production|services?|components?|including|the|and|operated|using)\s+){0,6}
+(?:(?:Google\s+Cloud|Google)\s+)?(?:Pub/Sub|Dataflow)(?:\s*(?:,|and)\s*(?:(?:Google\s+Cloud|Google)\s+)?(?:Pub/Sub|Dataflow))*
+(?:\s+in\s+production)?(?:\s+at\s+Gozem,?)?\s+for\s+(?:(?:the|a)\s+)?
+(?:Gozem(?:\x27s)?\s+)?MongoDB\s+(?:CDC|change\s+data\s+capture)(?:\s+pipeline)?(?:\s+at\s+Gozem)?\b
+)'
   restore_quote:
     language: en
     label: Named production implementation
@@ -906,43 +874,32 @@ required_details:
   sources: [00_identity.txt]
   section_pattern: '^SPOKEN LANGUAGES:$'
   support_pattern: 'French \(native\) and English \(full professional proficiency\)'
-  query_pattern: '(?is)\A(?:(?!.*\b(?:programming|programmation|coding)\b)|(?=.*\b(?:spoken|human|French|English|francais|anglais)\b))(?=.*(?:language|langue|francophone|anglophone))(?=.*(?:speak|spoken|parle|capabilit|proficien|fluen|couran|francophone|anglophone))'
-  answer_pattern: '(?is)(?=.*(?:French|francais|francaise).{0,30}(?:native|maternel))(?=.*(?:English|anglais).{0,40}(?:full professional|professionnel))'
+  query_pattern: '(?is)\A(?:(?!.*\b(?:programming|coding)\b)|(?=.*\b(?:spoken|human|French|English)\b))(?=.*(?:language|francophone|anglophone))(?=.*(?:speak|spoken|capabilit|proficien|fluen|francophone|anglophone))'
+  answer_pattern: '(?is)(?=.*(?:French).{0,30}(?:native))(?=.*(?:English).{0,40}(?:full professional))'
   restore_quotes:
     en:
       language: en
       label: Documented spoken languages
       pattern: 'French \(native\) and English \(full professional proficiency\)\.'
-    fr:
-      language: fr
-      label: Langues documentées
-      section_label: Langues parlées
-      pattern: 'le francais \(langue maternelle\) et l\x27anglais \(competence professionnelle complete\)\.'
 - id: requested_current_head_role_interval_missing
   description: A current Head of Data question should preserve the named role's own end date from the retrieved employment table, without deriving it from a subsequent role.
   sources: [91_role_timeline.txt]
   section_pattern: '^EMPLOYMENT TIMELINE:$'
   support_pattern: 'Head of Data at Gozem: October 2022 - March 2025'
-  query_pattern: '(?is)(?=.*head of data)(?=.*(?:current|still|encore|actuel))'
-  answer_pattern: '(?i)Head of Data[^.!?\n]{0,100}(?:March 2025|mars 2025)'
+  query_pattern: '(?is)(?=.*head of data)(?=.*(?:current|still))'
+  answer_pattern: '(?i)Head of Data[^.!?\n]{0,100}(?:March 2025)'
   restore_quotes:
     en:
       language: en
       label: Head of Data role interval
       pattern: 'Head of Data at Gozem: October 2022 - March 2025 \(Oct 2022 - Mar 2025\)'
-    fr:
-      language: fr
-      label: Période historique du poste
-      section_pattern: '^QUEL ETAIT LE POSTE DE BOLAJI CHAQUE ANNEE:$'
-      section_label: Historique des postes
-      pattern: 'En 2023, Bolaji etait Head of Data chez Gozem \(octobre 2022 - mars 2025\)\.'
 - id: requested_AI_implementation_progress_missing
   description: Preserve the retrieved count and its implementation-stage status when the question asks about the prioritized initiatives. Advancing into implementation does not establish completed delivery or a measured return.
   sources: [90_website_canon_llms_full.txt]
   section_pattern: '(?i)^AI strategy & investment portfolio$'
   support_pattern: 'advancing 6 high-priority initiatives into implementation'
-  query_pattern: '(?is)(?=.*(?:AI strategy|strategie IA|priorit|vendor|fournisseur))(?=.*(?:six|6|implementation|progress))'
-  answer_pattern: '(?is)(?=.*(?:six|6))(?=.*(?:into implementation|implementation|en cours de mise en oeuvre))'
+  query_pattern: '(?is)(?=.*(?:AI strategy|priorit|vendor))(?=.*(?:six|6|implementation|progress))'
+  answer_pattern: '(?is)(?=.*(?:six|6))(?=.*(?:into implementation|implementation))'
   restore_quote:
     language: en
     label: Implementation progress
@@ -955,9 +912,9 @@ required_details:
   claim_pattern: '(?i)cloud migration|migrat\w*[^.!?\n]{0,100}?(?:10\+?\s*TB|over\s+10\s*TB|10\s*TB\s+plus)|50\+? scheduled ETL'
   governing_role_pattern: '(?i)Global Data Analyst|Data Director|Head of Data'
   topic_intro_pattern: '(?i)\s*(?:Regarding|As for)\s+(?:the\s+)?(?:Google\s+)?cloud migration'
-  role_prefix_pattern: '(?i)(?:as(?: a| the)?|during(?: his| the)?(?: earlier| former| previous)?|in his(?: earlier| former| previous)?|en tant que|pendant(?: son)?)\s+$'
+  role_prefix_pattern: '(?i)(?:as(?: a| the)?|during(?: his| the)?(?: earlier| former| previous)?|in his(?: earlier| former| previous)?)\s+$'
   role_heading_pattern: '(?i)^\s*(?:Global Data Analyst|Data Director|Head of Data)(?:\s+at Gozem|\s+role|\s*\([^)]*\))*\s*:?\s*$'
-  role_postfix_bridge_pattern: '(?ix)\s*(?:pipelines)?(?:\s+(?:within|in)\s+(?:a|one|single|\d+)(?:\s+(?:single|calendar|fiscal))?\s+(?:quarter|month|year|week)s?)?(?:\s+without\s+(?:operational\s+)?interruption)?(?:\s+while\s+(?:establishing|designing|building|operating)\s+(?:(?:a|the)\s+)?(?:\d+\+?\s+)?(?:scheduled\s+)?(?:ETL|data)\s+pipelines)?\s+(?:as(?:\s+(?:a|the))?|during\s+his(?:\s+role\s+as)?|en\s+tant\s+que)\s+'
+  role_postfix_bridge_pattern: '(?ix)\s*(?:pipelines)?(?:\s+(?:within|in)\s+(?:a|one|single|\d+)(?:\s+(?:single|calendar|fiscal))?\s+(?:quarter|month|year|week)s?)?(?:\s+without\s+(?:operational\s+)?interruption)?(?:\s+while\s+(?:establishing|designing|building|operating)\s+(?:(?:a|the)\s+)?(?:\d+\+?\s+)?(?:scheduled\s+)?(?:ETL|data)\s+pipelines)?\s+(?:as(?:\s+(?:a|the))?|during\s+his(?:\s+role\s+as)?)\s+'
   role_postfix_tail_pattern: '(?i)\s*(?:role)?(?:\s+at\s+Gozem)?\s*'
   restore_quote:
     language: en
@@ -968,28 +925,22 @@ required_details:
   description: Preserve the initial team reaching its documented size separately from the later expansion; do not omit that requested stage or infer a zero baseline.
   sources: [19_owner_confirmed_scope.txt, 11_leadership_style.txt]
   support_pattern: 'initial team grew to 4'
-  query_pattern: '(?i)(?:growth|croissance|developp).{0,180}(?:countries|pays)|(?:team|equipe).{0,100}\b(?:dates|limites|boundaries)\b'
-  answer_pattern: '(?i)(?:initial|premiere|d.abord|Global Data Analyst).{0,100}(?:to|a|jusqu.a|attein\w*)\s+(?:4|quatre)|(?:to|a|jusqu.a|attein\w*)\s+(?:4|quatre).{0,100}(?:initial|premiere|Global Data Analyst)'
+  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limites|boundaries)\b'
+  answer_pattern: '(?i)(?:initial|Global Data Analyst).{0,100}to\s+(?:4)|to\s+(?:4).{0,100}(?:initial|Global Data Analyst)'
   restore_quotes:
     en:
       language: en
       section_pattern: '^GOZEM TEAM GROWTH AND ROLE PERIODS$'
       label: Confirmed team stages
       pattern: 'Bolaji was the first data hire in 2019\. The initial team grew to 4 during the Global Data Analyst era \(November 2019 - September 2022\)\.'
-    fr:
-      language: fr
-      section_pattern: '^FRENCH SUMMARY OF CONFIRMED TEAM STAGES$'
-      label: Étapes confirmées de l'équipe
-      section_label: Chronologie confirmée de l'équipe
-      pattern: 'Bolaji a été la première embauche data en 2019\. L\x27équipe initiale a atteint 4 personnes pendant le mandat Global Data Analyst \(novembre 2019 - septembre 2022\)\.'
 - id: requested_streaming_workload_average_missing
   description: Include the retrieved average event count for the separate streaming workload when the request asks about measurements across the systems. Its population is distinct from an individual CDC pipeline, throughput ceiling or latency guarantee.
   scope_id: streaming_workload_volume
   sources: [90_website_canon_llms_full.txt]
-  query_pattern: '(?i)throughput|event volume|latency|availability|debit|volume|latence|disponibilite'
+  query_pattern: '(?i)throughput|event volume|latency|availability|volume'
   false_unknown_pattern: '(?ix)\A(?=[^.!?;]*\b(?:these\s+systems|all\s+(?:the\s+)?systems|these\s+workloads|any\s+(?:of\s+these\s+)?systems)\b)(?=[^.!?;]*\b(?:document(?:ed)?|established|recorded|unknown|unestablished)\b)(?:(?=[^.!?;]*\b(?:no|neither|does\s+not\s+document|doesn.t\s+document)\s+(?:\w+\s+){0,3}?(?:throughput|event\s+volume)\b)|(?=[^.!?;]*\b(?:throughput|event\s+volume)(?:\s+(?:measurements?|metrics?|figures?))?(?:\s+for\s+(?:these\s+systems|all\s+(?:the\s+)?systems|these\s+workloads))?\s+(?:is|are|was|were|remains?)\s+(?:not\s+(?:documented|established|recorded)|unknown|unestablished)\b))'
   false_unknown_exclude_pattern: '(?i)\b(?:if|unless|hypothetical|suppose|incorrect|false|wrong|not true|peak|maximum|capacity|ceilings?|guarantees?|individual|project.specific|issues?|problems?|bottlenecks?)\b|[\"«»]'
-  answer_pattern: '(?is)(?=.*(?:average|averaged|moyenn\w*))(?=.*45\s*(?:million|m\b))(?=.*(?:separate|distinct|separe\w*).{0,55}(?:streaming|workload|flux)|.*(?:streaming|workload|flux).{0,55}(?:separate|distinct|separe\w*))'
+  answer_pattern: '(?is)(?=.*(?:average|averaged))(?=.*45\s*(?:million|m\b))(?=.*(?:separate|distinct).{0,55}(?:streaming|workload)|.*(?:streaming|workload).{0,55}(?:separate|distinct))'
   restore_quote:
     language: en
     label: Separate workload measurement
@@ -998,67 +949,62 @@ required_details:
   description: Preserve the retrieved first-hire year and initial team growth to a size without inferring a zero baseline.
   sources: [19_owner_confirmed_scope.txt]
   support_pattern: 'first data hire in 2019'
-  query_pattern: '(?i)(?:growth|croissance|developp).{0,180}(?:countries|pays)|(?:team|equipe).{0,100}\b(?:dates|limites|boundaries)\b'
-  answer_pattern: '(?i)(?:first data hire|first.{0,15}data (?:recruit|employee)|premier data hire|premier\w*.{0,25}(?:embauch\w*|recru\w*|collaborat\w*|employ\w*|data hire).{0,15}(?:data|donnees)).{0,50}2019|2019.{0,50}(?:first data hire|premier\w*.{0,25}(?:embauch\w*|recru\w*|collaborat\w*|employ\w*|data hire).{0,15}(?:data|donnees))'
+  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limites|boundaries)\b'
+  answer_pattern: '(?i)(?:first data hire|first.{0,15}data (?:recruit|employee)).{0,50}2019|2019.{0,50}(?:first data hire)'
   restore_quotes:
     en:
       language: en
       section_pattern: '^GOZEM TEAM GROWTH AND ROLE PERIODS$'
       label: Confirmed team stages
       pattern: 'Bolaji was the first data hire in 2019\. The initial team grew to 4 during the Global Data Analyst era \(November 2019 - September 2022\)\.'
-    fr:
-      language: fr
-      section_pattern: '^FRENCH SUMMARY OF CONFIRMED TEAM STAGES$'
-      label: Étapes confirmées de l'équipe
-      section_label: Chronologie confirmée de l'équipe
-      pattern: 'Bolaji a été la première embauche data en 2019\. L\x27équipe initiale a atteint 4 personnes pendant le mandat Global Data Analyst \(novembre 2019 - septembre 2022\)\.'
 - id: team_growth_own_period
   description: Preserve the retrieved later growth endpoints and their Head of Data period instead of attaching the full growth to the latest role.
   sources: [19_owner_confirmed_scope.txt]
   support_pattern: 'grew from 4 to 14\+ during his Head of Data period \(October 2022 - March 2025\)'
-  query_pattern: '(?i)(?:growth|croissance|developp).{0,180}(?:countries|pays)|(?:team|equipe).{0,100}\b(?:dates|limites|boundaries)\b'
-  answer_pattern: '(?i)(?:4|quatre).{0,45}(?:14|quatorze).{0,150}2022.{0,60}2025|2022.{0,60}2025.{0,150}(?:4|quatre).{0,45}(?:14|quatorze)'
+  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limites|boundaries)\b'
+  answer_pattern: '(?i)(?:4).{0,45}(?:14).{0,150}2022.{0,60}2025|2022.{0,60}2025.{0,150}(?:4).{0,45}(?:14)'
+  restore_quotes:
+    en:
+      language: en
+      section_pattern: '^GOZEM TEAM GROWTH AND ROLE PERIODS$'
+      label: Confirmed growth period
+      require_complete_detail: true
+      pattern: 'The organization then grew from [^.]+? during his Head of Data period \([^)]+\)\.'
 - id: operating_markets_and_headquarters
   description: Retain the documented operating-market count and headquarters-only distinction. Headquarters does not establish an employee work location or another operating market.
   sources: [19_owner_confirmed_scope.txt]
-  support_pattern: 'Singapore was company headquarters only|Singapour était uniquement le siège social de l\x27entreprise'
-  query_pattern: '(?i)(?:growth|croissance|developp).{0,180}(?:countries|pays)|(?:team|equipe).{0,100}\b(?:dates|limites|boundaries)\b'
-  answer_pattern: '(?is)(?=.*(?:five|cinq|5).{0,45}(?:African|africain|operating|operationnel))(?=.*(?:Singapore|Singapour).{0,65}(?:headquarters|siege))'
+  support_pattern: 'Singapore was company headquarters only'
+  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limites|boundaries)\b'
+  answer_pattern: '(?is)(?=.*(?:five|5).{0,45}(?:African|operating))(?=.*(?:Singapore).{0,65}(?:headquarters))'
   restore_quotes:
     en:
       language: en
       section_pattern: '^GEOGRAPHIC SCOPE$'
       label: Confirmed geographic scope
       pattern: 'The five African operating markets were Togo, Benin, Cameroon, Gabon, and Congo\. Singapore was company headquarters only for this claim, not an additional African operating market or a team-member work location\.'
-    fr:
-      language: fr
-      section_pattern: '^FRENCH SUMMARY OF CONFIRMED TEAM STAGES$'
-      label: Périmètre géographique confirmé
-      section_label: Chronologie confirmée de l'équipe
-      pattern: 'L\x27équipe soutenait cinq marchés opérationnels africains : Togo, Bénin, Cameroun, Gabon et Congo\. Singapour était uniquement le siège social de l\x27entreprise, et non un marché opérationnel supplémentaire ni un lieu de travail des membres de l\x27équipe\.'
 - scope_id: recommendation_order_share
-  query_pattern: (?i)(?=.*(?:12|metric|figure|mesure|chiffre))(?=.*(?:recommend|recommand))
+  query_pattern: '(?i)(?=.*(?:12|metric|figure))(?=.*(?:recommend))'
   id: recommendation_delivered_order_denominator_missing
-  answer_pattern: (?i)(?:delivered\s+orders|commandes\s+livree\w*)
+  answer_pattern: '(?i)(?:delivered\s+orders)'
 - scope_id: recommendation_order_share
-  query_pattern: (?i)(?=.*(?:12|metric|figure|mesure|chiffre))(?=.*(?:recommend|recommand))
+  query_pattern: '(?i)(?=.*(?:12|metric|figure))(?=.*(?:recommend))'
   id: recommendation_approximate_qualifier_missing
-  answer_pattern: (?i)(?:approximate\w*|about|roughly|around|environ)
+  answer_pattern: '(?i)(?:approximate\w*|about|roughly|around)'
 - scope_id: recommendation_order_share
-  query_pattern: (?i)(?=.*(?:12|metric|figure|mesure|chiffre))(?=.*(?:recommend|recommand))
+  query_pattern: '(?i)(?=.*(?:12|metric|figure))(?=.*(?:recommend))'
   id: recommendation_first_month_window_missing
-  answer_pattern: (?i)(?:first\s+month|premier\s+mois)
+  answer_pattern: '(?i)(?:first\s+month)'
 - id: invoice_savings_estimate_qualifier_missing
   scope_id: invoice_time_savings
-  query_pattern: (?i)(?:invoice|facture)
-  claim_pattern: (?i)[^.!?\n]*\b40\s*\+?\s*(?:hours?|heures?)[^.!?\n]*
+  query_pattern: '(?i)(?:invoice)'
+  claim_pattern: '(?i)[^.!?\n]*\b40\s*\+?\s*(?:hours?)[^.!?\n]*'
   answer_pattern: (?i)estimat|estim
 - id: published_professional_credential_omitted
   sources:
   - 06_education.txt
   - 90_website_canon_llms_full.txt
   support_pattern: Google Cloud Professional Data Engineer
-  query_pattern: (?i)\b(?:certifications?|certificats?|credentials?)\b
+  query_pattern: (?i)\b(?:certifications?|credentials?)\b
   answer_pattern: (?i)Professional Data Engineer
 - sources: &id001
   - 90_website_canon_llms_full.txt
@@ -1088,42 +1034,42 @@ required_details:
 - sources:
   - 13_gozem_internal_projects.txt
   support_pattern: automated (?:data.)?quality checks
-  query_pattern: (?i)quality checks
+  query_pattern: '(?i)(?=.*(?:pipeline observability|250\+?\s+(?:production\s+)?pipelines?))(?=.*quality checks)'
+  query_scope:
+    subject_pattern: '(?i)pipeline observability|250\+?\s+(?:production\s+)?pipelines?'
+    competing_subject_pattern: '(?i)enterprise metrics|metrics? (?:framework|governance|definitions)|KPI framework|Data Hub|MongoDB CDC|Dataform framework'
+    detail_pattern: '(?i)quality checks'
   id: requested_documented_quality_checks_missing
-  answer_pattern: (?i)(?:quality checks|automated.{0,15}checks|discrepanc|duplicate|incomplete|completeness|controle.{0,20}qualite)
+  answer_pattern: '(?i)(?:quality checks|automated.{0,15}checks|discrepanc|duplicate|incomplete|completeness)'
   restore_quote:
     language: en
-    label: Quality checks
+    label: Pipeline quality checks
     pattern: '(?<=- Action: )Bolaji built observability[^\n]+'
 - id: requested_report_user_outcome_missing
   sources:
   - 11_leadership_style.txt
   support_pattern: closed long-standing reporting disputes
-  query_pattern: (?i)(?=.*(?:metric|governance|report))(?=.*what changed)
+  query_pattern: '(?i)(?=.*(?:pipeline observability|250\+?\s+(?:production\s+)?pipelines?))(?=.*what changed)'
+  query_scope:
+    subject_pattern: '(?i)pipeline observability|250\+?\s+(?:production\s+)?pipelines?'
+    competing_subject_pattern: '(?i)enterprise metrics|metrics? (?:framework|governance|definitions)|KPI framework|Data Hub|MongoDB CDC|Dataform framework'
+    detail_pattern: '(?i)what changed'
   answer_pattern: (?i)(?:reporting disputes|closed.{0,30}disputes|resolved.{0,30}disputes)
   restore_quote:
     language: en
-    label: Effect on report users
+    label: Pipeline governance outcome
     pattern: The governance bar[^\n]*closed long-standing reporting disputes[^\n]*\.
 - id: self_service_active_manager_population_missing
   scope_id: self_service_adoption
   sources:
   - 13_gozem_internal_projects.txt
-  query_pattern: (?i)(?:self.service|routine quer|requet|exploration|managers|adoption)
-  answer_pattern: (?i)(?:\b12\+?|\bdouze)\s+(?:active\s+manager\s+users|active\s+managers|managers?\s+(?:are\s+)?active|utilisateurs?\s+managers?\s+actifs?|managers?\s+actifs?)
+  query_pattern: '(?i)(?:self.service|routine quer|exploration|managers|adoption)'
+  answer_pattern: '(?i)(?:\b12\+?)\s+(?:active\s+manager\s+users|active\s+managers|managers?\s+(?:are\s+)?active)'
   restore_quotes:
     en:
       language: en
       label: Observed adoption
       pattern: '(?<=- Outcome: )adoption reached 12\+ active manager users[^\n]+'
-    fr:
-      language: fr
-      label: Résumé français du dossier
-      section_label: Exploration Metabase en libre-service
-      scope_match: (?i)Head of Data.*2022.*2025
-      scope_label: mandat Head of Data, octobre 2022 - mars 2025
-      pattern: L\x27adoption de Metabase a atteint plus de 12 utilisateurs managers actifs[^\n]*centrale\.
-
 - id: requested_observed_event_match_rate_missing
   description: Retain a specifically requested rider match observation with its event and peak-day measurement context. The record is observational and does not establish causal improvement or a match-rate baseline.
   sources: [13_gozem_internal_projects.txt]
@@ -1142,7 +1088,7 @@ required_details:
 request_scopes:
 - id: requested_personal_production_scope
   description: The question requests personal production design or operation. An unqualified experience list inherits that setting. For every mentioned tool, provide direct actor/tool/setting proof, an explicitly labeled inventory or project-stack fact, or a locally scoped statement that personal production operation remains unverified. Project leadership does not establish operation of every service. If personal production responsibility is established but an employer or project association is not, preserve the responsibility and remove that association or qualify the service's employer or project as unknown. Do not convert an affiliation gap into missing operation experience or let one service inherit another service's employer heading.
-  query_pattern: '(?is)(?=.*\bproduction\b)(?=.*\b(?:personally|personal|personnellement|personnel\w*|operational ownership)\b)'
+  query_pattern: '(?is)(?=.*\bproduction\b)(?=.*\b(?:personally|personal|operational ownership)\b)'
   subject_pattern: '(?i)\b(?:AWS EC2|AWS S3|EC2|S3|Pub/Sub|Dataflow|Apache NiFi|NiFi|Spark|Lakeflow)\b'
   record_limit_subjects: [Spark Structured Streaming, Apache Spark Structured Streaming]
   record_limit_modifiers: ['\bpersonal production experience\b', '\bproduction experience\b', '\bCDC event counts\b', '\bend-to-end latency\b', '\bavailability\b', '\bon-call responsibility for\b']
@@ -1154,20 +1100,19 @@ request_scopes:
   - subject: Spark
     qualified_pattern: '(?i)\b(?:Apache\s+)?Spark\s+Structured\s+Streaming\b'
     generic_pattern: '(?i)\b(?:Apache\s+)?Spark\b'
-    broad_query_pattern: '(?i)\b(?:other|additional|all|which|what|autres|supplementaires|toutes|tous|quels|quelles)\b[^.!?\n]{0,70}\b(?:technologies|frameworks|tools|services|engines|systems|outils|moteurs|systemes)\b|\b(?:technologies|frameworks|tools|services|engines|systems|outils|moteurs|systemes)\b[^.!?\n]{0,40}\b(?:other|additional|all|autres|supplementaires|additionnels?|additionnelles?)\b'
-  personal_support_pattern: |-
-    (?ix)\b(?:Bolaji|he|il)\s+(?:(?:has|had|a|personally|directly|personnellement|directement)\s+){0,3}
-    (?:
-      (?:uses?|used|operates?|operated|builds?|built|designs?|designed(?:\s+and\s+operated)?|deploys?|deployed|set\s+up|provisioned|configured|utilise|exploite|construit|concu|deploye)\s+(?:an?\s+)?
-      (?P<tools_before>(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|Apache\s+NiFi|NiFi|Lakeflow)(?:\s*(?:,|and|et|with|avec)\s*(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|Apache\s+NiFi|NiFi|Lakeflow))*)
-      (?:\s+(?:buckets?|pipelines?|systems?|applications?|components?)(?:\s+(?:of|for|within)\s+[^.;\n]{1,80}?)?)?\s+(?:in|en)\s+production
-    |
-      (?:has|had)\s+(?:personal\s+)?production\s+experience\s+with\s+
-      (?P<tools_after>(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|Apache\s+NiFi|NiFi|Lakeflow)(?:\s*(?:,|and|et)\s*(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|Apache\s+NiFi|NiFi|Lakeflow))*)
-    |
-      (?:uses?|used|operates?|operated|builds?|built|designs?|designed|deploys?|deployed)\s+(?:a\s+|an\s+)?production\s+
-      (?P<tools_front>(?:[\w/+-]+\s+){0,10}?(?:pipelines?|stacks?|systems?|services?|platforms?))
-    )
+    broad_query_pattern: '(?i)\b(?:other|additional|all|which|what)\b[^.!?\n]{0,70}\b(?:technologies|frameworks|tools|services|engines|systems)\b|\b(?:technologies|frameworks|tools|services|engines|systems)\b[^.!?\n]{0,40}\b(?:other|additional|all)\b'
+  personal_support_pattern: '(?ix)\b(?:Bolaji|he)\s+(?:(?:has|had|personally|directly)\s+){0,3}
+(?:
+  (?:uses?|used|operates?|operated|builds?|built|designs?|designed(?:\s+and\s+operated)?|deploys?|deployed|set\s+up|provisioned|configured)\s+(?:an?\s+)?
+  (?P<tools_before>(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|Apache\s+NiFi|NiFi|Lakeflow)(?:\s*(?:,|and|with)\s*(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|Apache\s+NiFi|NiFi|Lakeflow))*)
+  (?:\s+(?:buckets?|pipelines?|systems?|applications?|components?)(?:\s+(?:of|for|within)\s+[^.;\n]{1,80}?)?)?\s+(?:in)\s+production
+|
+  (?:has|had)\s+(?:personal\s+)?production\s+experience\s+with\s+
+  (?P<tools_after>(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|Apache\s+NiFi|NiFi|Lakeflow)(?:\s*(?:,|and)\s*(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|Apache\s+NiFi|NiFi|Lakeflow))*)
+|
+  (?:uses?|used|operates?|operated|builds?|built|designs?|designed|deploys?|deployed)\s+(?:a\s+|an\s+)?production\s+
+  (?P<tools_front>(?:[\w/+-]+\s+){0,10}?(?:pipelines?|stacks?|systems?|services?|platforms?))
+)'
   support_subject_groups: [tools_before, tools_after, tools_front]
   project_support_pattern: '(?is)Gozem Data Hub.{0,900}?(?:published case documents|documented stack (?:includes|contains))\s+(?P<tools>[^.\n]+)'
   project_tools_pattern: '(?im)^Tools:\s*(?P<tools>[^\n]+)'
@@ -1177,23 +1122,23 @@ request_scopes:
     gozem: '(?i)\bGozem\b'
     rintio: '(?i)\bRintio\b'
     mongo_cdc: '(?i)\bMongoDB\s+CDC\b|\bCDC\s+pipeline\b'
-  project_item_separator_pattern: '(?i)(?:,\s*(?:(?:and|et)\s+)?|\s+(?:and|et)\s+)(?:an?\s+)?(?=(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|Apache\s+NiFi|NiFi|Lakeflow)\b)'
-  project_predicate_separator_pattern: '(?i)\s+and\s+(?=(?:(?:he|Bolaji)\s+)?personally\s+(?:designed|operated|used|deployed)\b)'
-  shared_location_prefix_pattern: '(?i)^\s*(?:at|for|within|chez|dans)\s+[^,;.!?\n]{1,80},\s*'
-  unknown_project_pattern: '(?i)(?:employer|project)[^.!?;\n]{0,85}(?:not\s+(?:specified|documented)|unknown)'
+  project_item_separator_pattern: '(?i)(?:,\s*(?:(?:and)\s+)?|\s+(?:and)\s+)(?:an?\s+)?(?=(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|Apache\s+NiFi|NiFi|Lakeflow)\b)'
+  project_predicate_separator_pattern: '(?i)(?:\s+and\s+|,\s*(?:and\s+)?)(?=(?:(?:he|Bolaji)\s+)?(?:personally\s+(?:designed|operated|used|deployed|set\s+up)|chartered|cut)\b)'
+  shared_location_prefix_pattern: '(?i)^\s*(?:at|for|within)\s+[^,;.!?\n]{1,80},\s*'
+  unknown_project_pattern: '(?i)(?:employer|project)[^.!?;\n]{0,85}(?:not\s+(?:specified|documented)|unknown)|without\s+(?:an?\s+)?documented\s+(?:employer|project)'
   unknown_project_record_limit_pattern: '(?i)^\s*(?:This\s+(?:clarification|confirmation)|The\s+(?:record|evidence))\s+does\s+not\s+(?:identify|specify|establish)\s+(?:(?:an?|any|the)\s+)?(?:employer|project)(?:\s+(?:and|or)\s+(?:employer|project))?\s+for\s+(?:(?:the|this|that|its)\s+)?{tool}(?:\s+(?:bucket|service))?\s*$'
   unknown_project_qualification_pattern: '(?ix)(?:^|[,:(])\s*(?:with\s+)?(?:(?:the|its|exact|specific|precise)\s+){0,2}(?:employer|project)(?:\s*(?:and|or|/)\s*(?:employer|project))?(?:\s+(?:for|of)\s+(?:(?:this|that|the|its)\s+(?:(?:AWS\s+)?(?:S3|EC2|Pub/Sub|Dataflow|Spark|NiFi|Lakeflow)\s+)?(?:bucket|service)|(?:AWS\s+)?(?:S3|EC2|Pub/Sub|Dataflow|Spark|NiFi|Lakeflow)))?\s+(?:(?:is|are|remains?|remaining)\s+)?(?:not\s+(?:(?:currently|explicitly|yet)\s+)?(?:specified|documented|identified)|unknown|unspecified|undocumented)\s*$'
   unknown_project_qualification_exclude_pattern: '(?i)\b(?:if|unless|whether|assuming|suppose|hypothetical|could|would|might)\b|\bnot\s+(?:unknown|unspecified|undocumented)\b'
   project_key: data_hub
   project_reference_pattern: '(?i)^(?:its\b|this (?:project|platform)\b|the (?:documented|published) stack\b)'
   project_anchor_pattern: '(?i)\b(?:Gozem\s+)?Data Hub\b'
-  project_answer_pattern: '(?i)(?:documented|published).{0,30}(?:stack|case|part of)|architected and led|stack.{0,15}(?:includes|documents|contains)|Data Hub.{0,70}(?:used|uses|utilized|utilised|utilise)'
-  implementation_support_pattern: '(?i)(?:built|implemented|construit|implemente).{0,70}(?:MongoDB|CDC).{0,180}(?:Pub/Sub|Dataflow)'
-  qualification_pattern: '(?is)(?=.*(?:personal\w*|personnel\w*))(?=.*production)'
-  personal_assertion_pattern: '(?i)\b(?:he|Bolaji|il)\s+(?:personally\s+|directly\s+)?(?:used|uses|operated|operates|designed|deployed)\b[^.;\n]{0,110}\b(?:and|then|et)\s+(?:used|uses|operated|operates|designed|deployed)\s+(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|NiFi|Lakeflow)\b|\b(?:personally|personnellement)\b.{0,90}\b(?:EC2|S3|Pub/Sub|Dataflow|Spark|NiFi|Lakeflow)\b|\b(?:he|Bolaji|il)\s+(?:(?:has|had|a|directly|personally)\s+){0,3}(?:operated|operates|operating|deployed|deploys|designed|designs|used|uses)\s+(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|Apache\s+NiFi|NiFi|Lakeflow)\b|\b(?:EC2|S3|Pub/Sub|Dataflow|Spark|NiFi|Lakeflow)\b.{0,30}(?:was|were|is)\s+personally\s+(?:operated|designed|used|deployed)|\bproduction\s+(?:experience|(?:Apache\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|NiFi|Lakeflow))\b'
-  inventory_label_pattern: '(?i)^\s*(?:listed tools|tool inventory|inventory|documented tool list|outils listes)|\b(?:inventory|tool list|catalogue)\b.{0,30}(?:lists|includes|contains)|(?:appear\w*|listed)\s+in.{0,20}(?:inventory|tool list)'
-  exclude_support_pattern: '(?i)\b(?:taught|teaches|teaching|supervised|delivered|designed)\b[^.;\n]{0,60}\b(?:training|bootcamp|module|lab|prototype|formation|atelier)\b|\b(?:for|during|in|en|pour)\s+(?:a\s+|an\s+)?(?:training|bootcamp|lab|prototype|formation|atelier)\b'
-  operation_pattern: '(?i)\b(?:personally|operated|operating|operates|use|uses|used|using|designed|designing|designs|deployed|deploys|builds|built|exploite|utilise|concu)\b'
+  project_answer_pattern: '(?i)(?:documented|published).{0,30}(?:stack|case|part of)|architected and led|stack.{0,15}(?:includes|documents|contains)|Data Hub.{0,70}(?:used|uses|utilized|utilised)'
+  implementation_support_pattern: '(?i)(?:built|implemented).{0,70}(?:MongoDB|CDC).{0,180}(?:Pub/Sub|Dataflow)'
+  qualification_pattern: '(?is)(?=.*(?:personal\w*))(?=.*production)'
+  personal_assertion_pattern: '(?i)\b(?:he|Bolaji)\s+(?:personally\s+|directly\s+)?(?:used|uses|operated|operates|designed|deployed)\b[^.;\n]{0,110}\b(?:and|then)\s+(?:used|uses|operated|operates|designed|deployed)\s+(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|NiFi|Lakeflow)\b|\b(?:personally)\b.{0,90}\b(?:EC2|S3|Pub/Sub|Dataflow|Spark|NiFi|Lakeflow)\b|\b(?:he|Bolaji)\s+(?:(?:has|had|a|directly|personally)\s+){0,3}(?:operated|operates|operating|deployed|deploys|designed|designs|used|uses)\s+(?:AWS\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|Apache\s+NiFi|NiFi|Lakeflow)\b|\b(?:EC2|S3|Pub/Sub|Dataflow|Spark|NiFi|Lakeflow)\b.{0,30}(?:was|were|is)\s+personally\s+(?:operated|designed|used|deployed)|\bproduction\s+(?:experience|(?:Apache\s+)?(?:EC2|S3|Pub/Sub|Dataflow|Spark|NiFi|Lakeflow))\b'
+  inventory_label_pattern: '(?i)^\s*(?:listed tools|tool inventory|inventory|documented tool list)|\b(?:inventory|tool list|catalogue)\b.{0,30}(?:lists|includes|contains)|(?:appear\w*|listed)\s+in.{0,20}(?:inventory|tool list)'
+  exclude_support_pattern: '(?i)\b(?:taught|teaches|teaching|supervised|delivered|designed)\b[^.;\n]{0,60}\b(?:training|bootcamp|module|lab|prototype)\b|\b(?:for|during|in)\s+(?:a\s+|an\s+)?(?:training|bootcamp|lab|prototype)\b'
+  operation_pattern: '(?i)\b(?:personally|operated|operating|operates|use|uses|used|using|designed|designing|designs|deployed|deploys|builds|built)\b'
 
 record_limit_subject_atoms:
 - '(?:direct[ -]reports?(?:\s+counts?)?|manager(?:ial)?\s+layers?|(?:total\s+|team\s+)?headcount)'
@@ -1205,31 +1150,29 @@ record_limit_subject_atoms:
 - 'build\s+(?:versus|vs)\s+vendor\s+(?:comparisons?|options?|decisions?)'
 - 'executive\s+(?:disagreement\s+)?(?:resolutions?|disagreements?|conflicts?)'
 - '(?:measurement\s+(?:periods?|intervals?|windows?)|comparison\s+(?:methods?|methodologies))'
-- '(?:montants?\s+du\s+budget|niveaux\s+de\s+management|nombre\s+de\s+rapports\s+directs|periode\s+de\s+mesure|methode\s+de\s+comparaison)'
 
 experience_status_answers:
 - id: closed_streaming_experience_status
   confirmed_subject: Kafka
   limit_subject: Spark Structured Streaming
-  intent_pattern: '(?i)\b(?:experience|experiences|hands[ -]on|evidence|used|uses|utilise|utilisee|deploy\w*|deploi\w*|exploite\w*|operated|operates)\b'
-  exclude_query_pattern: '(?i)\b(?:other|additional|similar|alternatives?|instead|closest|compare|comparison|contrast|versus|vs|else|more|latency|throughput|availability|on.call|team|headcount|countries|budget|salary|notice|certifications?|timeline|years?|when|how|why|explain|wording|phrase|options?|best.practice|autres|supplementaires|comparer|comparaison|latence|debit|budget|salaire|preavis|quand|comment|pourquoi)\b|\b(?:do not|don.t|avoid)\s+(?:mention|discuss)\b'
+  intent_pattern: '(?i)\b(?:experience|experiences|hands[ -]on|evidence|used|uses|deploy\w*|operated|operates)\b'
+  exclude_query_pattern: '(?i)\b(?:other|additional|similar|alternatives?|instead|closest|compare|comparison|contrast|versus|vs|else|more|latency|throughput|availability|on.call|team|headcount|countries|budget|salary|notice|certifications?|timeline|years?|when|how|why|explain|wording|phrase|options?|best.practice)\b|\b(?:do not|don.t|avoid)\s+(?:mention|discuss)\b'
   other_subject_pattern: '(?i)\b(?:Spark|AWS|S3|EC2|BigQuery|Airflow|Dataform|Python|SQL|Power BI|DAX|Tableau|Snowflake|Redshift|Pub/Sub|Dataflow|NiFi|Lakeflow|Databricks|Flink|Pulsar|Rust|Go|Hadoop)\b'
   reference_tail_patterns:
   - '(?i)(?:what|which)\s+(?:hands[ -]on\s+)?evidence\s+(?:does|did)\s+(?:Bolaji|he)\s+have\s+(?:with|for)\s+(?:those|these)\s+(?:exact\s+)?technologies'
   - '(?i)(?:what|which)\s+(?:(?:named|documented)\s+)?projects?\s+(?:proves?|shows?|supports?|confirms?|documents?|demonstrates?)\s+(?:it|this|that|(?:his\s+)?(?:(?:personal|production)\s+)*(?:experience|deployment|use))'
-  - '(?i)(?:quel|quels)\s+projets?(?:\s+(?:nommes?|documentes?))?\s+(?:le|cela)\s+(?:prouve|prouvent|confirme|confirment|demontre|demontrent)'
-  - '(?i)(?:in production|en production|not|pas|non)'
+  - '(?i)(?:in production|not|non)'
   limit_source: 20_owner_confirmed_production_scope.txt
   limit_section_pattern: '^OWNER-CONFIRMED PRODUCTION RESPONSIBILITY$'
   limit_support_pattern: '(?i)These clarifications do not add personal Spark Structured Streaming, Apache NiFi or Lakeflow production experience'
-  limit_positive_pattern: '(?is)(?=.*\b(?:Bolaji|he|his|il|son|ses|sa)\b)(?=.*\bSpark Structured Streaming\b)(?=.*\bproduction\b)'
+  limit_positive_pattern: '(?is)(?=.*\b(?:Bolaji|he|his)\b)(?=.*\bSpark Structured Streaming\b)(?=.*\bproduction\b)'
 
 experience_confirmations:
 - id: confirmed_non_use_requires_answer
   description: Explicit owner-confirmed absence must be stated when the requested tool is covered by that retrieved confirmation. Do not retain an outdated unknown or infer inability. Without an explicit confirmation, retain a documentation limit.
   source: 20_owner_confirmed_production_scope.txt
   negative_pattern: '(?i)Bolaji has no (?P<subject>[A-Za-z][A-Za-z /-]{0,45}?) experience at all'
-  positive_pattern: '(?ix)\b(?:Bolaji|he|il)\b(?:(?!\b(?:another|colleague)\b)[^.;\n]){0,45}?\b(?P<operation_before>use[sd]?|worked\s+with|ran|managed|maintained|deployed|operated|designed|built|implemented|delivered|utilise|deploye|exploite|concu)\b(?:(?!\b(?:not|never|no|pas|jamais)\b)[^.;\n]){0,70}\b{subject}\b|\b(?:Bolaji|he|il)\s+(?P<experience_before>has|had|a)\s+(?:(?!\b(?:no|not|never|aucune?)\b)[^.;\n]){0,45}?\b(?:{subject}\s+experience|experience\s+(?:with|in|avec|en)\s+{subject})\b|(?=(?:his\s+{subject}\b|{subject}\b[^.;\n]{0,80}\bby\s+(?:Bolaji|him)\b))\b(?:his\s+)?{subject}\s+(?:(?:architecture|pipeline|system|delivery|implementation|production|experience)\s+){0,3}(?:was|is|has\s+been)\s+(?:(?:personally|directly|actually)\s+){0,2}(?P<operation_after>used|deployed|operated|designed|built|documented|confirmed|established)\b'
+  positive_pattern: '(?ix)\b(?:Bolaji|he)\b(?:(?!\b(?:another|colleague)\b)[^.;\n]){0,45}?\b(?P<operation_before>use[sd]?|worked\s+with|ran|managed|maintained|deployed|operated|designed|built|implemented|delivered)\b(?:(?!\b(?:not|never|no)\b)[^.;\n]){0,70}\b{subject}\b|\b(?:Bolaji|he)\s+(?P<experience_before>has|had)\s+(?:(?!\b(?:no|not|never)\b)[^.;\n]){0,45}?\b(?:{subject}\s+experience|experience\s+(?:with|in)\s+{subject})\b|(?=(?:his\s+{subject}\b|{subject}\b[^.;\n]{0,80}\bby\s+(?:Bolaji|him)\b))\b(?:his\s+)?{subject}\s+(?:(?:architecture|pipeline|system|delivery|implementation|production|experience)\s+){0,3}(?:was|is|has\s+been)\s+(?:(?:personally|directly|actually)\s+){0,2}(?P<operation_after>used|deployed|operated|designed|built|documented|confirmed|established)\b'
   positive_predicate_groups: [operation_before, experience_before, operation_after]
   positive_exclude_pattern: '(?i)\b(?:if|unless|would|could|hypothetical|fictional|requirement|vacancy)\b|\b(?:by|another)\s+(?:engineer|colleague|person|employee)\b'
 
@@ -1241,9 +1184,9 @@ editorial_constraints:
 - id: superseded_growth_interval_echo
   description: Give the confirmed growth stages directly without echoing the superseded interval, even to deny it. State the remaining headcount documentation limit without repeating that interval.
   sources: [19_owner_confirmed_scope.txt]
-  support_pattern: 'initial team grew to 4|L\x27équipe initiale a atteint 4'
-  query_pattern: '(?i)(?:growth|croissance|developp).{0,180}(?:countries|pays)|(?:team|equipe).{0,100}\b(?:dates|limites|boundaries)\b'
-  answer_pattern: '(?i)(?:de |from )(?:zero|0).{0,12}(?:14|quatorze)'
+  support_pattern: 'initial team grew to 4'
+  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limites|boundaries)\b'
+  answer_pattern: '(?i)(?:from )(?:zero|0).{0,12}(?:14)'
 
 role_project_relations:
 - &project_role_scope
@@ -1253,17 +1196,17 @@ role_project_relations:
   role_pattern: '(?i)Global Data Analyst|Head of Data|Data Director|Director of Data'
   role_aliases:
     director of data: data director
-  role_prefix_pattern: '(?i)(?:as(?: a| the)?|during(?: his| the)?(?: earlier| former| previous)?|(?:when|while)\s+(?:he|Bolaji)\s+was|in\s+his(?:\s+(?:earlier|former|previous))?|en tant que|pendant(?: son| le)?(?: mandat de)?)\s+$'
+  role_prefix_pattern: '(?i)(?:as(?: a| the)?|during(?: his| the)?(?: earlier| former| previous)?|(?:when|while)\s+(?:he|Bolaji)\s+was|in\s+his(?:\s+(?:earlier|former|previous))?)\s+$'
   role_heading_pattern: '(?i)(?P<role>Global Data Analyst|Head of Data|Data Director|Director of Data)(?:\s+at Gozem|\s+role|\s*\([^)]*\))*'
-  scope_reset_pattern: '(?i)^\s*(?:Separately|For a separate project|For another project|Distinctement|Named production implementation\s*\()'
+  scope_reset_pattern: '(?i)^\s*(?:Separately|For a separate project|For another project|Named production implementation\s*\()'
   source_quote_reset_pattern: '(?i)^\s*Named production implementation\s*\('
-  scope_limit_subject_pattern: '(?i)\b(?:role|period|date|mandate|poste|periode)\w*\b'
-  evidence_limit_prefix_pattern: '(?i)(?:does not establish|not documented|not established|ne precise pas|unknown|unconfirmed|unverified)[^.!?;\n]{0,80}\b(?:that|whether|if|que|si)\b'
+  scope_limit_subject_pattern: '(?i)\b(?:role|period|date|mandate)\w*\b'
+  evidence_limit_prefix_pattern: '(?i)(?:does not establish|not documented|not established|unknown|unconfirmed|unverified)[^.!?;\n]{0,80}\b(?:that|whether|if)\b'
   evidence_limit_suffix_pattern: '(?i)^\s*whether\b[^.!?;\n]+\b(?:is|remains)\s+(?:unknown|unconfirmed|unverified|undocumented)\b'
   denied_project_prefix_pattern: '(?i)\b(?:never|did not|has not)\s+(?:(?:personally|directly)\s+)?(?:design(?:ed)?|operat(?:e|ed)|built|build|implement(?:ed)?)\s+(?:the\s+)?$'
   after_project_role_pattern: '(?i)\s*(?:pipeline\s+)?(?:at\s+Gozem\s+)?(?:as(?: a| the)?|during(?: his| the)?(?: role as)?)\s+'
   unrelated_project_prefix_pattern: '(?i)\b(?:independently of|separate from|unrelated to|not for)\s+(?:the\s+)?$'
-  support_relation_pattern: '(?i)\b(?:Bolaji|he|il)\s+(?:(?:has|had|a|personally|directly|personnellement)\s+){0,3}(?:designed|operated|built|implemented|concu|exploite|construit|implemente)(?:\s+and\s+(?:designed|operated|built|implemented))?\s+(?:the\s+)?(?:MongoDB\s+(?:CDC|change\s+data\s+capture)(?:\s+pipeline)?|CDC\s+pipeline|(?:Google\s+Cloud\s+)?Pub/Sub\s+and\s+(?:Google\s+Cloud\s+)?Dataflow(?:\s+in\s+production)?\s+for\s+(?:the\s+)?MongoDB\s+(?:CDC|change\s+data\s+capture)(?:\s+pipeline)?)\b'
+  support_relation_pattern: '(?i)\b(?:Bolaji|he)\s+(?:(?:has|had|personally|directly)\s+){0,3}(?:designed|operated|built|implemented)(?:\s+and\s+(?:designed|operated|built|implemented))?\s+(?:the\s+)?(?:MongoDB\s+(?:CDC|change\s+data\s+capture)(?:\s+pipeline)?|CDC\s+pipeline|(?:Google\s+Cloud\s+)?Pub/Sub\s+and\s+(?:Google\s+Cloud\s+)?Dataflow(?:\s+in\s+production)?\s+for\s+(?:the\s+)?MongoDB\s+(?:CDC|change\s+data\s+capture)(?:\s+pipeline)?)\b'
   support_exclude_pattern: '(?i)\b(?:if|hypothetical|fictional|would|could|never|not|unverified|unknown|undocumented)\b'
 - <<: *project_role_scope
   id: ec2_role_attribution_requires_direct_evidence
@@ -1271,24 +1214,24 @@ role_project_relations:
   project_pattern: '(?i)\b(?:AWS\s+)?EC2\b'
   claim_sentence_scope: true
   after_project_role_pattern: '(?i)\s+(?:in\s+production\s+)?(?:for\s+(?:the\s+)?(?:Gozem\s+)?Data Hub\s+)?(?:as(?: a| the)?|during(?: his| the)?(?: role as)?)\s+'
-  support_relation_pattern: '(?i)\b(?:Bolaji|he|il)\s+(?:(?:has|had|a|personally|directly|personnellement)\s+){0,3}(?:designed|operated|built|implemented|concu|exploite)(?:\s+and\s+(?:designed|operated|built|implemented))?\s+(?:AWS\s+)?EC2\s+in\s+production\b'
+  support_relation_pattern: '(?i)\b(?:Bolaji|he)\s+(?:(?:has|had|personally|directly)\s+){0,3}(?:designed|operated|built|implemented)(?:\s+and\s+(?:designed|operated|built|implemented))?\s+(?:AWS\s+)?EC2\s+in\s+production\b'
   support_anchor_pattern: '(?i)\b(?:Gozem\s+)?Data Hub\b'
   support_same_clause: true
-  other_actor_pattern: '(?i)\b(?:colleague|another engineer|another person|another employee|son collegue)\b'
+  other_actor_pattern: '(?i)\b(?:colleague|another engineer|another person|another employee)\b'
   conditional_prefix_pattern: '(?i)^\s*(?:if|unless|suppose|assuming|hypothetically)\b'
 
 relationship_constraints:
 - id: fraud_metrics_exclude_ml_attribution
   description: The approximately 150 incidents per month and over 25M XOF fraud discovery came from micro-batches, rules, and EDA. ML screening did not contribute to either result. Keep the separate 7x field-agent payment result in its own project scope.
   binding_mode: predicate_attribution
-  subject_pattern: '(?i)\b(?:ML(?:[ -]based)?|machine[ -]learning|apprentissage automatique)\b(?:[ -]+fraud[ -]+screening)?'
-  other_subject_pattern: '(?i)\bmicro[ -]?batch\w*|\brule[ -]based\b|\brules?\b|\bEDA\b|\bregles\b'
+  subject_pattern: '(?i)\b(?:ML(?:[ -]based)?|machine[ -]learning)\b(?:[ -]+fraud[ -]+screening)?'
+  other_subject_pattern: '(?i)\bmicro[ -]?batch\w*|\brule[ -]based\b|\brules?\b|\bEDA\b'
   clause_extra_predicates: '\b(?:reports?|reported|became|becomes|improved|achieved|delivered)\b'
-  predicate_pattern: '(?i)\b(?:surfaces?|surfaced|flags?|flagged|detects?|detected|identif(?:y|ies|ied)|discover(?:s|ed)?|produc(?:e|es|ed)|contribut(?:e|es|ed)|yield(?:s|ed)?|caus(?:e|es|ed)|result(?:s|ed)? in|responsible for|credited with|attribu\w*|contribu\w*|detecte\w*|signale\w*|identifie\w*)\b'
-  metric_pattern: '(?i)\b150\s+(?:incidents?|cases?|cas)\b|\b25\s*(?:M|million\w*)\s*(?:XOF|CFA|FCFA)\b'
+  predicate_pattern: '(?i)\b(?:surfaces?|surfaced|flags?|flagged|detects?|detected|identif(?:y|ies|ied)|discover(?:s|ed)?|produc(?:e|es|ed)|contribut(?:e|es|ed)|yield(?:s|ed)?|caus(?:e|es|ed)|result(?:s|ed)? in|responsible for|credited with|attribu\w*|contribu\w*)\b'
+  metric_pattern: '(?i)\b150\s+(?:incidents?|cases?)\b|\b25\s*(?:M|million\w*)\s*(?:XOF|CFA|FCFA)\b'
   reference_pattern: '(?i)^\s*(?:(?:it|they|this|that|the|these|those)\s*(?:systems?|models?|pipelines?|screening|approaches?)?\b|(?:did|does|do|has|have|had|was|were|is|are)\b|(?:surface|flag|detect|identify|discover|produce|contribute|yield|cause)\w*\b)'
   subject_exclude_prefix_pattern: '(?i)(?:unlike|rather than|as opposed to|independent(?:ly)? from|separately from|no evidence (?:that|of))\s*$'
-  clause_separator_pattern: '(?i)\b(?:while|whereas|tandis que|alors que)\b'
+  clause_separator_pattern: '(?i)\b(?:while|whereas)\b'
 - id: cdc_migration_metrics_require_separate_scope
   description: The 10+ TB migration within a single quarter belongs to the earlier Global Data Analyst cloud infrastructure migration, not the MongoDB CDC pipeline. Keep CDC responsibility and migration measurements in separately attributed claims.
   binding_mode: local_cooccurrence
@@ -1302,4 +1245,4 @@ relationship_constraints:
   reference_pattern: '(?i)\b(?:this|that|the) (?:decision|choice|approach)|\bit\b'
   causal_pattern: '(?i)\b(?:resulted in|contributed to|led to|caused|reduced|cut|achieved|drove|yielded|yielding)\b'
   metric_pattern: '42[.,]57\s*%'
-  negation_pattern: '(?i)\b(?:not|never|no|pas|non)\b'
+  negation_pattern: '(?i)\b(?:not|never|no|non)\b'

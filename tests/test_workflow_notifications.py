@@ -324,7 +324,7 @@ def test_flagged_case_list_is_bounded_and_deduplicated(report):
     assert text.count("recruiter-example-") == 10
 
 
-def test_workflow_conditions_preserve_gates_and_make_dispatch_validation_only():
+def test_workflow_uses_only_standard_feature_staging_main_deployment():
     root = Path(__file__).resolve().parents[1]
     workflow = yaml.safe_load((root / ".github/workflows/deploy.yml").read_text())
     assert workflow.get("on", workflow.get(True))["workflow_dispatch"]["inputs"][
@@ -334,6 +334,8 @@ def test_workflow_conditions_preserve_gates_and_make_dispatch_validation_only():
         "production_smoke",
     ]
     assert "github.event_name" in workflow["concurrency"]["group"]
+    assert workflow["concurrency"]["cancel-in-progress"] is True
+    assert "candidate-release" not in workflow["jobs"]
     for name in ("security-scan", "create-prod-pr", "merge-to-staging", "deploy"):
         assert "github.event_name == 'push'" in workflow["jobs"][name]["if"]
     for name in ("nightly-eval", "weekly-prod-smoke"):
@@ -348,7 +350,17 @@ def test_workflow_conditions_preserve_gates_and_make_dispatch_validation_only():
         assert step["env"]["NOTIFY_GATE"] == "${{ steps.quality_gate.outcome }}"
         assert "ls -t" not in gate["run"]
     deploy = workflow["jobs"]["deploy"]
-    assert deploy["needs"] == ["lint-and-test", "eval-gate"]
+    assert deploy["needs"] == ["lint-and-test", "eval-gate", "archive-storage"]
+    for name in ("merge-to-staging", "create-prod-pr"):
+        assert "archive-storage" in workflow["jobs"][name]["needs"]
+    archive_job = workflow["jobs"]["archive-storage"]
+    assert archive_job["permissions"] == {"contents": "read"}
+    qa_step = next(
+        s
+        for s in workflow["jobs"]["lint-and-test"]["steps"]
+        if s.get("name") == "Run tests"
+    )
+    assert qa_step["env"]["ARCHIVE_ENABLED"] == "false"
     step = next(
         s for s in deploy["steps"] if s.get("name") == "Notify deployment outcome"
     )

@@ -1,3 +1,5 @@
+from tests.review_fixtures import structured_sdk_response
+
 """Dedicated verification routing without weakening source or provider-call gates."""
 
 import json
@@ -9,11 +11,13 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph import nodes
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     preserve_requested_evidence,
 )
 from app.settings import LLMSettings
+from tests.review_fixtures import critic_report
 
 
 @pytest.mark.parametrize(
@@ -27,19 +31,21 @@ def test_actual_sdk_routes_verify_repair_and_final_verification(
         for c in json.loads(
             Path("tests/fixtures/live_scope_relationships.json").read_text()
         )
-        if "adi" in c["id"]
+        if c["id"] == "recruiter-sda-05-t2"
     )
-    good = "Bolaji a été la première embauche data en 2019. L'équipe initiale a atteint 4 personnes. L'équipe est passée de 4 à plus de 14 personnes durant Head of Data, octobre 2022 - mars 2025. Elle a soutenu cinq marchés opérationnels africains. Singapour était uniquement le siège de l'entreprise."
+    good = "Bolaji architected and led the Gozem Data Hub; its documented stack includes AWS EC2. The retrieved inventory lists AWS S3 and streaming tools. Personal production operation of EC2, S3, Pub/Sub, Dataflow, Spark, Apache NiFi and Lakeflow is not established by this evidence. Personal Kafka architecture delivery is not documented."
     replies = [
-        {"is_grounded": False, "corrected_answer": ""},
+        critic_report(is_grounded=False).model_dump(),
         {"answer": good, "confidence": 0.8},
-        {"is_grounded": final_grounded, "addresses_question": final_on_topic},
+        critic_report(
+            is_grounded=final_grounded, addresses_question=final_on_topic
+        ).model_dump(),
     ]
     calls = []
 
     def generate_content(**kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(parsed=replies.pop(0), text="")
+        return structured_sdk_response(replies.pop(0))
 
     client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
     monkeypatch.setattr("google.genai.Client", lambda **kwargs: client)
@@ -49,7 +55,7 @@ def test_actual_sdk_routes_verify_repair_and_final_verification(
             "query": case["question"],
             "answer": case["answer"],
             "context_documents": [Document(**d) for d in case["documents"]],
-            "user_language": "fr",
+            "user_language": "en",
         }
     )
     assert len(calls) == 3

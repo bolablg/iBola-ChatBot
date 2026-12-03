@@ -9,7 +9,7 @@ from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import CriticReport, GeneratedAnswer
 from app.services.evidence_policy import (
     _normalize_non_use_reference,
     constraint_failures,
@@ -17,7 +17,7 @@ from app.services.evidence_policy import (
     prepare_evidence,
 )
 from scripts.run_eval import check_facts, load_golden
-from tests.prompt_fields import prompt_field
+from tests.review_fixtures import critic_report, reviewed_answer
 
 FIXTURE = json.loads(
     (
@@ -73,7 +73,7 @@ def test_exact_initial_tool_status_was_true_and_llm_approved_before_false_refusa
     row = next(r for r in load_golden() if r["id"] == STATUS["id"])
     assert check_facts(answer, row, result={**STATUS, "grounding_checked": True})[0]
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=True
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -81,7 +81,7 @@ def test_exact_initial_tool_status_was_true_and_llm_approved_before_false_refusa
     assert result.get("answer", answer) == answer and result["grounding_checked"]
     assert llm.with_structured_output.return_value.invoke.call_count == 1
     text = llm.with_structured_output.return_value.invoke.call_args.args[0][-1].content
-    assert prompt_field(text, "draft_answer") == answer
+    assert reviewed_answer(text) == answer
 
 
 @pytest.mark.parametrize(
@@ -286,36 +286,35 @@ def test_synthetic_unknown_or_denied_role_is_not_an_affirmative_role_claim(answe
 def test_synthetic_bounded_budget_repair_preserves_known_outcome_and_final_verification():
     repaired = "At Gozem, Bolaji's FinOps work recorded a 42.57% Google Cloud cost reduction in one quarter. The retrieved evidence does not establish department-budget ownership, investment amount, planning horizon, approval authority or rejected options."
     verifier = Mock()
-    verifier.invoke.side_effect = [
-        GroundingVerdict(is_grounded=True),
-        GroundingVerdict(is_grounded=True),
-    ]
+    from tests.review_fixtures import review_sequence, scripted_review
+
+    verifier.invoke.side_effect = review_sequence(
+        [scripted_review(is_grounded=True), scripted_review(is_grounded=True)]
+    )
     repair = Mock()
     repair.invoke.return_value = GeneratedAnswer(answer=repaired, confidence=0.8)
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is GroundingVerdict else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(BUDGET, initial(BUDGET)))
     assert result["grounding_checked"] and "42.57%" in result["answer"]
     assert "outcome" not in result["answer"].lower()
     assert verifier.invoke.call_count == 2
-    actual = prompt_field(verifier.invoke.call_args.args[0][-1].content, "draft_answer")
+    actual = reviewed_answer(verifier.invoke.call_args.args[0][-1].content)
     assert actual == result["answer"]
 
 
 def test_synthetic_rejection_still_withholds_the_original_tool_status_text():
     answer = initial(STATUS)
     verifier = Mock()
-    verifier.invoke.return_value = GroundingVerdict(
-        is_grounded=False, corrected_answer=""
-    )
+    verifier.invoke.return_value = critic_report(is_grounded=False)
     repair = Mock()
     repair.invoke.return_value = GeneratedAnswer(answer=answer, confidence=1)
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is GroundingVerdict else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(STATUS, answer))
@@ -327,16 +326,14 @@ def test_synthetic_rejection_still_withholds_the_original_tool_status_text():
 def test_synthetic_single_project_repair_cannot_inherit_a_wrong_cdc_role(valid):
     repaired = "At Gozem, Bolaji personally designed and operated Pub/Sub and Dataflow in production for the MongoDB CDC pipeline."
     verifier = Mock()
-    verifier.invoke.return_value = GroundingVerdict(
-        is_grounded=True, corrected_answer=""
-    )
+    verifier.invoke.return_value = critic_report(is_grounded=True)
     repair = Mock()
     repair.invoke.return_value = GeneratedAnswer(
         answer=repaired if valid else PIPELINE["answer"], confidence=0.8
     )
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is GroundingVerdict else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(PIPELINE, initial(PIPELINE)))

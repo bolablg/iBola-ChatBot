@@ -13,6 +13,7 @@ export GCP_PROJECT_ID="${GCP_PROJECT_ID:-test-project}"
 export REDIRECT_LOG_SHEET_ID="${REDIRECT_LOG_SHEET_ID:-test_sheet_id}"
 export LOG_LEVEL="DEBUG"
 export DISABLE_RATE_LIMITING="true"
+export ARCHIVE_ENABLED="false"
 
 echo "Running test suite..."
 echo "  GEMINI_API_KEY: ${GEMINI_API_KEY:0:10}..."

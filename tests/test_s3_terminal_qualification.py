@@ -8,12 +8,12 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GroundingVerdict
 from app.services.evidence_policy import (
     confirmed_use_conflicts,
     constraint_failures,
     policy_data,
 )
+from tests.review_fixtures import scripted_review
 
 CAPTURE = json.loads(
     (
@@ -47,7 +47,7 @@ def test_actual_repair_distinguishes_ec2_project_from_unknown_s3_affiliation():
 @pytest.mark.parametrize("accepted", [True, False])
 def test_actual_repair_still_requires_independent_final_verification(accepted):
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=accepted
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
