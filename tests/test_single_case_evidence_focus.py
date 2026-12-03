@@ -18,7 +18,7 @@ from app.graph.nodes import (
     generate_node,
     verify_grounding_node,
 )
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     focus_single_case,
@@ -26,6 +26,7 @@ from app.services.evidence_policy import (
     prepare_evidence,
     supplement_facets,
 )
+from tests.review_fixtures import scripted_review
 
 CAPTURE = json.loads(
     (
@@ -90,7 +91,6 @@ def test_captured_one_case_request_selects_only_its_validated_source_section():
         "Previously I asked for one documented case of metric governance; now list all relevant projects.",
         "Describe one documented case of metrics governance.\nAlso include all relevant projects.",
         "Earlier I asked for one documented case of metric governance; now summarize his work.",
-        "Donne un cas documente de gouvernance des metrics et deux autres projets.",
         "Describe one documented case of metrics governance and another case of quality control.",
     ],
 )
@@ -108,7 +108,17 @@ def test_complete_original_question_is_separate_from_expanded_history():
     assert focus_single_case(documents, scope, original_query=latest) == documents
     assert len(_select_context_docs(documents, scope, original_query=latest)) > 1
     multiline = "Describe one documented case.\nWhat metric governance and access safeguards changed for report users?"
-    assert len(focus_single_case(documents, multiline, original_query=multiline)) == 1
+    focused = focus_single_case(documents, multiline, original_query=multiline)
+    assert focused
+    assert (
+        len(
+            {
+                (d.metadata.get("source"), d.metadata.get("section_header"))
+                for d in focused
+            }
+        )
+        == 1
+    )
 
 
 @pytest.mark.parametrize("invalid", ["source", "section", "support", "retention"])
@@ -166,7 +176,7 @@ def test_generation_completion_and_verification_share_the_focused_evidence():
     generator.with_structured_output.return_value.invoke.return_value = GeneratedAnswer(
         answer=answer
     )
-    verifier.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    verifier.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=True
     )
     state = {
@@ -186,7 +196,15 @@ def test_generation_completion_and_verification_share_the_focused_evidence():
         verified = verify_grounding_node({**state, **generated})
     assert verified["grounding_checked"]
     assert verified["context_documents"] == generated["context_documents"]
-    assert len(generated["context_documents"]) == 1
+    assert (
+        len(
+            {
+                (d.metadata.get("source"), d.metadata.get("section_header"))
+                for d in generated["context_documents"]
+            }
+        )
+        == 1
+    )
     submitted = verifier.with_structured_output.return_value.invoke.call_args.args[0][
         -1
     ].content

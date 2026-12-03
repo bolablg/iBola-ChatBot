@@ -1,6 +1,7 @@
 """Regression tests for provider retries, cache fallback, and eval diagnostics."""
 
 import asyncio
+import os
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -8,8 +9,53 @@ import pytest
 
 from app.graph.nodes import _invoke_with_retry, _StructuredOutput
 from app.graph.prompts import GENERATE_SYSTEM_PROMPTS, PROMPT_VERSIONS
-from app.graph.state import AgentCategory, GeneratedAnswer, GroundingVerdict
+from app.graph.state import AgentCategory, CriticReport, GeneratedAnswer
+from app.settings import LLMSettings
 from scripts.run_eval import _extract_workflow_error, _extract_workflow_warning
+from tests.review_fixtures import critic_report
+
+
+@pytest.fixture
+def isolated_llm_settings_env(monkeypatch):
+    for name in list(os.environ):
+        if name.startswith("LLM_"):
+            monkeypatch.delenv(name)
+
+
+def test_verifier_candidate_default_preserves_generation_and_routing(
+    isolated_llm_settings_env,
+):
+    settings = LLMSettings()
+    assert settings.model_name == "gemini-3.5-flash-lite"
+    assert settings.verifier_parameters() == {
+        "model": "gemini-3.5-flash-lite",
+        "thinking_level": "low",
+    }
+    assert settings.thinking_parameters(generation=True) == {"thinking_level": "low"}
+    assert settings.routing_parameters() == {"thinking_level": "low"}
+
+
+def test_explicit_verifier_override_keeps_configuration_precedence(
+    isolated_llm_settings_env, monkeypatch
+):
+    monkeypatch.setenv("LLM_VERIFIER_THINKING_LEVEL", "medium")
+    assert LLMSettings().verifier_parameters()["thinking_level"] == "medium"
+    settings = LLMSettings(verifier_thinking_level="high")
+    assert settings.verifier_parameters()["thinking_level"] == "high"
+    assert settings.thinking_parameters(generation=True) == {"thinking_level": "low"}
+    assert settings.routing_parameters() == {"thinking_level": "low"}
+
+
+def test_legacy_generation_family_retains_its_separate_budget(
+    isolated_llm_settings_env,
+):
+    settings = LLMSettings(model_name="gemini-2.5-flash")
+    assert settings.thinking_parameters(generation=True) == {"thinking_budget": 256}
+    assert settings.routing_parameters() == {"thinking_budget": 0}
+    assert settings.verifier_parameters() == {
+        "model": "gemini-3.5-flash-lite",
+        "thinking_level": "low",
+    }
 
 
 def test_transient_gemini_failure_is_retried_once():
@@ -64,7 +110,9 @@ def test_structured_output_recovers_from_truncated_json():
     original_generate_content = models.generate_content
 
     def generate_content(**kwargs):
-        prompts.append(kwargs["config"].system_instruction)
+        prompts.append(
+            (kwargs["contents"][0].parts[0].text, kwargs["config"].system_instruction)
+        )
         return original_generate_content(**kwargs)
 
     models.generate_content = generate_content
@@ -74,7 +122,9 @@ def test_structured_output_recovers_from_truncated_json():
         answer="Bolaji was Data Director at Gozem.", confidence=0.9
     )
     assert models.calls == 2
-    assert "previous structured response was invalid" in prompts[1]
+    assert prompts[0] == ("Return JSON", None)
+    assert prompts[1][0] == prompts[0][0]
+    assert "previous structured response was invalid" in prompts[1][1]
 
 
 def test_structured_output_recovers_grounding_verdict():
@@ -85,10 +135,7 @@ def test_structured_output_recovers_grounding_verdict():
                     text='{"is_grounded":false,"addresses_question":true,'
                     '"unsupported_claims":["unfinished'
                 ),
-                SimpleNamespace(
-                    text='{"is_grounded":true,"addresses_question":true,'
-                    '"unsupported_claims":[],"corrected_answer":""}'
-                ),
+                SimpleNamespace(text=critic_report().model_dump_json()),
             ]
             self.calls = 0
 
@@ -107,9 +154,9 @@ def test_structured_output_recovers_grounding_verdict():
         _sampling_config=lambda: {"temperature": 0.0},
     )
 
-    result = _StructuredOutput(llm, GroundingVerdict).invoke(["Return JSON"])
+    result = _StructuredOutput(llm, CriticReport).invoke(["Return JSON"])
 
-    assert result == GroundingVerdict(is_grounded=True)
+    assert result == critic_report(is_grounded=True)
     assert models.calls == 2
 
 
@@ -169,5 +216,5 @@ def test_cache_service_without_cachetools_is_safe():
 def test_professional_prompt_requires_complete_multipart_answers():
     prompt = GENERATE_SYSTEM_PROMPTS[AgentCategory.PROFESSIONAL]
 
-    assert PROMPT_VERSIONS["generate_professional"] == "3.23"
-    assert "answer every supported part, including requested metrics, dates" in prompt
+    assert PROMPT_VERSIONS["generate_professional"] == "3.50"
+    assert "Answer every supported part of the latest request" in prompt

@@ -9,7 +9,7 @@ from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import GroundingVerdict
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     documentation_limits,
@@ -18,6 +18,7 @@ from app.services.evidence_policy import (
 )
 from scripts.run_eval import check_facts, load_golden
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import review_sequence, scripted_review
 
 CASES = json.loads(
     (Path(__file__).parent / "fixtures/edcb_release_omissions.json").read_text()
@@ -76,14 +77,17 @@ def test_restored_or_normalized_candidate_needs_independent_verification(
             + re.search(r"A separate streaming workload averaged[^.]+\.", body).group()
         )
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=accepted
     )
     if case["id"] == "recruiter-sde-03-t4":
-        llm.with_structured_output.return_value.invoke.side_effect = [
-            GroundingVerdict(is_grounded=False, corrected_answer=expected),
-            GroundingVerdict(is_grounded=accepted),
-        ]
+        llm.with_structured_output.return_value.invoke.side_effect = review_sequence(
+            [
+                scripted_review(is_grounded=False),
+                GeneratedAnswer(answer=expected),
+                scripted_review(is_grounded=accepted),
+            ]
+        )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {
@@ -137,16 +141,6 @@ def test_documentation_grammar_is_subject_bound(answer, missing):
 @pytest.mark.parametrize(
     "case_id,answer,missing",
     [
-        (
-            "leadership-002-fr",
-            "Metrics describe dashboards. Architecture controls cost. Adoption measures success.",
-            "leadership_principles_complete_missing",
-        ),
-        (
-            "recruiter-adi-05-t4",
-            "Half the teams use self-service. Routine updates are central to the project.",
-            "requested_self_service_query_reduction_missing",
-        ),
         (
             "recruiter-sda-05-t2",
             "Bolaji personally operated S3 in production, while EC2 is listed for Gozem Data Hub.",

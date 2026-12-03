@@ -8,6 +8,8 @@ import yaml
 from langchain_core.documents import Document
 
 from app.graph.numeric_grounding import preserve_percentage_qualifiers
+from app.graph.state import GeneratedAnswer
+from tests.review_fixtures import critic_report
 
 
 @pytest.fixture
@@ -20,10 +22,9 @@ def metric(tmp_path, monkeypatch):
         "bound": "upper",
         "unit": "percent",
         "value": "8.5",
-        "labels": {"en": "completed tasks", "fr": "les tâches achevées"},
+        "labels": {"en": "completed tasks"},
         "metric_patterns": {
             "en": [r"__percentage__\s+of\s+tasks\b"],
-            "fr": [r"__percentage__\s+des\s+taches\b"],
         },
         "supporting_quotes": {"tasks.txt": ["Up to 8.5% of tasks were completed."]},
     }
@@ -38,10 +39,7 @@ def metric(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize(
     "answer,language,expected",
-    [
-        ("8.5% of tasks were completed.", "English", "up to 8.5%"),
-        ("8,5 % des tâches ont été achevées.", "French", "jusqu'à 8,5 %"),
-    ],
+    [("8.5% of tasks were completed.", "English", "up to 8.5%")],
 )
 def test_restores_metric_bound_and_is_idempotent(metric, answer, language, expected):
     guarded, applied = preserve_percentage_qualifiers(answer, [metric], language)
@@ -59,8 +57,6 @@ def test_restores_metric_bound_and_is_idempotent(metric, answer, language, expec
     [
         ("At most 8.5% of tasks were completed.", "English"),
         ("Up to 8.5% of tasks were completed.", "English"),
-        ("Jusqu’à 8,5 % des tâches ont été achevées.", "French"),
-        ("8,5 % des tâches au maximum ont été achevées.", "French"),
         ("The task upper bound of 8.5% was reported. Costs fell by 8.5%.", "English"),
         ("Tasks were completed. Revenue grew by 8.5%.", "English"),
         ("Tasks were completed, revenue grew by 8.5%.", "English"),
@@ -129,17 +125,18 @@ def test_negated_source_quote_is_not_support(metric, text):
 @pytest.mark.parametrize("model_corrects", [False, True])
 def test_guard_runs_after_both_verifier_outcomes(metric, model_corrects):
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import GroundingVerdict
+    from app.graph.state import CriticReport
 
     draft = "8.5% of tasks were completed."
-    verdict = GroundingVerdict(
+    verdict = critic_report(
         is_grounded=not model_corrects,
-        corrected_answer=draft if model_corrects else "",
-        unsupported_claims=["unqualified percentage"] if model_corrects else [],
+        issues=["unqualified percentage"] if model_corrects else [],
     )
     llm = Mock()
     llm.with_structured_output.return_value.invoke.side_effect = (
-        [verdict, GroundingVerdict(is_grounded=True)] if model_corrects else [verdict]
+        [verdict, GeneratedAnswer(answer=draft), critic_report(is_grounded=True)]
+        if model_corrects
+        else [verdict]
     )
     state = {
         "answer": draft,
@@ -186,25 +183,12 @@ _EN_ANSWER = (
     "The 12% metric for Gozem's recommendation feature measures the observed share "
     "of delivered orders associated with recommendations in the first month after deployment."
 )
-_FR_ANSWER = (
-    "Le chiffre de 12 % pour la fonctionnalité de recommandation de Gozem mesure la part "
-    "observée des commandes livrées qui étaient associées aux recommandations au cours "
-    "du premier mois suivant leur déploiement."
-)
-_FR_ANSWER_TEMPORAL_ADJUNCT = (
-    "Le chiffre de 12 % mesure la part des commandes livrées qui ont été associées "
-    "aux recommandations de produits chez Gozem, au cours du premier mois suivant "
-    "leur déploiement. Il s'agit d'une part observée des commandes, et non d'un "
-    "effet causal établi par une expérimentation."
-)
 
 
 @pytest.mark.parametrize(
     "answer,language,phrase,expected",
     [
         (_EN_ANSWER, "en", "12%", "approximately 12%"),
-        (_FR_ANSWER, "fr", "12 %", "environ 12 %"),
-        (_FR_ANSWER_TEMPORAL_ADJUNCT, "fr", "12 %", "environ 12 %"),
         (
             _EN_ANSWER.replace("12%", "**12%**"),
             "en",
@@ -258,61 +242,6 @@ def test_recommendation_guard_skips_qualified_or_different_claims(
     )
 
 
-@pytest.mark.parametrize(
-    "answer",
-    [
-        _FR_ANSWER_TEMPORAL_ADJUNCT.replace("premier mois", "deuxième mois"),
-        _FR_ANSWER_TEMPORAL_ADJUNCT.replace(
-            ", au cours", ", la recette a augmenté de 12 %, au cours"
-        ),
-        _FR_ANSWER_TEMPORAL_ADJUNCT.replace(", au cours", "; au cours"),
-        _FR_ANSWER_TEMPORAL_ADJUNCT.replace(
-            "leur déploiement.", "leur déploiement avec 12 % de hausse."
-        ),
-        _FR_ANSWER_TEMPORAL_ADJUNCT.replace("12 %", "exactement 12 %"),
-        _FR_ANSWER_TEMPORAL_ADJUNCT.replace("ont été associées", "ont été générées"),
-    ],
-)
-def test_temporal_adjunct_does_not_bridge_unrelated_claims(
-    recommendation_evidence, answer
-):
-    assert preserve_percentage_qualifiers(answer, recommendation_evidence, "fr") == (
-        answer,
-        {},
-    )
-
-
-def test_temporal_adjunct_keeps_named_retrieved_support_requirement(
-    recommendation_evidence,
-):
-    assert preserve_percentage_qualifiers(_FR_ANSWER_TEMPORAL_ADJUNCT, [], "fr") == (
-        _FR_ANSWER_TEMPORAL_ADJUNCT,
-        {},
-    )
-    recommendation_evidence[0].metadata["source"] = "unrelated.txt"
-    assert preserve_percentage_qualifiers(
-        _FR_ANSWER_TEMPORAL_ADJUNCT, recommendation_evidence, "fr"
-    ) == (_FR_ANSWER_TEMPORAL_ADJUNCT, {})
-
-
-def test_invalid_continuation_keeps_ordinary_metric_matching(
-    recommendation_evidence, monkeypatch
-):
-    from app.graph import numeric_grounding
-
-    facts = numeric_grounding._load_facts()
-    facts[0]["clause_continuations"]["fr"] = ["["]
-    monkeypatch.setattr(numeric_grounding, "_load_facts", lambda: facts)
-    assert preserve_percentage_qualifiers(
-        _FR_ANSWER_TEMPORAL_ADJUNCT, recommendation_evidence, "fr"
-    ) == (_FR_ANSWER_TEMPORAL_ADJUNCT, {})
-    guarded, applied = preserve_percentage_qualifiers(
-        _FR_ANSWER, recommendation_evidence, "fr"
-    )
-    assert guarded == _FR_ANSWER.replace("12 %", "environ 12 %")
-    assert applied == {"approximate": ["recommendation_delivered_order_share"]}
-
-
 def test_canon_shorthand_alone_does_not_support_approximation(recommendation_evidence):
     assert preserve_percentage_qualifiers(
         _EN_ANSWER, recommendation_evidence[1:], "en"
@@ -356,23 +285,21 @@ def test_hypothetical_approximation_does_not_establish_support(recommendation_ev
 
 def test_recommendation_qualifier_is_applied_after_grounding(recommendation_evidence):
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import GroundingVerdict
+    from app.graph.state import CriticReport
 
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
-        is_grounded=True,
-        corrected_answer="",
-        unsupported_claims=[],
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
+        is_grounded=True, issues=[]
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {
-                "answer": _FR_ANSWER,
-                "query": "Que mesure ce chiffre ?",
+                "answer": _EN_ANSWER,
+                "query": "What does this figure measure?",
                 "agent_type": "professional",
-                "user_language": "fr",
+                "user_language": "en",
                 "context_documents": recommendation_evidence,
             }
         )
-    assert result["answer"] == _FR_ANSWER.replace("12 %", "environ 12 %")
+    assert result["answer"] == _EN_ANSWER.replace("12%", "approximately 12%")
     assert result["reasoning_steps"][-1].action == "approximate_percentage_preserved"

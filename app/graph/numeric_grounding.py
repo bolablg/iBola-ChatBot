@@ -22,56 +22,36 @@ from app.graph.prompts import UPPER_BOUND_CLARIFICATION_TEMPLATES
 logger = logging.getLogger("ibola.graph")
 
 _PERCENTAGE = re.compile(r"(?<![\w.,+-])(?P<value>\d+(?:[.,]\d+)?)\s*%")
-_UPPER_PREFIX = re.compile(
-    r"\b(?:up to|at most|no more than|upper bound of|jusqu['’]a|au plus|"
-    r"un maximum de|borne superieure de)\s*$"
-)
-_UPPER_SUFFIX = re.compile(
-    r"^\s*(?:(?:de|des|du|of)\s+(?:[\w'-]+\s+){1,4})?"
-    r"(?:au maximum|maximum|at most)\b"
-)
-_MARKDOWN_EMPHASIS = re.compile(r"[*_`]")
-_APPROXIMATION_WORD = {"en": "approximately", "fr": "environ"}
+_UPPER_PREFIX = re.compile(r"\b(?:up to|at most|no more than|upper bound of)\s*$")
+_UPPER_SUFFIX = re.compile(r"^\s*(?:of\s+(?:[\w'-]+\s+){1,4})?(?:maximum|at most)\b")
+_MARKDOWN_EMPHASIS = re.compile(r"[*_\x60]")
 _APPROXIMATE_PREFIX = re.compile(
-    r"(?:\b(?:approximately|about|around|roughly|circa|environ|"
-    r"approximativement|pres de|a peu pres)|[~≈])\s*$"
+    r"(?:\b(?:approximately|about|around|roughly|circa)|[~≈])\s*$"
 )
 _OTHER_PRECISION_PREFIX = re.compile(
-    r"(?:\b(?:at least|more than|less than|over|under|exactly|precisely|"
-    r"au moins|plus de|moins de|exactement|precisement)|[<>=≤≥]|"
-    r"\d+(?:[.,]\d+)?\s*%?\s*(?:to|and|et|a|[-\u2013\u2014]))\s*$"
+    r"(?:\b(?:at least|more than|less than|over|under|exactly|precisely)|[<>=≤≥]|"
+    r"\d+(?:[.,]\d+)?\s*%?\s*(?:to|and|[-\u2013\u2014]))\s*$"
 )
 _OTHER_PRECISION_SUFFIX = re.compile(
-    r"^\s*(?:(?:exactly|precisely|exactement|precisement|or more|or less|"
-    r"ou plus|ou moins)\b|(?:to|a|[-\u2013\u2014])\s*\d)"
+    r"^\s*(?:(?:exactly|precisely|or more|or less)\b|(?:to|[-\u2013\u2014])\s*\d)"
 )
 _CLAUSE_BOUNDARY = re.compile(
-    r"[!?;\n]|[.,](?!\d)|\b(?:and|but|while|whereas|et|mais|alors que)\b",
-    re.IGNORECASE,
+    r"[!?;\n]|[.,](?!\d)|\b(?:and|but|while|whereas)\b", re.IGNORECASE
 )
 _CHANGE_CLAIM = re.compile(
-    r"\b(?:increas\w*|decreas\w*|uplift|grew|growth|reduc\w*|"
-    r"augment\w*|baiss\w*|hausse|progress\w*|amelior\w*|"
-    r"conversion|average|moyenn\w*)\b"
+    r"\b(?:increas\w*|decreas\w*|uplift|grew|growth|reduc\w*|progress\w*|conversion|average)\b"
 )
 _NEGATIVE_CLAIM = re.compile(
-    r"\b(?:not|never|pas|jamais|false|untrue|incorrect\w*|faux|inexact\w*|"
-    r"no(?!\s+more\s+than))\b|\bn['’]"
+    r"\b(?:not|never|false|untrue|incorrect\w*|inexact\w*|no(?!\s+more\s+than))\b"
 )
-_HYPOTHETICAL = re.compile(r"\b(?:if|si|assum\w*|suppos\w*|hypothet\w*)\b")
+_HYPOTHETICAL = re.compile(r"\b(?:if|assum\w*|suppos\w*|hypothet\w*)\b")
 _SHORTHAND_PRECISION_CLAIM = re.compile(
-    r"\s*(?:(?:this|that|the)\s+(?:reported\s+)?(?:figure|metric|share|value|percentage)"
-    r"\s+(?:is|was|represents)|(?:ce chiffre|cette (?:part|valeur))\s+"
-    r"(?:est|etait|represente))\s+"
-    r"(?:(?:an?\s+|une?\s+)?(?:exact\w*|precis\w*|minimum|maximum|ceiling|floor)|"
-    r"(?:not|pas)\s+(?:an?\s+|une?\s+)?(?:approx\w*|estimat\w*))\b"
+    r"\s*(?:this|that|the)\s+(?:reported\s+)?(?:figure|metric|share|value|percentage)"
+    r"\s+(?:is|was|represents)\s+"
+    r"(?:(?:an?\s+)?(?:exact\w*|precis\w*|minimum|maximum|ceiling|floor)|"
+    r"not\s+(?:an?\s+)?(?:approx\w*|estimat\w*))\b"
 )
-# Ignore only immediately negated numeric mentions, such as "not a 12% uplift".
-# Longer/uncertain negations and "not only" remain ambiguous and cause abstention.
-_NEGATED_PREFIX = re.compile(
-    r"\b(?:not(?: an? | exactly | an exact )?|"
-    r"pas(?: de | un | une | exactement )?)\s*$"
-)
+_NEGATED_PREFIX = re.compile(r"\bnot(?: an? | exactly | an exact )?\s*$")
 
 
 def _fold(text: str) -> str:
@@ -234,8 +214,6 @@ def _clarify_upper_bound(
         return answer
     rendered = format(value.normalize(), "f")
     percentage = rendered + "%"
-    if lang == "fr":
-        percentage = rendered.replace(".", ",") + " %"
     note = UPPER_BOUND_CLARIFICATION_TEMPLATES[lang].format(
         metric=metric, percentage=percentage
     )
@@ -247,7 +225,7 @@ def _clarify_approximation(answer: str, matches: list, lang: str) -> str:
     if not all(_is_bare_percentage(answer, m) for m in unqualified):
         return answer
     for match in reversed(unqualified):
-        replacement = f"{_APPROXIMATION_WORD[lang]} {match.group()}"
+        replacement = f"approximately {match.group()}"
         if not answer[: match.start()].strip(" \t*_`"):
             replacement = replacement[0].upper() + replacement[1:]
         answer = answer[: match.start()] + replacement + answer[match.end() :]
@@ -258,8 +236,7 @@ def preserve_percentage_qualifiers(
     answer: str, documents: List[Document], language: str
 ) -> Tuple[str, dict[str, list[str]]]:
     """Clarify a metric only with matching, unambiguous retrieved support."""
-    lang = language.casefold()
-    lang = "fr" if lang in {"fr", "french", "francais", "français"} else "en"
+    lang = "en"
     applied: dict[str, list[str]] = {}
     for fact in _load_facts():
         if not isinstance(fact, dict):

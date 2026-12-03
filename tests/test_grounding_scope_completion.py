@@ -17,6 +17,13 @@ from app.services.evidence_policy import (
     preserve_requested_evidence,
 )
 from scripts.run_eval import check_facts
+from tests.review_fixtures import (
+    captured_critic_report,
+    critic_report,
+    reviewed_answer,
+    scripted_review,
+    structured_sdk_response,
+)
 
 FIXTURE = json.loads(Path("tests/fixtures/grounding_scope_failures.json").read_text())
 CASES = {c["id"]: c for c in FIXTURE["cases"]}
@@ -59,7 +66,22 @@ def sdk(monkeypatch, responses):
     llm._max_output_tokens = 750
     llm._thinking_budget = None
     llm._thinking_level = "low"
-    generate = Mock(side_effect=[SimpleNamespace(parsed=r, text="") for r in responses])
+    pending = iter(responses)
+
+    def respond(**kwargs):
+        from langchain_core.messages import HumanMessage
+
+        item = next(pending)
+        if callable(item):
+            content = "\n".join(
+                part.text for turn in kwargs["contents"] for part in turn.parts
+            )
+            item = item([HumanMessage(content=content)])
+        elif isinstance(item, dict) and "is_grounded" in item and "claims" not in item:
+            item = captured_critic_report(item)
+        return structured_sdk_response(item)
+
+    generate = Mock(side_effect=respond)
     llm._client = SimpleNamespace(models=SimpleNamespace(generate_content=generate))
     monkeypatch.setattr(nodes, "_get_llm", lambda **kwargs: llm)
     return generate
@@ -72,7 +94,10 @@ def test_actual_separate_project_repair_survives_and_is_independently_verified(
     c = CASES[cid]
     repaired = response(c, 5)["answer"]
     assert not constraint_failures(repaired, docs(c), c["question"])
-    generate = sdk(monkeypatch, [response(c, 4), response(c, 5), {"is_grounded": True}])
+    generate = sdk(
+        monkeypatch,
+        [response(c, 4), response(c, 5), critic_report(is_grounded=True).model_dump()],
+    )
     result = nodes.verify_grounding_node(state(c))
     assert result["grounding_checked"]
     if cid == "recruiter-sda-05-t2":
@@ -97,10 +122,17 @@ def test_actual_topic_introduction_does_not_hide_the_local_migration_role(monkey
     c = CASES["recruiter-sde-01-t1"]
     correction = response(c, 4)["corrected_answer"]
     assert not constraint_failures(correction, docs(c), c["question"])
-    generate = sdk(monkeypatch, [response(c, 4), {"is_grounded": True}])
+    generate = sdk(
+        monkeypatch,
+        [
+            response(c, 4),
+            {"answer": correction},
+            critic_report(is_grounded=True).model_dump(),
+        ],
+    )
     result = nodes.verify_grounding_node(state(c))
     assert result["grounding_checked"] and result["answer"].startswith(correction)
-    assert generate.call_count == 2
+    assert generate.call_count == 3
     for bad in [
         correction.replace("Global Data Analyst", "Head of Data"),
         "Regarding the Google Cloud migration, Bolaji migrated 10+ TB within a single quarter. His CV lists Global Data Analyst.",
@@ -128,7 +160,11 @@ def test_actual_spark_absence_claim_is_repaired_into_a_documentation_boundary(
     repaired = "Bolaji has never used Kafka. Personal production deployment of Spark Structured Streaming is not documented, and no named production project proves that deployment."
     generate = sdk(
         monkeypatch,
-        [response(c, 4), {"answer": repaired, "confidence": 1}, {"is_grounded": True}],
+        [
+            response(c, 4),
+            {"answer": repaired, "confidence": 1},
+            critic_report(is_grounded=True).model_dump(),
+        ],
     )
     result = nodes.verify_grounding_node(state(c))
     assert result["grounding_checked"] and result["answer"] == repaired
@@ -161,56 +197,46 @@ def test_nominal_record_limit_cannot_swallow_actions_conditions_or_neighboring_c
     )
 
 
-@pytest.mark.parametrize(
-    "grounded,on_topic", [(True, True), (False, True), (True, False)]
-)
-def test_actual_french_second_correction_needs_a_third_independent_approval(
-    monkeypatch, grounded, on_topic
+@pytest.mark.parametrize("mutation", ["empty", "unchanged", "whitespace", "invalid"])
+def test_empty_unchanged_or_invalid_editor_output_cannot_escape_final_gate(
+    monkeypatch, mutation
 ):
-    c = CASES["skill-003-fr"]
+    c = CASES["recruiter-sda-05-t2"]
+    repair = {
+        "empty": "",
+        "unchanged": state(c)["answer"],
+        "whitespace": state(c)["answer"].replace(" ", "  "),
+        "invalid": "Bolaji has never used Spark Structured Streaming.",
+    }[mutation]
     generate = sdk(
         monkeypatch,
         [
-            response(c, 4),
-            response(c, 5),
-            {"is_grounded": grounded, "addresses_question": on_topic},
+            critic_report(is_grounded=False).model_dump(),
+            {"answer": repair},
+            critic_report(is_grounded=False).model_dump(),
         ],
     )
     result = nodes.verify_grounding_node(state(c))
-    assert generate.call_count == 3
-    assert result["grounding_checked"] is (grounded and on_topic)
-    if grounded and on_topic:
-        assert result["answer"] == response(c, 5)["corrected_answer"]
-        assert result["answer"] in str(generate.call_args.kwargs["contents"])
-    else:
-        assert result["answer"] != response(c, 5)["corrected_answer"]
-    assert nodes._grounding_provider_calls.get() is None
-
-
-@pytest.mark.parametrize("mutation", ["empty", "unchanged", "whitespace", "invalid"])
-def test_unapproved_second_correction_cannot_spend_an_extra_call(monkeypatch, mutation):
-    c = CASES["skill-003-fr"]
-    second = dict(response(c, 5))
-    second["corrected_answer"] = {
-        "empty": "",
-        "unchanged": response(c, 4)["corrected_answer"],
-        "whitespace": response(c, 4)["corrected_answer"].replace(" ", "  "),
-        "invalid": "Bolaji has never used Spark Structured Streaming.",
-    }[mutation]
-    generate = sdk(monkeypatch, [response(c, 4), second])
-    result = nodes.verify_grounding_node(state(c))
-    assert not result["grounding_checked"] and generate.call_count == 2
+    assert not result["grounding_checked"]
+    assert generate.call_count == (2 if mutation in {"empty", "invalid"} else 3)
+    assert result["reasoning_steps"][-1].action == "withheld"
 
 
 def test_parse_recovery_consumes_the_spare_verifier_call(monkeypatch):
-    c = CASES["skill-003-fr"]
-    generate = sdk(monkeypatch, [response(c, 4), response(c, 5)])
-    original = generate.side_effect
-    generate.side_effect = iter(
-        [SimpleNamespace(parsed=None, text="not JSON"), *list(original)]
+    c = CASES["recruiter-sda-05-t2"]
+    generate = sdk(
+        monkeypatch, [critic_report(is_grounded=False).model_dump(), response(c, 5)]
     )
+    original = generate.side_effect
+
+    def malformed_first(**kwargs):
+        if generate.call_count == 1:
+            return SimpleNamespace(parsed=None, text="not JSON")
+        return original(**kwargs)
+
+    generate.side_effect = malformed_first
     result = nodes.verify_grounding_node(state(c))
-    assert not result["grounding_checked"] and generate.call_count == 3
+    assert not result["grounding_checked"] and generate.call_count == 2
 
 
 def test_unconfirmed_pronoun_and_other_tool_never_borrow_kafka_non_use():
@@ -251,16 +277,23 @@ def test_captured_scope_phrasing_retains_exact_final_independent_verification(
             response(c, 5)["answer"], docs(c), c["question"], "en"
         )
         assert changes == ["department_budget_authority_unestablished"]
-        assert completed.startswith(response(c, 5)["answer"])
         assert not constraint_failures(completed, docs(c), c["question"])
-        responses += [response(c, 5), {"is_grounded": True}]
+        responses += [
+            response(c, 5),
+            scripted_review(is_grounded=True),
+        ]
     generate = sdk(monkeypatch, responses)
     result = nodes.verify_grounding_node(state(c))
     assert result["grounding_checked"]
     assert generate.call_count == (3 if cid == "recruiter-hda-01-t1" else 1)
     if cid == "recruiter-hda-01-t1":
         assert result["answer"] == completed
-    assert result["answer"] in str(generate.call_args.kwargs["contents"])
+    checked = "\n".join(
+        part.text
+        for turn in generate.call_args.kwargs["contents"]
+        for part in turn.parts
+    )
+    assert reviewed_answer(checked) == result["answer"]
     assert check_facts(
         result["answer"], c["golden_assertions"], result={**c, **result}
     )[0]

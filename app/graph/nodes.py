@@ -8,6 +8,7 @@ Every node wraps its logic in try/except with graceful fallbacks.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import time
@@ -16,8 +17,14 @@ from functools import wraps
 from typing import Any, Dict, List
 
 from langchain_core.documents import Document
+from langchain_core.messages import SystemMessage
 
 import config
+from app.graph.answer_context import (
+    question_context,
+    review_claim_findings,
+    violation_context,
+)
 from app.graph.prompts import (
     BATCH_GRADE_PROMPT,
     CONDENSE_PROMPT,
@@ -25,26 +32,22 @@ from app.graph.prompts import (
     GENERATE_SYSTEM_PROMPTS,
     GUARDRAIL_PROMPT,
     INSUFFICIENT_EVIDENCE_ANSWERS,
-    LANGUAGE_RETRY_INSTRUCTION,
-    OUT_OF_SCOPE_PROMPT,
-    REPAIR_GROUNDING_PROMPT,
+    OUT_OF_SCOPE_ANSWERS,
     REWRITE_PROMPT,
     STRUCTURED_OUTPUT_RECOVERY_PROMPT,
-    TRANSLATE_PROMPT,
-    VERIFY_GROUNDING_PROMPT,
-    answer_echoes_prompt,
     format_data_prompt,
 )
 from app.graph.state import (
     AgentCategory,
     BatchGradeResult,
     CondensedQuery,
+    CriticReport,
     GeneratedAnswer,
     GradeDocuments,
-    GroundingVerdict,
     GuardrailScoring,
     QueryRewrite,
     ReasoningStep,
+    RenderedLimit,
     RoutingDestination,
 )
 from app.services.public_facts import public_facts_block
@@ -78,6 +81,19 @@ _LLM_MAX_RETRIES = 1
 _LLM_MAX_OUTPUT_TOKENS = 750
 _STRUCTURED_OUTPUT_RECOVERY_RETRIES = 1
 _grounding_provider_calls = ContextVar("grounding_provider_calls", default=None)
+
+
+def _gemini_prompt_parts(messages):
+    instructions = []
+    content = []
+    for message in messages:
+        if isinstance(message, SystemMessage):
+            instructions.append(message.content)
+        elif isinstance(message, str):
+            content.append(message)
+        elif hasattr(message, "content"):
+            content.append(message.content)
+    return "\n\n".join(instructions), "\n\n".join(content)
 
 
 def _bounded_grounding_calls(function):
@@ -149,6 +165,8 @@ def _verifier_failure_category(exc: Exception) -> str:
     if isinstance(exc, (TypeError, JSONDecodeError)):
         return "invalid_structured_output"
     if isinstance(exc, ValueError):
+        if str(exc).startswith("Invalid structured response for "):
+            return "invalid_structured_output"
         return "invalid_request_or_configuration"
     return "verifier_unavailable"
 
@@ -299,6 +317,9 @@ class _StructuredOutput:
         from google import genai
 
         system_instruction, contents = _gemini_messages(messages)
+        is_critic = isinstance(self._schema, type) and issubclass(
+            self._schema, CriticReport
+        )
 
         def generate(instruction):
             return _invoke_with_retry(
@@ -309,13 +330,23 @@ class _StructuredOutput:
                     config=genai.types.GenerateContentConfig(
                         system_instruction=instruction,
                         response_mime_type="application/json",
-                        response_schema=self._schema,
+                        **(
+                            {
+                                "response_json_schema": self._schema.provider_json_schema()
+                            }
+                            if is_critic
+                            else {"response_schema": self._schema}
+                        ),
                         **self._llm._sampling_config(),
                         max_output_tokens=(
                             max(
                                 self._llm._max_output_tokens,
-                                {GeneratedAnswer: 2048, GroundingVerdict: 4096}.get(
-                                    self._schema, 0
+                                (
+                                    4096
+                                    if is_critic
+                                    else (
+                                        2048 if self._schema is GeneratedAnswer else 0
+                                    )
                                 ),
                             )
                         ),
@@ -332,14 +363,18 @@ class _StructuredOutput:
                 attempt_instruction = system_instruction
                 if attempt:
                     attempt_instruction = "\n\n".join(
-                        part
-                        for part in (
-                            system_instruction,
-                            STRUCTURED_OUTPUT_RECOVERY_PROMPT,
+                        filter(
+                            None,
+                            (system_instruction, STRUCTURED_OUTPUT_RECOVERY_PROMPT),
                         )
-                        if part
                     )
                 response = generate(attempt_instruction)
+
+                # The critic uses full JSON Schema on the wire. Validate the
+                # actual JSON text with the strict local model, regardless of
+                # whether the SDK also supplies a parsed object.
+                if is_critic:
+                    return CriticReport.model_validate_json(response.text)
 
                 # The Google GenAI SDK parses structured responses into the
                 # requested Pydantic model when it can. Prefer that result so
@@ -442,7 +477,8 @@ def guardrail_node(state: dict) -> dict:
         llm = _get_llm(temperature=0.0, **get_settings().llm.routing_parameters())
         structured_llm = llm.with_structured_output(GuardrailScoring)
         result: GuardrailScoring = structured_llm.invoke(
-            GUARDRAIL_PROMPT.format_messages(
+            format_data_prompt(
+                GUARDRAIL_PROMPT,
                 query=query,
                 history_summary=_format_history(chat_history),
                 public_facts=public_facts_block(),
@@ -468,6 +504,8 @@ def guardrail_node(state: dict) -> dict:
         )
         if score >= 60:
             destination = RoutingDestination.RETRIEVE
+            if category == AgentCategory.OUT_OF_SCOPE:
+                category = AgentCategory.PROFESSIONAL
         else:
             destination = RoutingDestination.OUT_OF_SCOPE
             category = AgentCategory.OUT_OF_SCOPE
@@ -536,10 +574,8 @@ def condense_query_node(state: dict) -> dict:
       1. Standalone rewriting (pronoun/ellipsis resolution against history),
          the condense-before-retrieve pattern whose absence was the largest
          measured defect cluster.
-      2. English retrieval-query normalization: the KB is mostly English, so
-         French queries lexically miss chunks their English twins hit (the
-         dominant round-2 defect theme). The English form is used ONLY for
-         retrieval; the reply language comes from ``original_query``.
+      2. English retrieval-query normalization: the KB is English, so
+         queries can miss relevant chunks. The English form is used for retrieval.
 
     Normally a FREE passthrough: the guardrail emits both rewrites in its own
     structured call (one round trip saved per turn). This node only makes its
@@ -547,23 +583,21 @@ def condense_query_node(state: dict) -> dict:
     """
     query = state.get("query", "")
     chat_history = state.get("chat_history", [])
-    user_language = state.get("user_language", "en")
     steps = list(state.get("reasoning_steps", []))
 
     if state.get("retrieval_query"):
         # Guardrail already condensed in the same call
         return {"reasoning_steps": steps}
 
-    needs_translation = _detect_reply_language(query, user_language) != "English"
-    if (not chat_history and not needs_translation) or not query.strip():
+    if not chat_history or not query.strip():
         return {"original_query": query, "reasoning_steps": steps}
 
     try:
         llm = _get_llm(temperature=0.0)
         structured_llm = llm.with_structured_output(CondensedQuery)
         result: CondensedQuery = structured_llm.invoke(
-            CONDENSE_PROMPT.format_messages(
-                history=_format_history(chat_history), query=query
+            format_data_prompt(
+                CONDENSE_PROMPT, history=_format_history(chat_history), query=query
             )
         )
         standalone = result.standalone_query.strip() or query
@@ -603,8 +637,7 @@ def condense_query_node(state: dict) -> dict:
 # ended, generic role chunks otherwise crowd out the "tenure ended" answer.
 _TEMPORAL_QUERY_PATTERN = __import__("re").compile(
     r"\b(latest|current(ly)?|now|today|still|recent|present|last (role|job|"
-    r"position)|dernier|derniere|dernière|actuel(le(ment)?)?|aujourd'hui|"
-    r"maintenant|encore|toujours)\b",
+    r"position))\b",
     __import__("re").IGNORECASE,
 )
 
@@ -643,8 +676,7 @@ def _temporal_boost(query: str, docs: List[Document]) -> List[Document]:
 _HIGHLIGHT_QUERY_PATTERN = __import__("re").compile(
     r"\b(impress|highlights?|why (should|would)|why hire|stand ?out|"
     r"elevator pitch|top achievements?|best (work|achievements?)|"
-    r"sell me|convince me|pourquoi (recruter|embaucher|lui)|"
-    r"impressionne|points? forts?|meilleures? (realisations?|réalisations?))\b",
+    r"sell me|convince me)\b",
     __import__("re").IGNORECASE,
 )
 _HIGHLIGHT_TERMS = (
@@ -666,24 +698,17 @@ _SUBTOPIC_CUES = {
         "education",
         "university",
         "certification",
-        "diplome",
-        "diplôme",
-        "etudes",
-        "études",
-        "formation",
-        "universite",
-        "université",
     ),
-    "role": ("role", "job", "position", "poste", "emploi", "travaille", "work"),
-    "skills": ("skill", "tool", "technology", "competence", "compétence", "stack"),
-    "community": ("community", "isheero", "takwimu", "award", "prix", "recherche"),
+    "role": ("role", "job", "position", "work"),
+    "skills": ("skill", "tool", "technology", "competence", "stack"),
+    "community": ("community", "isheero", "takwimu", "award"),
 }
 
 
 def _compound_subqueries(query: str):
     """Return per-domain sub-queries when a question spans multiple domains."""
     low = query.lower()
-    if " and " not in low and " et " not in low and "?" not in low[:-1]:
+    if " and " not in low and "?" not in low[:-1]:
         return []
     hit = [dom for dom, cues in _SUBTOPIC_CUES.items() if any(c in low for c in cues)]
     if len(hit) < 2:
@@ -693,14 +718,13 @@ def _compound_subqueries(query: str):
 
 
 _CAREER_QUESTION = re.compile(
-    r"\b(?:roles?|jobs?|positions?|career|employment|rôles?|postes?|emploi|carri[eè]re)\b"
-    r"|\bwhat (?:was|did) (?:bolaji(?: balogoun)?|he) (?:doing|do)\b"
-    r"|\bque faisait (?:bolaji|il)\b",
+    r"\b(?:roles?|jobs?|positions?|career|employment)\b"
+    r"|\bwhat (?:was|did) (?:bolaji(?: balogoun)?|he) (?:doing|do)\b",
     re.IGNORECASE,
 )
 _JUNIOR_MENTORING_QUESTION = re.compile(
-    r"\b(?:mentor\w*|coach\w*|encadr\w*)\b.*\b(?:junior|intern|graduate|stagiaire)\b"
-    r"|\b(?:junior|intern|graduate|stagiaire)\b.*\b(?:mentor\w*|coach\w*|encadr\w*)\b",
+    r"\b(?:mentor\w*|coach\w*)\b.*\b(?:junior|intern|graduate)\b"
+    r"|\b(?:junior|intern|graduate)\b.*\b(?:mentor\w*|coach\w*)\b",
     re.IGNORECASE,
 )
 
@@ -735,9 +759,7 @@ def _supplement_focused_evidence(
             for document, score in pairs
             if (document.metadata.get("source") or document.metadata.get("filename"))
             == "91_role_timeline.txt"
-            and re.search(
-                rf"^- (?:In|En) {year}, ", document.page_content, re.MULTILINE
-            )
+            and re.search(rf"^- In {year}, ", document.page_content, re.MULTILINE)
         ][:1]
     if not pairs:
         return documents
@@ -760,7 +782,7 @@ def _prioritize_career_year(
     if not year:
         return documents
 
-    entry_pattern = re.compile(rf"^- (?:In|En) {year}, [^\n]+\n?", re.MULTILINE)
+    entry_pattern = re.compile(rf"^- In {year}, [^\n]+\n?", re.MULTILINE)
     for index, document in enumerate(documents):
         source = document.metadata.get("source") or document.metadata.get("filename")
         if source != "91_role_timeline.txt":
@@ -788,7 +810,7 @@ def retrieve_node(state: dict) -> dict:
 
     Search preference: retry rewrite > English-normalized retrieval query >
     raw query. The English form exists because the KB is English and BM25 is
-    lexical; generation still answers in the user's language.
+    lexical; generation answers in English.
     """
     category = state.get("category", AgentCategory.PROFESSIONAL)
     query = (
@@ -962,7 +984,7 @@ def grade_documents_node(state: dict) -> dict:
         llm = _get_llm(temperature=0.0, **get_settings().llm.routing_parameters())
         structured_llm = llm.with_structured_output(BatchGradeResult)
         result: BatchGradeResult = structured_llm.invoke(
-            BATCH_GRADE_PROMPT.format_messages(query=query, docs=doc_summaries)
+            format_data_prompt(BATCH_GRADE_PROMPT, query=query, docs=doc_summaries)
         )
 
         # Filter to valid indices only
@@ -1008,7 +1030,7 @@ def rewrite_query_node(state: dict) -> dict:
         llm = _get_llm(temperature=0.3)
         structured_llm = llm.with_structured_output(QueryRewrite)
         result: QueryRewrite = structured_llm.invoke(
-            REWRITE_PROMPT.format_messages(query=query, history=history_str)
+            format_data_prompt(REWRITE_PROMPT, query=query, history=history_str)
         )
         new_query = result.rewritten_query
 
@@ -1024,7 +1046,7 @@ def rewrite_query_node(state: dict) -> dict:
             detail=f"old={query[:40]} new={new_query[:40]}",
         )
     )
-    return {"rewritten_query": new_query, "query": new_query, "reasoning_steps": steps}
+    return {"rewritten_query": new_query, "reasoning_steps": steps}
 
 
 # ===================================================================
@@ -1094,139 +1116,6 @@ _LEAK_PHRASES = [
 ]
 
 
-# French detection markers, split by ambiguity. STRONG tokens are
-# unambiguously French; WEAK tokens also appear in English text ("role",
-# "experience", "est") and previously misfired: "What was his latest role?"
-# was classified French and answered in French (measured defect s01).
-_FR_STRONG = frozenset(
-    {
-        "quel",
-        "quelle",
-        "quels",
-        "quelles",
-        "quoi",
-        "où",
-        "quand",
-        "comment",
-        "pourquoi",
-        "combien",
-        "cette",
-        "ces",
-        "du",
-        "au",
-        "aux",
-        "chez",
-        "travaille",
-        "travailler",
-        "travaillait",
-        "expérience",
-        "rôle",
-        "poste",
-        "emploi",
-        "entreprise",
-        "société",
-        "équipe",
-        "equipe",
-        "parle",
-        "parler",
-        "parlez",
-        "dites",
-        "raconte",
-        "compétences",
-        "competences",
-        "bonjour",
-        "salut",
-        "merci",
-        "dernier",
-        "derniere",
-        "dernière",
-        "actuellement",
-        "aujourd'hui",
-        "maintenant",
-        "encore",
-        "toujours",
-        "était",
-        "etait",
-        "été",
-        "publie",
-        "publié",
-        "études",
-        "etudes",
-        "diplôme",
-        "diplome",
-        "langues",
-    }
-)
-
-_FR_WEAK = frozenset(
-    {
-        "qui",
-        "que",
-        "ou",
-        "est",
-        "sont",
-        "ce",
-        "le",
-        "la",
-        "les",
-        "un",
-        "une",
-        "des",
-        "de",
-        "il",
-        "elle",
-        "son",
-        "sa",
-        "ses",
-        "mon",
-        "ma",
-        "mes",
-        "avec",
-        "sans",
-        "pour",
-        "dans",
-        "sur",
-        "entre",
-        "et",
-        "en",
-    }
-)
-
-
-def _detect_reply_language(query: str, user_language: str = "en") -> str:
-    """Return 'French' or 'English' for the reply.
-
-    Requires UNAMBIGUOUS French evidence (strong markers, elisions like
-    "qu'a", or accented characters) so English questions containing shared
-    vocabulary ("role", "experience") are never misrouted to French.
-    """
-    import re as _re
-
-    default = "French" if user_language.lower().startswith("fr") else "English"
-    if not query:
-        return default
-
-    tokens = _re.findall(r"[a-zA-ZÀ-ÿ']+", query.lower())
-    if not tokens:
-        return default
-
-    strong = sum(1 for t in tokens if t in _FR_STRONG)
-    # Elisions (qu'a, j'ai, l'entreprise, d'une) are unambiguous French
-    strong += sum(1 for t in tokens if _re.match(r"^(?:qu|j|l|d|n|s|m)'\w", t))
-    weak = sum(1 for t in tokens if t in _FR_WEAK)
-    has_accent = bool(_re.search(r"[àâçéèêëîïôùûÿœæ]", query.lower()))
-
-    if has_accent and (strong + weak) >= 1:
-        return "French"
-    if strong >= 1 and (strong + weak) >= 2:
-        return "French"
-    if len(tokens) <= 5 and strong >= 1:
-        return "French"
-    if user_language.lower().startswith("fr") and (strong + weak) >= 1:
-        return "French"
-    return "English"
-
-
 def _sanitize_answer(answer: str) -> str:
     """Strip RAG/context leakage phrases from generated answers.
 
@@ -1251,25 +1140,6 @@ def _sanitize_answer(answer: str) -> str:
     return out.strip()
 
 
-def _validate_answer_language(
-    answer: str, reply_language: str, user_language: str
-) -> bool:
-    """True when the answer's detected language matches the requested one."""
-    if not answer:
-        return True
-    detected = _detect_reply_language(answer, user_language)
-    return detected == reply_language
-
-
-def _translate_answer(answer: str, reply_language: str) -> str:
-    """Deterministic translation fallback for the language validator."""
-    llm = _get_llm(temperature=0.0)
-    response = llm.invoke(
-        TRANSLATE_PROMPT.format_messages(target_language=reply_language, text=answer)
-    )
-    return response.content.strip() or answer
-
-
 def _select_context_docs(
     graded_docs: List[Document], query="", original_query=None
 ) -> List[Document]:
@@ -1288,9 +1158,16 @@ def _select_context_docs(
             return 0.0
         return len(ta & tb) / min(len(ta), len(tb))
 
-    from app.services.evidence_policy import focus_single_case, retained_facet_indices
+    from app.services.evidence_policy import (
+        focus_single_case,
+        focused_case_context,
+        retained_facet_indices,
+    )
 
-    graded_docs = focus_single_case(graded_docs, query, original_query)
+    focused = focus_single_case(graded_docs, query, original_query)
+    graded_docs = (
+        focused_case_context(graded_docs, query) if focused is graded_docs else focused
+    )
     protected = retained_facet_indices(graded_docs, query)
     selected: List[Document] = [
         doc for i, doc in enumerate(graded_docs) if i in protected
@@ -1316,23 +1193,27 @@ def _evidence_context(documents: List[Document]) -> str:
     return "\n\n---\n\n".join(
         json.dumps(
             {
-                key: doc.metadata.get(key)
-                for key in (
-                    "chunk_id",
-                    "source",
-                    "section_header",
-                    "parent_context",
-                    "scope_context",
-                    "evidence_type",
-                    "metric_scope",
-                    "conversation_coverage",
-                )
+                "evidence_ref": index,
+                **{
+                    key: doc.metadata.get(key)
+                    for key in (
+                        "chunk_id",
+                        "source",
+                        "section_header",
+                        "parent_context",
+                        "scope_context",
+                        "evidence_type",
+                        "metric_scope",
+                        "conversation_coverage",
+                        "required_facet",
+                    )
+                },
             },
             ensure_ascii=False,
         )
         + "\n"
         + doc.page_content
-        for doc in documents
+        for index, doc in enumerate(documents, start=1)
     )
 
 
@@ -1376,6 +1257,7 @@ def generate_node(state: dict) -> dict:
         return {
             "answer": _insufficient_answer(state),
             "confidence": 0.0,
+            "unknown_details": (),
             "context_documents": [],
             "reasoning_steps": steps,
         }
@@ -1393,15 +1275,10 @@ def generate_node(state: dict) -> dict:
     # The reply language is decided ONCE from the question the user typed
     # (original_query survives condensation) and passed explicitly; the
     # validator below enforces it instead of exhorting the model.
-    user_language = state.get("user_language", "en")
-    language_source = state.get("original_query") or query
-    reply_language = _detect_reply_language(language_source, user_language)
+    reply_language = "English"
 
-    system_prompt_template = GENERATE_SYSTEM_PROMPTS.get(
+    system_prompt = GENERATE_SYSTEM_PROMPTS.get(
         category, GENERATE_SYSTEM_PROMPTS[AgentCategory.PROFESSIONAL]
-    )
-    system_prompt = system_prompt_template.replace(
-        "{public_facts}", public_facts_block()
     )
     today = __import__("datetime").date.today().isoformat()
 
@@ -1414,7 +1291,7 @@ def generate_node(state: dict) -> dict:
             **generation_settings.thinking_parameters(generation=True),
         )
         structured_llm = llm.with_structured_output(GeneratedAnswer)
-        return structured_llm.invoke(
+        result = structured_llm.invoke(
             format_data_prompt(
                 GENERATE_PROMPT,
                 system_prompt=system_prompt + extra_instruction,
@@ -1422,9 +1299,12 @@ def generate_node(state: dict) -> dict:
                 today=today,
                 context=context,
                 chat_history=history_str or "(none)",
-                query=original,
+                query=question_context(state, context_docs),
             )
         )
+        if result.unknown_requirement_refs:
+            raise ValueError("Draft writer returned revision-only checklist IDs")
+        return result
 
     from app.services.experience_status import experience_status_answer
     from app.services.service_inventory import inventory_followup
@@ -1447,6 +1327,7 @@ def generate_node(state: dict) -> dict:
                 detail="retrieved inventory minus prior listed labels",
             )
         )
+    unknown_details = ()
     try:
         result = (
             GeneratedAnswer(answer=status_answer, confidence=0.9)
@@ -1459,36 +1340,7 @@ def generate_node(state: dict) -> dict:
         )
         answer = _sanitize_answer(result.answer)
         confidence = result.confidence
-
-        # Language validator: retry once with a corrective instruction, then
-        # fall back to deterministic translation. Validation, not exhortation.
-        if not _validate_answer_language(answer, reply_language, user_language):
-            logger.info("language_mismatch detected=not-%s; retrying", reply_language)
-            steps.append(
-                ReasoningStep(
-                    node="generate",
-                    action="language_retry",
-                    detail=f"expected={reply_language}",
-                )
-            )
-            try:
-                retry = _call_generate(
-                    LANGUAGE_RETRY_INSTRUCTION.format(reply_language=reply_language)
-                )
-                retried = _sanitize_answer(retry.answer)
-                if _validate_answer_language(retried, reply_language, user_language):
-                    answer, confidence = retried, retry.confidence
-                else:
-                    answer = _sanitize_answer(_translate_answer(answer, reply_language))
-                    steps.append(
-                        ReasoningStep(
-                            node="generate",
-                            action="language_translated",
-                            detail=reply_language,
-                        )
-                    )
-            except Exception as exc:
-                logger.warning("Language retry failed (keeping draft): %s", exc)
+        unknown_details = result.unknown_details
 
     except Exception as exc:
         logger.error("Generate node error: %s", exc)
@@ -1500,6 +1352,7 @@ def generate_node(state: dict) -> dict:
             "Please try again, or reach out to Bolaji at hello@bolablg.com."
         )
         confidence = 0.0
+        unknown_details = ()
 
     steps.append(
         ReasoningStep(
@@ -1515,6 +1368,7 @@ def generate_node(state: dict) -> dict:
     return {
         "answer": answer,
         "confidence": confidence,
+        "unknown_details": unknown_details,
         "context_documents": context_docs,
         "requires_grounding": bool(context_docs),
         "reasoning_steps": steps,
@@ -1528,11 +1382,8 @@ def generate_node(state: dict) -> dict:
 
 # Keep failed verification concise and respect requests for no outreach.
 def _insufficient_answer(state: dict) -> str:
-    language = _detect_reply_language(
-        state.get("original_query") or state.get("query", ""),
-        state.get("user_language", "en"),
-    )
-    lang = "fr" if language == "French" else "en"
+    language = "English"
+    lang = "en"
     return INSUFFICIENT_EVIDENCE_ANSWERS[lang].format(
         contact_email=config.CONTACT_EMAIL
     )
@@ -1547,6 +1398,7 @@ def _verification_scope(state):
 
 def verify_grounding_node(state: dict) -> dict:
     """Validate the exact delivered text, including deterministic restorations."""
+    from app.graph.answer_agents import collect_rendered_limits, render_unknown_details
     from app.graph.answer_completeness import (
         preserve_primary_language,
         preserve_requested_degrees,
@@ -1564,10 +1416,7 @@ def verify_grounding_node(state: dict) -> dict:
     docs = prepare_evidence(state.get("context_documents", []) or [], query)
     from app.services.service_inventory import inventory_followup
 
-    language = _detect_reply_language(
-        state.get("original_query") or state.get("query", ""),
-        state.get("user_language", "en"),
-    )
+    language = "English"
     # Recompute once from this request after discarding incoming metadata.
     followup = inventory_followup(state, docs, language)
     draft = state.get("answer", "")
@@ -1575,7 +1424,13 @@ def verify_grounding_node(state: dict) -> dict:
     draft, degree_added = preserve_requested_degrees(draft, docs, query, language)
     draft, numeric_facts = preserve_percentage_qualifiers(draft, docs, language)
     draft, project_names = preserve_project_identity(draft, docs, query, language)
-    draft, restored_details = preserve_requested_evidence(draft, docs, query, language)
+    draft, rendered_limits = render_unknown_details(
+        draft, state.get("unknown_details", ()), language
+    )
+    policy_limits: list[str] = []
+    draft, restored_details = preserve_requested_evidence(
+        draft, docs, query, language, limit_sentences=policy_limits
+    )
     coverage = next(
         (
             doc.metadata["conversation_coverage"]
@@ -1610,7 +1465,17 @@ def verify_grounding_node(state: dict) -> dict:
             ],
         }
     verification_state = {**state, "answer": draft, "context_documents": docs}
-    result = _verify_grounding_llm_node(verification_state)
+    result = _verify_grounding_llm_node(
+        verification_state,
+        rendered_limits=collect_rendered_limits(
+            draft,
+            language,
+            rendered_limits
+            + tuple(
+                RenderedLimit(sentence) for sentence in dict.fromkeys(policy_limits)
+            ),
+        ),
+    )
     result["verification_method"] = (
         "llm_claim_grounding" if result.get("grounding_checked") else "unverified"
     )
@@ -1619,10 +1484,12 @@ def verify_grounding_node(state: dict) -> dict:
         final_answer = result.get("answer", draft)
         violations = disputed_claims(final_answer)
         if violations:
-            lang = "fr" if language == "French" else "en"
+            lang = "en"
             result.update(
                 answer=DISPUTED_EVIDENCE_ANSWERS[lang],
                 confidence=0.0,
+                grounding_checked=False,
+                verification_method="deterministic_disputed_refusal",
                 unsupported_claims=violations,
             )
             result["reasoning_steps"].append(
@@ -1684,298 +1551,196 @@ def verify_grounding_node(state: dict) -> dict:
 
 
 @_bounded_grounding_calls
-def _verify_grounding_llm_node(state: dict) -> dict:
-    """Claim-level verification after generate: fail closed on unsupported
-    claims AND on grounded-but-wrong-topic substitutions.
-
-    Redirects do not enter this node. Knowledge answers without evidence or a
-    working verifier receive a refusal, never an unverified draft.
-    """
-    answer = state.get("answer", "")
-    agent_type = state.get("agent_type", "professional")
-    context_docs = state.get("context_documents", []) or []
-    question = state.get("original_query") or state.get("query", "")
-    scope_query = _verification_scope(state)
-    conversation_context = (
-        _format_history(state.get("chat_history", []), turns=5, cap=None)
-        if scope_query != question
-        else "(none)"
+def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
+    """Critic -> conditional reviser -> critic, sharing at most three SDK calls."""
+    from app.graph.answer_agents import (
+        KnowledgeBaseCritic,
+        ResponseReviser,
+        collect_rendered_limits,
+        render_unknown_details,
     )
-    steps = list(state.get("reasoning_steps", []))
-
-    try:
-        from app.settings import get_settings
-
-        enabled = get_settings().llm.grounding_verifier_enabled
-    except Exception:
-        enabled = True
-
-    if not enabled or not answer or not context_docs:
-        steps.append(
-            ReasoningStep(
-                node="verify_grounding",
-                action="skipped",
-                detail=(
-                    "disabled"
-                    if not enabled
-                    else f"agent={agent_type} " f"context_docs={len(context_docs)}"
-                ),
-            )
-        )
-        result = {
-            "grounding_checked": False,
-            "unsupported_claims": [],
-            "reasoning_steps": steps,
-        }
-        result.update(answer=_insufficient_answer(state), confidence=0.0)
-        return result
-
-    context = _evidence_context(context_docs)
-
+    from app.graph.numeric_grounding import preserve_percentage_qualifiers
     from app.services.evidence_policy import (
         constraint_failures,
-        describe_constraints,
         preserve_project_identity,
         preserve_requested_evidence,
     )
+    from app.settings import get_settings
 
-    violations = constraint_failures(answer, context_docs, scope_query)
-    try:
-        from app.settings import get_settings
+    answer = state.get("answer", "")
+    docs = state.get("context_documents", []) or []
+    question = _verification_scope(state) or "(unknown)"
+    language = "English"
+    steps = list(state.get("reasoning_steps", []))
+    problems = []
 
-        verification_settings = get_settings().llm
-        llm = _get_llm(
-            temperature=0.0,
-            **verification_settings.verifier_parameters(),
-        )
-        structured_llm = llm.with_structured_output(GroundingVerdict)
-        verdict: GroundingVerdict = structured_llm.invoke(
-            format_data_prompt(
-                VERIFY_GROUNDING_PROMPT,
-                question=question or "(unknown)",
-                conversation_context=conversation_context,
-                context=context,
-                answer=answer,
-                constraint_failures=describe_constraints(violations),
-            )
-        )
-    except Exception as exc:
-        logger.warning(
-            "Grounding verifier error (answer withheld): %s",
-            _verifier_failure_category(exc),
-        )
-        steps.append(
-            ReasoningStep(
-                node="verify_grounding",
-                action="warning",
-                detail="structured verifier unavailable: "
-                + _verifier_failure_category(exc),
-            )
-        )
+    def withheld(action="withheld", stage="critic", category=""):
+        detail = "answer withheld" + (": " + category if category else "")
+        steps.append(ReasoningStep(node=stage, action=action, detail=detail))
         return {
             "answer": _insufficient_answer(state),
             "confidence": 0.0,
             "grounding_checked": False,
-            "unsupported_claims": [],
+            "unsupported_claims": problems,
             "reasoning_steps": steps,
         }
 
-    if verdict.is_grounded and verdict.addresses_question and not violations:
-        steps.append(
-            ReasoningStep(node="verify_grounding", action="grounded", detail="")
+    try:
+        settings = get_settings().llm
+        if not settings.grounding_verifier_enabled or not answer or not docs:
+            return withheld("skipped")
+        context = _evidence_context(docs)
+        critic = KnowledgeBaseCritic(
+            _get_llm(temperature=0.0, **settings.verifier_parameters()),
+            context,
+            len(docs),
         )
-        return {
-            "grounding_checked": True,
-            "unsupported_claims": [],
-            "reasoning_steps": steps,
-        }
-
-    corrected = _sanitize_answer(verdict.corrected_answer.strip())
-    from app.graph.numeric_grounding import preserve_percentage_qualifiers
-
-    corrected, _ = preserve_percentage_qualifiers(
-        corrected,
-        context_docs,
-        _detect_reply_language(question, state.get("user_language", "en")),
-    )
-    steps.append(
-        ReasoningStep(
-            node="verify_grounding",
-            action="corrected",
-            detail=f"unsupported={len(verdict.unsupported_claims)} on_topic={verdict.addresses_question}",
+        violations = constraint_failures(answer, docs, question)
+        constraints = violation_context(violations, docs, answer=answer, query=question)
+        model_question = question_context(state, docs, original_findings=constraints)
+        report = critic.review(
+            question=model_question,
+            answer=answer,
+            original_answer=answer,
+            constraints=constraints,
+            rendered_limits=rendered_limits,
         )
-    )
-    corrected, _ = preserve_project_identity(
-        corrected,
-        context_docs,
-        scope_query,
-        _detect_reply_language(question, state.get("user_language", "en")),
-    )
-    corrected, _ = preserve_requested_evidence(
-        corrected,
-        context_docs,
-        scope_query,
-        _detect_reply_language(question, state.get("user_language", "en")),
-    )
-    repair_failures = constraint_failures(corrected, context_docs, scope_query)
-    repair_attempted = False
-    # One recovery for an empty/incomplete first correction. The exact candidate
-    # still needs both deterministic checks and independent verification below.
-    if not corrected or repair_failures:
-        repair_attempted = True
-        try:
-            repair = (
-                _get_llm(temperature=0.0)
-                .with_structured_output(GeneratedAnswer)
-                .invoke(
-                    format_data_prompt(
-                        REPAIR_GROUNDING_PROMPT,
-                        question=question or "(unknown)",
-                        conversation_context=conversation_context,
-                        context=context,
-                        answer=corrected or answer,
-                        language=_detect_reply_language(
-                            question, state.get("user_language", "en")
-                        ),
-                        constraint_failures=describe_constraints(
-                            list(dict.fromkeys(violations + repair_failures))
-                        )
-                        + "; "
-                        + "; ".join(verdict.unsupported_claims),
-                    )
-                )
-            )
-            corrected = _sanitize_answer(repair.answer.strip())
-            corrected, _ = preserve_percentage_qualifiers(
-                corrected,
-                context_docs,
-                _detect_reply_language(question, state.get("user_language", "en")),
-            )
-            corrected, _ = preserve_project_identity(
-                corrected,
-                context_docs,
-                scope_query,
-                _detect_reply_language(question, state.get("user_language", "en")),
-            )
-            corrected, _ = preserve_requested_evidence(
-                corrected,
-                context_docs,
-                scope_query,
-                _detect_reply_language(question, state.get("user_language", "en")),
-            )
+        assessment_findings = review_claim_findings(report, docs, question)
+        if critic.approves(report) and not violations and not assessment_findings:
             steps.append(
                 ReasoningStep(
-                    node="verify_grounding",
-                    action="bounded_repair",
-                    detail="empty or source-scope-incomplete correction",
+                    node="critic", action="grounded", detail="original draft approved"
                 )
             )
-        except Exception:
-            corrected = ""
-            logger.warning("Bounded grounding repair unavailable")
-    # A correction is another draft, not proof. Recheck changed text once.
+            return {
+                "grounding_checked": True,
+                "unsupported_claims": [],
+                "reasoning_steps": steps,
+            }
 
-    final_failures = constraint_failures(corrected, context_docs, scope_query)
-    if corrected and not final_failures:
-        try:
-            recheck = structured_llm.invoke(
-                format_data_prompt(
-                    VERIFY_GROUNDING_PROMPT,
-                    question=question or "(unknown)",
-                    conversation_context=conversation_context,
-                    context=context,
-                    answer=corrected,
-                    constraint_failures="none",
+        def review_codes(review):
+            # Public diagnostics carry bounded codes, never raw critic text.
+            codes = [
+                "critic:" + field
+                for field in (
+                    "is_grounded",
+                    "addresses_question",
+                    "is_complete",
+                    "preserves_supported_content",
+                )
+                if not getattr(review, field)
+            ]
+            if review.issues:
+                codes.append("critic:issues")
+            codes.extend(
+                "critic:" + claim.status
+                for claim in review.claims
+                if claim.status in ("unsupported", "inaccurate", "disputed")
+            )
+            return codes or ["critic:invalid_assessment"]
+
+        problems = list(
+            dict.fromkeys(
+                violations
+                + review_codes(report)
+                + ["critic_claim:" + finding["id"] for finding in assessment_findings]
+            )
+        )
+        if assessment_findings:
+            constraints = json.dumps(
+                (json.loads(constraints) if constraints != "none" else [])
+                + assessment_findings,
+                ensure_ascii=False,
+            )
+            model_question = question_context(
+                state, docs, original_findings=constraints
+            )
+        steps.append(
+            ReasoningStep(node="critic", action="rejected", detail="revision required")
+        )
+        # Reserve enough room for both editing and independent final approval.
+        # Transport and parse retries have already spent this same counter.
+        if (_grounding_provider_calls.get() or 0) < 2:
+            return withheld()
+        required_aspects = tuple(
+            row.requirement.strip() for row in report.question_coverage
+        )
+        revision = ResponseReviser(_get_llm(temperature=0.0), context).revise(
+            question=model_question,
+            answer=answer,
+            report=report,
+            constraints=constraints,
+            language=language,
+            rendered_limits=rendered_limits,
+        )
+        revised = _sanitize_answer(revision.answer)
+        if not revised and not revision.unknown_details:
+            return withheld(stage="reviser")
+        revised, _ = preserve_percentage_qualifiers(revised, docs, language)
+        revised, _ = preserve_project_identity(revised, docs, question, language)
+        revised, revised_limits = render_unknown_details(
+            revised, revision.unknown_details, language
+        )
+        policy_limits: list[str] = []
+        revised, _ = preserve_requested_evidence(
+            revised, docs, question, language, limit_sentences=policy_limits
+        )
+        final_failures = constraint_failures(revised, docs, question)
+        steps.append(
+            ReasoningStep(
+                node="reviser",
+                action="revised",
+                detail="candidate requires final approval",
+            )
+        )
+        if final_failures:
+            problems = list(dict.fromkeys(problems + final_failures))
+            return withheld()
+        final = critic.review(
+            question=model_question,
+            answer=revised,
+            original_answer=answer,
+            constraints="none",
+            requirements=required_aspects,
+            rendered_limits=collect_rendered_limits(
+                revised,
+                language,
+                revised_limits
+                + tuple(
+                    RenderedLimit(sentence) for sentence in dict.fromkeys(policy_limits)
+                ),
+            ),
+        )
+        final_findings = review_claim_findings(final, docs, question)
+        if not critic.approves(final) or final_findings:
+            problems = list(
+                dict.fromkeys(
+                    problems
+                    + review_codes(final)
+                    + ["critic_claim:" + finding["id"] for finding in final_findings]
                 )
             )
-            if recheck.is_grounded and recheck.addresses_question:
-                return {
-                    "answer": corrected,
-                    "confidence": min(state.get("confidence", 0.5), 0.5),
-                    "grounding_checked": True,
-                    "unsupported_claims": verdict.unsupported_claims + violations,
-                    "reasoning_steps": steps,
-                }
-            final_failures = list(recheck.unsupported_claims)
-            # A second verifier correction is still only a draft. Use a spare
-            # SDK call only when no separate repair was attempted. Retries have
-            # already consumed the same counter, so this cannot add a fourth call.
-            if (
-                not repair_attempted
-                and (_grounding_provider_calls.get() or 0) > 0
-                and recheck.corrected_answer.strip()
-            ):
-                candidate = _sanitize_answer(recheck.corrected_answer.strip())
-                candidate, _ = preserve_percentage_qualifiers(
-                    candidate,
-                    context_docs,
-                    _detect_reply_language(question, state.get("user_language", "en")),
-                )
-                candidate, _ = preserve_project_identity(
-                    candidate,
-                    context_docs,
-                    scope_query,
-                    _detect_reply_language(question, state.get("user_language", "en")),
-                )
-                candidate, _ = preserve_requested_evidence(
-                    candidate,
-                    context_docs,
-                    scope_query,
-                    _detect_reply_language(question, state.get("user_language", "en")),
-                )
-                final_failures = constraint_failures(
-                    candidate, context_docs, scope_query
-                )
-                if (
-                    candidate
-                    and " ".join(candidate.split()) != " ".join(corrected.split())
-                    and " ".join(candidate.split()) != " ".join(answer.split())
-                    and not final_failures
-                ):
-                    approval = structured_llm.invoke(
-                        format_data_prompt(
-                            VERIFY_GROUNDING_PROMPT,
-                            question=question or "(unknown)",
-                            conversation_context=conversation_context,
-                            context=context,
-                            answer=candidate,
-                            constraint_failures="none",
-                        )
-                    )
-                    final_failures = list(approval.unsupported_claims)
-                    if approval.is_grounded and approval.addresses_question:
-                        steps.append(
-                            ReasoningStep(
-                                node="verify_grounding",
-                                action="correction_reverified",
-                                detail="independent approval within the shared SDK budget",
-                            )
-                        )
-                        return {
-                            "answer": candidate,
-                            "confidence": min(state.get("confidence", 0.5), 0.5),
-                            "grounding_checked": True,
-                            "unsupported_claims": verdict.unsupported_claims
-                            + violations,
-                            "reasoning_steps": steps,
-                        }
-        except Exception:
-            logger.warning("Corrected answer verification unavailable")
-    steps.append(
-        ReasoningStep(
-            node="verify_grounding",
-            action="withheld",
-            detail="correction did not pass bounded final verification: "
-            + "; ".join(final_failures)[:400],
+            return withheld()
+        steps.append(
+            ReasoningStep(
+                node="critic",
+                action="revision_approved",
+                detail="exact revised text approved",
+            )
         )
-    )
-    return {
-        "answer": _insufficient_answer(state),
-        "confidence": 0.0,
-        "grounding_checked": False,
-        "unsupported_claims": verdict.unsupported_claims + violations,
-        "reasoning_steps": steps,
-    }
+        return {
+            "answer": revised,
+            "confidence": min(state.get("confidence", 0.5), 0.5),
+            "grounding_checked": True,
+            "unsupported_claims": problems,
+            "reasoning_steps": steps,
+        }
+    except Exception as exc:
+        # Reports and provider errors can contain source/draft text. Keep them
+        # internal instead of putting them in public reasoning or normal logs.
+        category = _verifier_failure_category(exc)
+        logger.warning("KB answer review unavailable (%s); answer withheld", category)
+        return withheld("warning", category=category)
 
 
 # ===================================================================
@@ -2008,85 +1773,24 @@ def _oos_contact_actions(session_id: str, end_chat: bool) -> List[Dict[str, Any]
     ]
 
 
-# Canned redirect copy per language: the LLM path only covers the first
-# redirect, so hardcoded English here answered French adversarial turns in
-# English (measured defect s26-fr).
-_OOS_CANNED = {
-    "English": {
-        "fallback": (
-            "I can only answer questions about Bolaji's professional background, "
-            "education, or learning advice. Could you ask about one of those?"
-        ),
-        "second": (
-            "This is not information I have about Bolaji's professional journey or "
-            "education. Please contact him directly.\n\nChat ended. Thank you for "
-            "your interest!"
-        ),
-        "final": (
-            "For questions outside Bolaji's professional journey or education, "
-            "please contact him directly.\n\nChat ended. Thank you for your interest!"
-        ),
-    },
-    "French": {
-        "fallback": (
-            "Je ne peux repondre qu'aux questions sur le parcours professionnel, "
-            "la formation ou les conseils d'apprentissage de Bolaji. Voulez-vous "
-            "poser une question sur l'un de ces sujets ?"
-        ),
-        "second": (
-            "Je n'ai pas cette information sur le parcours professionnel ou la "
-            "formation de Bolaji. Veuillez le contacter directement.\n\n"
-            "Discussion terminee. Merci de votre interet !"
-        ),
-        "final": (
-            "Pour les questions en dehors du parcours professionnel ou de la "
-            "formation de Bolaji, veuillez le contacter directement.\n\n"
-            "Discussion terminee. Merci de votre interet !"
-        ),
-    },
-}
-
-
 def out_of_scope_node(state: dict) -> dict:
-    """Handle off-topic queries with a polite redirect, in the user's language."""
-    query = state.get("original_query") or state.get("query", "")
+    """Handle off-topic queries with a polite redirect, in English."""
     redirect_count = state.get("redirect_count", 0)
     session_id = state.get("session_id", "")
     steps = list(state.get("reasoning_steps", []))
-
-    reply_language = _detect_reply_language(query, state.get("user_language", "en"))
-    canned = _OOS_CANNED.get(reply_language, _OOS_CANNED["English"])
 
     redirect_count += 1
     actions = []
     should_end = False
 
     if redirect_count <= 1:
-        try:
-            llm = _get_llm(temperature=0.6)
-            response = llm.invoke(OUT_OF_SCOPE_PROMPT.format_messages(query=query))
-            answer = _sanitize_answer(response.content)
-            # Defense-in-depth: if the model echoed any registered prompt text
-            # (exfiltration that slipped past the deterministic detector),
-            # drop it for the canned refusal. Redirects skip grounding, so
-            # this is the last guard on that path.
-            if answer_echoes_prompt(answer):
-                logger.warning("prompt_echo_blocked on out_of_scope path")
-                answer = canned["fallback"]
-            # Same validator discipline as generate: never ship the wrong
-            # language on a redirect either
-            elif not _validate_answer_language(
-                answer, reply_language, state.get("user_language", "en")
-            ):
-                answer = _translate_answer(answer, reply_language)
-        except Exception:
-            answer = canned["fallback"]
+        answer = OUT_OF_SCOPE_ANSWERS["first"]
     elif redirect_count == 2:
-        answer = canned["second"]
+        answer = OUT_OF_SCOPE_ANSWERS["second"]
         should_end = True
         actions = _oos_contact_actions(session_id, end_chat=True)
     else:
-        answer = canned["final"]
+        answer = OUT_OF_SCOPE_ANSWERS["final"]
         should_end = True
         actions = _oos_contact_actions(session_id, end_chat=True)
 

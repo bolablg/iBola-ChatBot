@@ -3,7 +3,6 @@ BOLAJI BALOGOUN - APPS & SIDE PROJECTS
 Portfolio URL: app.bolablg.com
 Bolaji builds side projects to solve real problems and experiment with new technologies.
 
-Quels projets personnels Bolaji a-t-il construits: le chatbot RAG agentique iBola (chat.bolablg.com), uDownloader pour telecharger videos et audios, le convertisseur de salaire Benin, et un outil d'automatisation de rapports Google Sheets.
 
 ---
 
@@ -23,7 +22,7 @@ Distribution: available on GitHub and PyPI (installable via pip).
 
 ---
 
-CONVERTISSEUR SALAIRE BENIN (Salary Converter Benin)
+SALARY CONVERTER BENIN
 What: a web application to calculate net or gross salary in Benin according to the 2025 finance law. Provides a detailed breakdown of employee and employer contributions, taxes, and net take-home pay.
 Stack: Python, Flask, HTML, CSS.
 Live: available for public use.
@@ -58,6 +57,3 @@ Outcome: a scalable, cost-effective cloud analytics platform with 50+ scheduled 
 
 QUESTION: How much data did Bolaji migrate to Google Cloud?
 ANSWER: Bolaji migrated more than 10 TB of Gozem data to Google Cloud within one quarter, without operational interruption.
-
-QUESTION: Quel volume de donnees Bolaji a-t-il migre vers Google Cloud ?
-ANSWER: Bolaji a migre plus de 10 To de donnees de Gozem vers Google Cloud en un trimestre, sans interruption operationnelle.

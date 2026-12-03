@@ -9,14 +9,14 @@ from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import CriticReport, GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     experience_resolution_failures,
     prepare_evidence,
 )
 from scripts.run_eval import check_facts, load_golden
-from tests.prompt_fields import prompt_field
+from tests.review_fixtures import critic_report, reviewed_answer
 
 CASE = json.loads(
     (Path(__file__).parent / "fixtures/tool_status_false_refusal.json").read_text()
@@ -63,18 +63,14 @@ def test_synthetic_grouped_statuses_are_not_supported(draft):
 def test_synthetic_bounded_repair_separates_statuses_and_rechecks_exact_text(accepted):
     verifier = Mock()
     verifier.invoke.side_effect = [
-        GroundingVerdict(
-            is_grounded=False,
-            corrected_answer="",
-            unsupported_claims=CASE["unsupported_claims"],
-        ),
-        GroundingVerdict(is_grounded=accepted),
+        critic_report(is_grounded=False, issues=CASE["unsupported_claims"]),
+        critic_report(is_grounded=accepted),
     ]
     repair = Mock()
     repair.invoke.return_value = GeneratedAnswer(answer=SAFE, confidence=0.8)
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is GroundingVerdict else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
@@ -89,10 +85,7 @@ def test_synthetic_bounded_repair_separates_statuses_and_rechecks_exact_text(acc
         )
     assert verifier.invoke.call_count == 2 and repair.invoke.call_count == 1
     assert (
-        prompt_field(
-            verifier.invoke.call_args_list[1].args[0][-1].content, "draft_answer"
-        )
-        == SAFE
+        reviewed_answer(verifier.invoke.call_args_list[1].args[0][-1].content) == SAFE
     )
     assert result["grounding_checked"] is accepted
     assert result["answer"] == (

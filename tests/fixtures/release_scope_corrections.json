@@ -1,65 +1,12 @@
 [
   {
-    "id": "com-003-fr",
-    "question": "Qu'a publie Bolaji en 2026 ?",
-    "language": "fr",
-    "draft": "En 2026, Bolaji a publié \"From Insight to Action: The Rise of Data Product Engineering in Scaleups\" et \"From files to reliable tables: The promise of open table formats\".",
-    "documents": [
-      {
-        "page_content": "Source: 09_blog_and_newsletter.txt | Title: BOLAJI BALOGOUN - BLOG, NEWSLETTER & PUBLICATIONS | Section: BOLAJI BALOGOUN - BLOG, NEWSLETTER & PUBLICATIONS\n\nPUBLICATION (2026): From Insight to Action: The Rise of Data Product Engineering in Scaleups\nBolaji's 2026 piece arguing that at scaleups, product teams concentrate on the revenue line, so internal data platforms need their own product discipline. The Gozem Data Hub, which he chartered and architected to serve over 700 people, is the working proof of this thesis on Data Product Engineering.\nWhat did Bolaji publish in 2026: From files to reliable tables: The promise of open table formats, and From Insight to Action: The Rise of Data Product Engineering in Scaleups.\nQu'a publié Bolaji en 2026 : From files to reliable tables: The promise of open table formats et From Insight to Action: The Rise of Data Product Engineering in Scaleups.",
-        "metadata": {
-          "filename": "09_blog_and_newsletter.txt",
-          "category": "professional",
-          "section_header": "BOLAJI BALOGOUN - BLOG, NEWSLETTER & PUBLICATIONS",
-          "source_label": "Writing",
-          "chunker_version": "3",
-          "chunk_id": "09_blog_and_newsletter.txt::1",
-          "latest_year": 2026,
-          "source": "09_blog_and_newsletter.txt",
-          "word_count": 122,
-          "canonical_url": "https://www.bolablg.com/llms-full.txt",
-          "parent_context": "",
-          "evidence_type": "curated",
-          "title": "BOLAJI BALOGOUN - BLOG, NEWSLETTER & PUBLICATIONS",
-          "retrieval_rank": 1,
-          "retrieval_score": 0.032787
-        }
-      },
-      {
-        "page_content": "Source: 16_current_status.txt | Title: BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026) | Section: CREDENTIALS: | Parent context: BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026)\n\nGoogle Cloud Professional Data Engineer (November 2025 - November 2027). McKinsey Forward Program (2025). MSc Statistics with Distinction. Founding Vice-President of iSheero. 2026 publication: From Insight to Action: The Rise of Data Product Engineering in Scaleups.",
-        "metadata": {
-          "scope_context": "BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026)",
-          "section_header": "CREDENTIALS:",
-          "chunker_version": "3",
-          "source_label": "Availability record",
-          "chunk_id": "16_current_status.txt::3",
-          "latest_year": 2027,
-          "title": "BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026)",
-          "category": "education",
-          "scope_year": 2026,
-          "parent_context": "BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026)",
-          "source": "16_current_status.txt",
-          "word_count": 36,
-          "evidence_type": "curated",
-          "filename": "16_current_status.txt",
-          "retrieval_rank": 5,
-          "retrieval_score": 0.015625
-        }
-      }
-    ],
-    "observed_unsupported_claims": [
-      "Bolaji published \"From files to reliable tables: The promise of open table formats\" in 2026."
-    ],
-    "corrected_answer": "En 2026, Bolaji a publié \"From Insight to Action: The Rise of Data Product Engineering in Scaleups\" et \"From files to reliable tables: The promise of open table formats\"."
-  },
-  {
     "id": "hist-002",
     "question": "What did Bolaji do before moving into data science?",
     "language": "en",
     "draft": "Before moving into data science, Bolaji built a strong foundation in statistics. He earned a Bachelor's degree in Statistics and Econometrics (2010-2013) and a Master's in Statistics with Distinction (2015-2018) at the University of Abomey-Calavi, focusing on statistical modeling, inference, and R programming. Concurrently, he worked as a Statistician at Le Pantagruel (August-October 2013), where he designed customer satisfaction surveys and deployed a scoring system.",
     "documents": [
       {
-        "page_content": "Source: 01_career_overview.txt | Title: BOLAJI BALOGOUN - CAREER OVERVIEW & TIMELINE | Section: BOLAJI BALOGOUN - CAREER OVERVIEW & TIMELINE\n\nEARLY CAREER: Statistician - Le Pantagruel (August 2013 - October 2013)\nBolaji designed and conducted a customer satisfaction survey with the Sales team, built a structured customer feedback database, and deployed a satisfaction scoring system. The findings informed management policies. Later initiatives were associated with an approximately 9-point increase in Net Promoter Score; causal lift is not established.\n\nQUESTION: What did Bolaji do before moving into data science?\nANSWER: Before his data science career, Bolaji worked as a Statistician at Le Pantagruel in 2013 and at INStaD, Benin's national statistics institute, from September 2017 to February 2018. At Le Pantagruel he built a customer satisfaction scoring system. At INStaD he delivered hands-on R training and contributed to a national survey-funding data collection campaign covering four ministries. He moved into data science after a Big Data bootcamp at Rintio in 2018.\n\nQUESTION: Que faisait Bolaji avant de passer a la data science ?\nANSWER: Avant sa carriere en data science, Bolaji a travaille comme Statistician chez Le Pantagruel en 2013 et a l'INStaD, l'institut national de la statistique du Benin, de septembre 2017 a fevrier 2018. Au Pantagruel, il a construit un systeme de scoring de satisfaction client. A l'INStaD, il a dispense une formation pratique en R et contribue a une collecte nationale de donnees sur le financement des enquetes dans quatre ministeres. Il est ensuite passe a la data science apres un bootcamp Big Data chez Rintio en 2018.",
+        "page_content": "Source: 01_career_overview.txt | Title: BOLAJI BALOGOUN - CAREER OVERVIEW & TIMELINE | Section: BOLAJI BALOGOUN - CAREER OVERVIEW & TIMELINE\n\nEARLY CAREER: Statistician - Le Pantagruel (August 2013 - October 2013)\nBolaji designed and conducted a customer satisfaction survey with the Sales team, built a structured customer feedback database, and deployed a satisfaction scoring system. The findings informed management policies. Later initiatives were associated with an approximately 9-point increase in Net Promoter Score; causal lift is not established.\n\nQUESTION: What did Bolaji do before moving into data science?\nANSWER: Before his data science career, Bolaji worked as a Statistician at Le Pantagruel in 2013 and at INStaD, Benin's national statistics institute, from September 2017 to February 2018. At Le Pantagruel he built a customer satisfaction scoring system. At INStaD he delivered hands-on R training and contributed to a national survey-funding data collection campaign covering four ministries. He moved into data science after a Big Data bootcamp at Rintio in 2018.",
         "metadata": {
           "word_count": 240,
           "evidence_type": "curated",
@@ -153,7 +100,7 @@
     "draft": "Bolaji's documented experience in data visualization and BI tools includes Looker, Looker Studio, Metabase, Plotly (Python), Kibana, and Apache Superset, used at Gozem and Rintio. While Power BI shares concepts like dashboarding and modeling with tools Bolaji has used, his documented experience does not establish direct production use or proficiency with Power BI semantic models or DAX.",
     "documents": [
       {
-        "page_content": "Source: 05_skills_and_tools.txt | Title: BOLAJI BALOGOUN - SKILLS & TOOLS WITH APPLICATION CONTEXT | Section: TOOL CATEGORY COMPARISONS (transferable concepts): | Parent context: BOLAJI BALOGOUN - SKILLS & TOOLS WITH APPLICATION CONTEXT\n\nThese comparisons describe shared concepts. They do not document direct production use, equal proficiency, or feature parity. Actual tools used are identified in the separate \"Used at\" entries above.\n- dbt and Dataform share SQL-based modeling, DAG, testing, documentation, and data-warehouse CI/CD concepts. Bolaji's documented framework implementation was in Dataform at Gozem; this comparison does not establish direct dbt use.\n  Est-ce que Bolaji connait dbt: son experience documentee porte sur Dataform et son framework de templates chez Gozem. Les concepts SQL, DAG et tests sont transferables; l'utilisation directe de dbt n'est pas etablie par cette comparaison.\n- Power BI and Looker Studio share dashboard, modeling, visual-storytelling, sharing, and governance concepts. This comparison does not establish Power BI, DAX, or Tableau production use or proficiency. The documented Gozem tools in the BI record are Looker and Looker Studio.\n- Snowflake/Redshift and BigQuery/ClickHouse share cloud-warehouse, MPP SQL, partitioning, clustering, and cost-tuning concepts. This comparison does not establish direct Snowflake or Redshift use.\n- Airflow and Dagster share workflow-orchestration, scheduling, monitoring, and pipeline-management concepts. This comparison does not establish direct Dagster use.",
+        "page_content": "Source: 05_skills_and_tools.txt | Title: BOLAJI BALOGOUN - SKILLS & TOOLS WITH APPLICATION CONTEXT | Section: TOOL CATEGORY COMPARISONS (transferable concepts): | Parent context: BOLAJI BALOGOUN - SKILLS & TOOLS WITH APPLICATION CONTEXT\n\nThese comparisons describe shared concepts. They do not document direct production use, equal proficiency, or feature parity. Actual tools used are identified in the separate \"Used at\" entries above.\n- dbt and Dataform share SQL-based modeling, DAG, testing, documentation, and data-warehouse CI/CD concepts. Bolaji's documented framework implementation was in Dataform at Gozem; this comparison does not establish direct dbt use.\n- Power BI and Looker Studio share dashboard, modeling, visual-storytelling, sharing, and governance concepts. This comparison does not establish Power BI, DAX, or Tableau production use or proficiency. The documented Gozem tools in the BI record are Looker and Looker Studio.\n- Snowflake/Redshift and BigQuery/ClickHouse share cloud-warehouse, MPP SQL, partitioning, clustering, and cost-tuning concepts. This comparison does not establish direct Snowflake or Redshift use.\n- Airflow and Dagster share workflow-orchestration, scheduling, monitoring, and pipeline-management concepts. This comparison does not establish direct Dagster use.",
         "metadata": {
           "chunk_id": "05_skills_and_tools.txt::10",
           "parent_context": "BOLAJI BALOGOUN - SKILLS & TOOLS WITH APPLICATION CONTEXT",
@@ -268,7 +215,7 @@
         }
       },
       {
-        "page_content": "Source: 16_current_status.txt | Title: BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026) | Section: BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026)\n\nCURRENT STATUS: Bolaji concluded his tenure at Gozem in July 2026 after nearly seven years, ending as Data Director. He is now based in Little Rock, Arkansas, US (America/Chicago), and is OPEN TO NEW OPPORTUNITIES.\n\nWHAT IS BOLAJI DOING NOW: He is open to data engineering, architecture, analytics, and data leadership roles, as well as consulting and talks.\nIs Bolaji available for hire: Yes. His Gozem tenure ended in July 2026 and he is actively open to new roles. Contact hello@bolablg.com.\nIs Bolaji open to consulting: Yes, for selected engagements: data platform audits and roadmaps, AI strategy and adoption, and data team coaching and hiring.\nWhat kind of role is Bolaji looking for: Data engineering, data architecture, marketplace analytics, and data leadership roles.\n\nQue fait Bolaji actuellement: Il a termine son mandat chez Gozem en juillet 2026 (dernier poste: Data Director). Il est base a Little Rock, Arkansas, aux Etats-Unis, et est ouvert aux postes en ingénierie, architecture, analytique et direction des données, ainsi qu'au conseil et aux conférences.\nBolaji est-il disponible: Oui. Contactez hello@bolablg.com.",
+        "page_content": "Source: 16_current_status.txt | Title: BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026) | Section: BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026)\n\nCURRENT STATUS: Bolaji concluded his tenure at Gozem in July 2026 after nearly seven years, ending as Data Director. He is now based in Little Rock, Arkansas, US (America/Chicago), and is OPEN TO NEW OPPORTUNITIES.\n\nWHAT IS BOLAJI DOING NOW: He is open to data engineering, architecture, analytics, and data leadership roles, as well as consulting and talks.\nIs Bolaji available for hire: Yes. His Gozem tenure ended in July 2026 and he is actively open to new roles. Contact hello@bolablg.com.\nIs Bolaji open to consulting: Yes, for selected engagements: data platform audits and roadmaps, AI strategy and adoption, and data team coaching and hiring.\nWhat kind of role is Bolaji looking for: Data engineering, data architecture, marketplace analytics, and data leadership roles.",
         "metadata": {
           "word_count": 175,
           "latest_year": 2026,

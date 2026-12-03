@@ -9,7 +9,6 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GroundingVerdict
 from app.services.evidence_policy import (
     _normalize_non_use_reference,
     _record_limit_subject,
@@ -18,6 +17,7 @@ from app.services.evidence_policy import (
     prepare_evidence,
 )
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import scripted_review
 
 CASE = json.loads(
     (
@@ -45,7 +45,7 @@ def test_exact_captured_valid_drafts_pass_without_changing_the_delivered_text(ki
     answer = CASE[kind]
     assert not constraint_failures(answer, docs(), CASE["question"])
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=True
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):

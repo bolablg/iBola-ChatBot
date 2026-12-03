@@ -118,7 +118,7 @@ class TestDeterministicPathsCarryNoProfileFacts:
 
     def test_contact_response_has_no_profile_facts(self):
         AgenticRAGService = _import_service()
-        for lang in ("en", "fr"):
+        for lang in ("en",):
             for ctype in ("email", "booking"):
                 resp = AgenticRAGService._contact_response(
                     "s1", lang, [], contact_type=ctype
@@ -218,7 +218,6 @@ class TestLegacyPathsRetired:
             "verify_grounding",
             "structured_output_recovery",
             "out_of_scope",
-            "translate",
         ):
             assert name in prompts.PROMPT_VERSIONS, f"unversioned prompt: {name}"
 

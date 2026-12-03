@@ -11,9 +11,9 @@ from langchain_core.documents import Document
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
 from app.graph.service import AgenticRAGService
-from app.graph.state import GroundingVerdict
 from app.services.evidence_policy import prepare_evidence
 from app.services.service_inventory import inventory_followup
+from tests.review_fixtures import critic_report
 
 METHOD = "retrieved_inventory_conversation_coverage"
 FIXTURE = json.loads(
@@ -67,7 +67,7 @@ def test_exact_real_browser_observation_has_fresh_conversational_proof(state):
 def test_modified_covered_observation_cannot_bypass_profile_verification(state, suffix):
     state["answer"] += suffix
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=False
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -95,34 +95,13 @@ def test_forged_or_stale_metadata_cannot_replace_current_history(state, history)
             "relevant_inventory_labels": ["Fake Cloud"],
         }
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=False
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state)
     assert llm.with_structured_output.called and not result["grounding_checked"]
     assert "Fake Cloud" not in str(result["context_documents"])
-
-
-@pytest.mark.parametrize(
-    "question,language",
-    [("What other AWS services?", "en"), ("Quels autres AWS services ?", "fr")],
-)
-def test_provider_and_french_observations_keep_current_scope(state, question, language):
-    state.update(original_query=question, query=question, user_language=language)
-    state["answer"] = inventory_followup(
-        state, prepare_evidence(state["context_documents"]), language
-    )
-    with patch("app.graph.nodes._get_llm") as llm:
-        result = verify_grounding_node(state)
-    llm.assert_not_called()
-    proof = next(
-        d.metadata["conversation_coverage"]
-        for d in result["context_documents"]
-        if d.metadata.get("conversation_coverage")
-    )
-    assert proof["relevant_inventory_labels"] == ["AWS EC2", "AWS S3"]
-    assert result["verification_method"] == METHOD
 
 
 def test_partial_inventory_names_still_need_independent_verification(state):
@@ -132,7 +111,7 @@ def test_partial_inventory_names_still_need_independent_verification(state):
     )
     assert "BigQuery" in state["answer"]
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.return_value = critic_report(
         is_grounded=False
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -157,3 +136,24 @@ def test_conversation_method_is_in_trace_payload(state):
     assert (
         tracer.record_turn.call_args.kwargs["payload"]["verification_method"] == METHOD
     )
+
+
+@pytest.mark.parametrize(
+    "question,language",
+    [("What other AWS services?", "en")],
+)
+def test_provider_observation_keeps_current_scope(state, question, language):
+    state.update(original_query=question, query=question, user_language=language)
+    state["answer"] = inventory_followup(
+        state, prepare_evidence(state["context_documents"]), language
+    )
+    with patch("app.graph.nodes._get_llm") as llm:
+        result = verify_grounding_node(state)
+    llm.assert_not_called()
+    proof = next(
+        d.metadata["conversation_coverage"]
+        for d in result["context_documents"]
+        if d.metadata.get("conversation_coverage")
+    )
+    assert proof["relevant_inventory_labels"] == ["AWS EC2", "AWS S3"]
+    assert result["verification_method"] == METHOD

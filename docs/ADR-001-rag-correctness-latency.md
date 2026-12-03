@@ -6,7 +6,7 @@
 
 ## Context
 
-The service answers profile questions from a compact, frequently synchronized public corpus. It needs bilingual factual completeness, traceable evidence, predictable response time, and safe local index refreshes. A legacy Chroma index had no declared embedding task or dimension. An optional cross encoder also loaded eagerly, adding cold-start cost even while disabled. Search settings existed but were not all applied.
+The service answers profile questions from a compact, frequently synchronized public corpus. It needs complete, evidence-backed English answers, traceable evidence, predictable response time, and safe local index refreshes. A legacy Chroma index had no declared embedding task or dimension. An optional cross encoder also loaded eagerly, adding cold-start cost even while disabled. Search settings existed but were not all applied.
 
 ## Decision
 

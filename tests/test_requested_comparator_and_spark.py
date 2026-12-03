@@ -12,7 +12,7 @@ from app.graph.nodes import (
     grade_documents_node,
     verify_grounding_node,
 )
-from app.graph.state import BatchGradeResult, GeneratedAnswer, GroundingVerdict
+from app.graph.state import BatchGradeResult, GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,
@@ -21,6 +21,7 @@ from app.services.evidence_policy import (
 )
 from scripts.run_eval import _confirmed_experience_limit, check_facts
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import review_sequence, scripted_review
 
 CAPTURE = json.loads(
     (
@@ -52,7 +53,7 @@ def test_requested_comparator_can_be_unknown_without_becoming_source_evidence():
     evidence = docs(COMPARATOR)
     assert RULE not in constraint_failures(answer, evidence, COMPARATOR["question"])
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=True
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -104,11 +105,13 @@ def test_unproven_capability_or_wrong_system_still_requires_final_source_verific
 ):
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
-    invoke.side_effect = [
-        GroundingVerdict(is_grounded=False),
-        GeneratedAnswer(answer=answer),
-        GroundingVerdict(is_grounded=False),
-    ]
+    invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=False),
+            GeneratedAnswer(answer=answer),
+            scripted_review(is_grounded=False),
+        ]
+    )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {

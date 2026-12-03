@@ -9,9 +9,10 @@ from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import constraint_failures
 from scripts.run_eval import check_facts
+from tests.review_fixtures import critic_report
 
 CASE = json.loads(Path("tests/fixtures/spark_deficiency_failure.json").read_text())
 RESULT = CASE["captured_result"]
@@ -57,12 +58,13 @@ def test_incorrect_model_approval_still_requires_corrected_final_text_verificati
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
     invoke.side_effect = [
-        GroundingVerdict(is_grounded=True, corrected_answer=GOOD),
-        GroundingVerdict(is_grounded=accepted),
+        critic_report(is_grounded=True),
+        GeneratedAnswer(answer=GOOD),
+        critic_report(is_grounded=accepted),
     ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(RESULT["answer"]))
-    assert invoke.call_count == 2
+    assert invoke.call_count == 3
     assert GOOD in "\n".join(str(m.content) for m in invoke.call_args.args[0])
     assert result["grounding_checked"] is accepted
     assert result["answer"] == (
@@ -74,13 +76,17 @@ def test_unchanged_unsupported_repair_fails_closed_with_bounded_calls():
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
     invoke.side_effect = [
-        GroundingVerdict(is_grounded=True, corrected_answer=RESULT["answer"]),
+        critic_report(is_grounded=True),
         GeneratedAnswer(answer=RESULT["answer"], confidence=0.8),
+        critic_report(is_grounded=True),
     ]
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(RESULT["answer"]))
+    # Deterministic constraints stop this unchanged draft before final review,
+    # even though an explicit approving response remains available.
     assert invoke.call_count == 2
     assert not result["grounding_checked"]
+    assert result["reasoning_steps"][-1].action == "withheld"
     assert result["answer"] == INSUFFICIENT_EVIDENCE_ANSWERS["en"]
 
 
@@ -97,6 +103,13 @@ def test_unchanged_unsupported_repair_fails_closed_with_bounded_calls():
         "There is a lack of personal production experience with Spark Structured Streaming.",
         "He lacks experience with Kafka and Spark Structured Streaming.",
         "Kafka use is absent and he lacks personal production experience with Spark Structured Streaming.",
+        "This is not a verification gap rather than a lack of experience with Spark Structured Streaming.",
+        "It is not true that this is a verification gap rather than a lack of experience with Spark Structured Streaming.",
+        "The evidence denies that this is a verification gap rather than a lack of experience with Spark Structured Streaming.",
+        "This is a verification gap rather than merely a lack of experience with Spark Structured Streaming.",
+        "He has no Kafka experience. Rather than just a lack of experience with Spark Structured Streaming, he has no Spark Structured Streaming experience.",
+        "Whether or not his direct reports are known, he lacks experience with Spark Structured Streaming.",
+        "Whether this constitutes a lack of experience with Spark Structured Streaming is a detail that the record does not establish. He has no Power BI experience.",
     ],
 )
 def test_qualified_and_shared_subject_deficiencies_require_the_same_tool_proof(answer):
@@ -250,6 +263,10 @@ def test_negative_experience_proof_preserves_setting_and_absolute_absence_scope(
         "The record does not imply a lack of experience with Spark Structured Streaming.",
         "There is no documented experience gap with Spark Structured Streaming.",
         "A proficiency gap with Power BI is not confirmed.",
+        "Production use of Power BI is not established. This is a verification gap rather than a confirmed lack of experience with Power BI.",
+        "Power BI and DAX production use is not established; however, an undocumented mandatory tool is a verification gap rather than a confirmed lack of experience.",
+        "This is a validation gap instead of a documented lack of experience with DAX.",
+        "Whether this constitutes an experience gap with Power BI is a detail that the retrieved evidence does not establish.",
     ],
 )
 def test_local_uncertainty_applies_to_the_complete_tool_assertion(answer):
@@ -264,6 +281,8 @@ def test_local_uncertainty_applies_to_the_complete_tool_assertion(answer):
         "If he lacks experience with Spark Structured Streaming, he can study it.",
         "You lack experience with Spark Structured Streaming.",
         "There is no documented experience gap with Spark Structured Streaming.",
+        "This is a verification gap rather than a confirmed lack of experience with Spark Structured Streaming.",
+        "Whether this constitutes an experience gap with Spark Structured Streaming is a detail that the retrieved evidence does not establish.",
     ],
 )
 def test_hypothetical_advice_and_denied_gap_are_not_personal_absence_proof(proof):

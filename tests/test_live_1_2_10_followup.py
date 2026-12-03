@@ -9,13 +9,13 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import _verifier_failure_category, verify_grounding_node
-from app.graph.state import GroundingVerdict
 from app.services.evidence_policy import (
     constraint_failures,
     preserve_requested_evidence,
 )
 from scripts.eval_gate import evaluate_report
 from scripts.run_eval import HTTPTarget, _confirmed_experience_limit, check_facts
+from tests.review_fixtures import scripted_review
 
 CAPTURE = json.loads(Path("tests/fixtures/live_1_2_10_followup.json").read_text())
 CASES = {c["result"]["id"]: c for c in CAPTURE["cases"]}
@@ -44,7 +44,7 @@ def docs(result):
 def test_known_s3_operation_with_local_unknown_employer_is_a_complete_partial_answer():
     assert not constraint_failures(GOOD_AWS, docs(AWS), AWS["question"] + " At Gozem")
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=True
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -105,7 +105,7 @@ def test_requested_observational_metric_is_restored_as_a_plain_retrieved_sentenc
         corrected, CASES[METRIC["id"]]["golden"], result={**METRIC, "answer": corrected}
     )[0]
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=True
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -441,8 +441,8 @@ def test_combined_suite_uses_the_original_smoke_baseline_population():
     from scripts.eval_gate import baseline_path_for, comparison_aggregates
 
     report = combined_report()
-    assert len(report["results"]) == 48
-    assert comparison_aggregates(report)["n"] == 29
+    assert len(report["results"]) == 40
+    assert comparison_aggregates(report)["n"] == 24
     assert baseline_path_for(report["tags"]).name == "accepted_baseline_smoke.json"
 
 
@@ -508,4 +508,4 @@ def test_combined_gate_cli_runs_without_pythonpath(tmp_path):
         timeout=30,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "29 smoke cases" in result.stdout
+    assert "24 smoke cases" in result.stdout

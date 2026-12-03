@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from app.graph.service import AgenticRAGService
 from app.history_store import get_history, record_chat_turn
+from app.services.archive_capture import capture_request
 from app.services.cache_service import cache_service
 from app.services.logging_service import logging_service
 
@@ -47,7 +48,7 @@ def _timeout_response(session_id: str, user_language: str) -> Dict[str, Any]:
         "actions": [],
         "agent_type": "timeout",
         "confidence": 0.0,
-        "language": user_language,
+        "language": "en",
         "redirect_count": 0,
         "session_id": session_id,
         "should_end_chat": False,
@@ -85,6 +86,19 @@ def _sse_event(data: dict, event: str = "message") -> str:
 
 @router.post("/ask-agentic")
 async def ask_agentic(payload: AskInput, request: Request):
+    """Run the verified agentic RAG pipeline, with optional SSE streaming."""
+    async with capture_request(
+        request, payload.session_id, payload.user_input, "/ask-agentic"
+    ) as capture:
+        response = await _ask_agentic(payload, request, capture)
+        if not isinstance(response, StreamingResponse):
+            await capture.complete(response)
+            if response.get("cached") is not True:
+                response.pop("_retryable", None)
+        return response
+
+
+async def _ask_agentic(payload: AskInput, request: Request, capture):
     """
     Full agentic RAG pipeline: guardrail → retrieve → grade → generate.
 
@@ -93,7 +107,7 @@ async def ask_agentic(payload: AskInput, request: Request):
     service = _get_service()
     session_id = payload.session_id
     user_input = payload.user_input
-    user_language = payload.user_language
+    user_language = "en"
     no_notifications = (
         request.headers.get("x-ibola-no-notifications", "").strip() == "1"
     )
@@ -128,7 +142,7 @@ async def ask_agentic(payload: AskInput, request: Request):
     }
 
     if payload.stream:
-        return StreamingResponse(
+        response = StreamingResponse(
             _stream_agentic(
                 service,
                 user_input,
@@ -136,6 +150,7 @@ async def ask_agentic(payload: AskInput, request: Request):
                 session_id,
                 user_language,
                 request_info,
+                capture.capture if capture.owner else None,
             ),
             media_type="text/event-stream",
             headers={
@@ -144,6 +159,8 @@ async def ask_agentic(payload: AskInput, request: Request):
                 "X-Accel-Buffering": "no",
             },
         )
+        capture.detach()
+        return response
 
     # Non-streaming: run sync workflow in a thread to avoid event-loop
     # conflicts with the google-genai SDK's internal async HTTP client.
@@ -177,7 +194,7 @@ async def ask_agentic(payload: AskInput, request: Request):
             user_input, "agentic", user_language, result, context=cache_context
         )
     record_chat_turn(session_id, user_input, result)
-    result.pop("_retryable", None)
+    capture.observe(result)
 
     logging_service.log_chat_interaction(
         session_id=session_id,
@@ -202,6 +219,34 @@ async def _stream_agentic(
     session_id: str,
     user_language: str,
     request_info: Dict[str, Any],
+    capture=None,
+):
+    completed = False
+    try:
+        async for event in _stream_agentic_content(
+            service,
+            user_input,
+            chat_history,
+            session_id,
+            user_language,
+            request_info,
+            capture,
+        ):
+            yield event
+        completed = True
+    finally:
+        if capture is not None:
+            await capture.finish_stream(completed)
+
+
+async def _stream_agentic_content(
+    service,
+    user_input,
+    chat_history,
+    session_id,
+    user_language,
+    request_info,
+    capture,
 ):
     """Generator that yields SSE events during agentic processing."""
     yield _sse_event({"status": "started", "node": "guardrail"}, "progress")
@@ -227,6 +272,10 @@ async def _stream_agentic(
         result = _timeout_response(session_id, user_language)
 
     # Stream reasoning steps
+    if capture is not None:
+        capture.final_result = result
+        capture.observe(result)
+
     for step in result.get("reasoning_steps", []):
         if hasattr(step, "node"):
             yield _sse_event(
@@ -287,8 +336,12 @@ async def _stream_agentic(
 @router.post("/ask")
 async def ask_simple(payload: AskInput, request: Request):
     """JSON-only compatibility endpoint using the same verified RAG pipeline."""
-    result = dict(
-        await ask_agentic(payload.model_copy(update={"stream": False}), request)
-    )
-    result["agent_type"] = "simple_rag"
-    return result
+    async with capture_request(
+        request, payload.session_id, payload.user_input, "/ask"
+    ) as capture:
+        result = dict(
+            await ask_agentic(payload.model_copy(update={"stream": False}), request)
+        )
+        result["agent_type"] = "simple_rag"
+        await capture.complete(result)
+        return result

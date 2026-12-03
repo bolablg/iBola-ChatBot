@@ -24,6 +24,13 @@ def test_live_canon_snapshot_preserves_roles_and_public_facts():
     assert "French" in facts["languages"] and "English" in facts["languages"]
 
 
+def test_refresh_uses_published_english_summary_without_changing_source_links():
+    original = "- [Original title](https://example.org/work) · May 2025 · Journal · Published summary. (In Italian)"
+    expected = "- [Published summary](https://example.org/work) · May 2025 · Journal"
+    assert sync_website.english_website_canon(original) == expected
+    assert sync_website.english_website_canon(expected) == expected
+
+
 def test_sync_retries_indexing_after_writing_canon(tmp_path, monkeypatch):
     canon = (DATA_DIR / sync_website.LOCAL_CANON_FILENAME).read_text(encoding="utf-8")
     monkeypatch.setattr(sync_website.config, "DATA_PATH", str(tmp_path))

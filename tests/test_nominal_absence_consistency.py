@@ -8,7 +8,6 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GroundingVerdict
 from app.services.evidence_policy import (
     _normalize_non_use_reference,
     confirmed_use_conflicts,
@@ -18,6 +17,7 @@ from app.services.evidence_policy import (
     preserve_requested_evidence,
 )
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import scripted_review
 
 CAPTURE = json.loads(
     (Path(__file__).parent / "fixtures/local_1_2_11_nominal_absence.json").read_text()
@@ -55,7 +55,7 @@ def test_completed_repair_preserves_absence_wording_and_is_independently_verifie
         REPAIR, prepare_evidence(docs(), RECORD["question"]), RECORD["question"], "en"
     )
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=accepted
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):

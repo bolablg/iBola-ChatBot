@@ -19,5 +19,14 @@ _conf/
 .venv/
 venv/
 local/
+deploy/
+_chatbot_env/
+_docs_/
+.code-review-graph/
+.claude/
+.codex/
+.agents/
+.aws/
+**/.dev.vars*
 **/__pycache__/
 **/*.pyc

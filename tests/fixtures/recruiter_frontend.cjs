@@ -35,7 +35,7 @@ function renderedText(element) {
         chatForm: {addEventListener(name, fn) { handlers[name] = fn; }},
         userInput: {value: "What are Bolaji's key skills?", style: {}},
         sendBtn: {disabled: false},
-        isEmbedMode: false, sessionId: 'regression', userLanguage: 'en', chatEnded: false, requestInFlight: false,
+        isEmbedMode: false, sessionId: 'regression', chatEnded: false, requestInFlight: false,
         addMessage(text, sender, opts) { messages.push({text, sender, opts}); },
         typeMessage(text, sender, opts) { messages.push({text, sender, opts}); },
         showTyping() {}, hideTyping() {}, trackEvent() {}, addActionButtons() {}, endChat() {},

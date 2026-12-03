@@ -16,14 +16,12 @@ from langchain_core.messages import (
 )
 
 from app.graph import nodes
-from app.graph.prompts import (
-    _EVIDENCE_RULE,
-    _SKILLS_AND_TOOLS_RULE,
-    GENERATE_SYSTEM_PROMPTS,
-    STRUCTURED_OUTPUT_RECOVERY_PROMPT,
-    VERIFY_GROUNDING_PROMPT,
-)
+from app.graph.prompts import GENERATE_SYSTEM_PROMPTS
+from app.graph.prompts import PROFILE_EVIDENCE_INSTRUCTION as _EVIDENCE_RULE
+from app.graph.prompts import SKILLS_ANSWER_RULE as _SKILLS_AND_TOOLS_RULE
+from app.graph.prompts import STRUCTURED_OUTPUT_RECOVERY_PROMPT, VERIFY_GROUNDING_PROMPT
 from app.graph.state import AgentCategory, GeneratedAnswer
+from tests.review_fixtures import critic_report
 
 
 @pytest.fixture
@@ -187,7 +185,7 @@ def test_generation_and_verification_keep_evidence_out_of_system(
     replies.append(
         RuntimeError("403 ACCESS_DENIED (offline fixture)")
         if verifier_error
-        else '{"is_grounded":true,"addresses_question":true}'
+        else critic_report().model_dump_json()
     )
     doc = Document(
         page_content="Capability: Bolaji designs and operates data pipelines.",
@@ -234,11 +232,11 @@ def test_prompt_is_compact_and_generator_verifier_share_skills_ontology():
     assert _EVIDENCE_RULE in prompt  # Existing evidence boundaries retained verbatim.
     assert _SKILLS_AND_TOOLS_RULE in prompt
     assert _SKILLS_AND_TOOLS_RULE in VERIFY_GROUNDING_PROMPT.messages[0].prompt.template
-    assert "consisting only of technology names fails topic match" in (
+    assert "Technologies support capabilities, never substitute for them" in (
         VERIFY_GROUNDING_PROMPT.messages[0].prompt.template
     )
     assert "third person" in prompt
-    assert "{public_facts}" in prompt
+    assert "{public_facts}" not in prompt
     assert "Contact is optional" in prompt
-    assert "Missing evidence is not confirmed non-use" in prompt
-    assert "primary programming language when" not in prompt
+    assert "never proves non-use or deficiency" in prompt
+    assert prompt.count("primary programming language") == 1

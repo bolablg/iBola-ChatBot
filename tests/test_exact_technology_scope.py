@@ -8,7 +8,6 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GroundingVerdict
 from app.services.evidence_policy import (
     _normalize_non_use_reference,
     constraint_failures,
@@ -16,6 +15,7 @@ from app.services.evidence_policy import (
     user_answer_scope,
 )
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import scripted_review
 
 CASE = json.loads(
     (
@@ -59,7 +59,7 @@ def test_exact_captured_comparisons_and_documentation_limits_are_grounded_indepe
     scope = user_answer_scope(state(answer))
     assert "production" in scope and not constraint_failures(answer, docs(), scope)
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=True
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
@@ -96,8 +96,6 @@ def test_generic_spark_explicit_production_claim_still_requires_direct_proof(ans
         "And Spark?",
         "Has Bolaji personally operated Spark and Spark Structured Streaming in production?",
         "Which other production streaming technologies besides Spark Structured Streaming did he personally operate?",
-        "Quelles autres technologies de production a-t-il personnellement exploitees en plus de Spark Structured Streaming ?",
-        "A-t-il personnellement exploite Spark Structured Streaming et des technologies supplementaires en production ?",
     ],
 )
 def test_generic_or_broad_inventory_request_cannot_borrow_exact_variant_exception(
@@ -148,7 +146,7 @@ def test_having_connector_needs_explicit_confirmation_and_unconditional_local_cl
 
 def test_comparison_scope_does_not_supply_missing_profile_proof():
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=False, unsupported_claims=["No supporting Rintio implementation"]
     )
     st = state(GENERIC)

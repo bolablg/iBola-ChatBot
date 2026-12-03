@@ -8,9 +8,10 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import constraint_failures, prepare_evidence
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import review_sequence, scripted_review
 
 CAPTURE = json.loads(
     (
@@ -89,16 +90,19 @@ def test_valid_postfix_correction_still_needs_independent_exact_text_approval():
     corrected = VALID.rsplit(" At Gozem,", 1)[0]
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
-    invoke.side_effect = [
-        GroundingVerdict(is_grounded=False, corrected_answer=corrected),
-        GroundingVerdict(is_grounded=True),
-    ]
+    invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=False),
+            GeneratedAnswer(answer=corrected),
+            scripted_review(is_grounded=True),
+        ]
+    )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             state("As Head of Data, Bolaji migrated 10+ TB.")
         )
     assert result["grounding_checked"] and result["answer"].startswith(corrected)
-    assert invoke.call_count == 2
+    assert invoke.call_count == 3
     assert (
         prompt_field(invoke.call_args.args[0][-1].content, "draft_answer")
         == result["answer"]
@@ -109,10 +113,9 @@ def test_wrong_local_role_remains_rejected_after_positive_verdict_and_repair():
     wrong = "As Head of Data, Bolaji migrated 10+ TB as a Global Data Analyst."
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
-    invoke.side_effect = [
-        GroundingVerdict(is_grounded=True, corrected_answer=wrong),
-        GeneratedAnswer(answer=wrong),
-    ]
+    invoke.side_effect = review_sequence(
+        [scripted_review(is_grounded=True), GeneratedAnswer(answer=wrong)]
+    )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(wrong))
     assert not result["grounding_checked"] and invoke.call_count == 2

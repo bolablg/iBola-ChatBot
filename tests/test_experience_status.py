@@ -13,10 +13,10 @@ from app.graph.prompts import (
     CONFIRMED_NON_USE_TEMPLATES,
     EXPERIENCE_RECORD_LIMIT_TEMPLATES,
 )
-from app.graph.state import GroundingVerdict
 from app.services.evidence_policy import constraint_failures, prepare_evidence
 from app.services.experience_status import experience_status_answer
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import scripted_review
 
 CASE = json.loads(
     (
@@ -47,10 +47,9 @@ def docs():
         FINAL,
         "Has Bolaji used Kafka and Spark Structured Streaming in production?",
         "Has he deployed Spark Structured Streaming or Kafka in production?",
-        "A-t-il utilise Kafka et Spark Structured Streaming en production ?",
     ],
 )
-@pytest.mark.parametrize("language", ["en", "fr"])
+@pytest.mark.parametrize("language", ["en"])
 def test_closed_experience_questions_have_stable_retrieved_statuses(question, language):
     expected = (
         CONFIRMED_NON_USE_TEMPLATES[language].format(tool="Kafka")
@@ -182,7 +181,7 @@ def test_compiled_draft_skips_stochastic_generation_but_never_skips_grounding(ac
         "user_language": "en",
     }
     verifier = Mock()
-    verifier.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    verifier.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=accept
     )
     with (

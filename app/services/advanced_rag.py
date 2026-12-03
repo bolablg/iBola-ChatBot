@@ -49,7 +49,7 @@ except ImportError:
 # BM25 keyword index
 # ---------------------------------------------------------------------------
 
-# Stopwords — English + French basics
+# English stopwords
 _STOPWORDS = frozenset(
     {
         "the",
@@ -98,25 +98,6 @@ _STOPWORDS = frozenset(
         "no",
         "nor",
         "so",
-        "le",
-        "la",
-        "les",
-        "un",
-        "une",
-        "des",
-        "de",
-        "du",
-        "et",
-        "est",
-        "en",
-        "dans",
-        "pour",
-        "sur",
-        "avec",
-        "par",
-        "que",
-        "qui",
-        "ce",
         "this",
         "that",
         "it",
@@ -245,10 +226,7 @@ except (ImportError, ValueError):
 class CrossEncoderReranker:
     """Post-retrieval reranker using a cross-encoder model.
 
-    Defaults to a multilingual cross-encoder (bge-reranker-v2-m3) because the
-    bot serves French users; an English-only MS MARCO model silently degrades
-    half the traffic. Still env-gated behind ENABLE_CROSS_ENCODER_RERANKER
-    because model load adds startup latency.
+    Enable through ENABLE_CROSS_ENCODER_RERANKER when the startup cost is acceptable.
     """
 
     def __init__(self, model_name: str = "BAAI/bge-reranker-v2-m3"):

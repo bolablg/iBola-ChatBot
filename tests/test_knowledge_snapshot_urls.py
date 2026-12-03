@@ -10,9 +10,10 @@ from langchain_core.documents import Document
 
 from app.graph.nodes import _evidence_context, verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import constraint_failures
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import review_sequence, scripted_review
 
 CAPTURE = json.loads(
     (Path(__file__).parent / "fixtures/local_1_2_11_kb_url_leak.json").read_text()
@@ -101,11 +102,13 @@ def test_model_approval_cannot_override_guard_and_repair_requires_final_exact_ve
     accepted,
 ):
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.side_effect = [
-        GroundingVerdict(is_grounded=True),
-        GeneratedAnswer(answer=GOOD, confidence=1),
-        GroundingVerdict(is_grounded=accepted),
-    ]
+    llm.with_structured_output.return_value.invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=True),
+            GeneratedAnswer(answer=GOOD, confidence=1),
+            scripted_review(is_grounded=accepted),
+        ]
+    )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {

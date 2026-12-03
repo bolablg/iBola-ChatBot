@@ -8,7 +8,6 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
-from app.graph.state import GroundingVerdict
 from app.services.evidence_policy import (
     bound_record_limits,
     constraint_failures,
@@ -16,6 +15,7 @@ from app.services.evidence_policy import (
     preserve_requested_evidence,
 )
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import scripted_review
 
 CASES = json.loads(
     (
@@ -77,10 +77,7 @@ def test_exact_captured_undocumented_fields_are_bounded_to_retrieved_record():
 
 @pytest.mark.parametrize(
     "language,answer",
-    [
-        ("en", "Budget amounts and approval authority are undocumented."),
-        ("fr", "Les montants du budget sont inconnus."),
-    ],
+    [("en", "Budget amounts and approval authority are undocumented.")],
 )
 def test_complete_nominal_limits_are_scoped_and_idempotent(language, answer):
     result = bound_record_limits(answer, language)
@@ -111,7 +108,7 @@ def test_scope_normalization_cannot_change_absence_conditional_quotes_or_extra_p
 def test_record_scoping_still_requires_verification_of_exact_final_text(accept):
     row = CASES["recruiter-hda-05-t6"]
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=accept
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):

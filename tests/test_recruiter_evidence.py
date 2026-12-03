@@ -7,9 +7,10 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import _grading_snippet, verify_grounding_node
-from app.graph.state import GroundingVerdict
+from app.graph.state import CriticReport, GeneratedAnswer
 from app.services.evidence_policy import constraint_failures, prepare_evidence
 from pipeline.chunker import IntelligentChunker
+from tests.review_fixtures import critic_report, review_sequence, scripted_review
 
 
 @pytest.mark.parametrize(
@@ -124,12 +125,13 @@ def test_chunking_keeps_role_and_project_identity_and_finishes_long_sections():
 
 def test_bad_verifier_correction_is_rechecked_and_withheld():
     model = Mock()
-    model.with_structured_output.return_value.invoke.side_effect = [
-        GroundingVerdict(
-            is_grounded=False, corrected_answer="He invented a new result."
-        ),
-        GroundingVerdict(is_grounded=False),
-    ]
+    model.with_structured_output.return_value.invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=False),
+            GeneratedAnswer(answer="He invented a new result."),
+            scripted_review(is_grounded=False),
+        ]
+    )
     state = {
         "answer": "An unsupported result.",
         "query": "What did he deliver?",
@@ -138,14 +140,14 @@ def test_bad_verifier_correction_is_rechecked_and_withheld():
     }
     with patch("app.graph.nodes._get_llm", return_value=model):
         result = verify_grounding_node(state)
-    assert model.with_structured_output.return_value.invoke.call_count == 2
+    assert model.with_structured_output.return_value.invoke.call_count == 3
     assert not result["grounding_checked"]
     assert "invented" not in result["answer"]
 
 
 def test_boolean_verdict_cannot_override_explicit_authority_constraint():
     model = Mock()
-    model.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    model.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=True
     )
     with patch("app.graph.nodes._get_llm", return_value=model):
@@ -230,20 +232,6 @@ def test_provenance_reports_pending_ingest_and_only_public_fingerprints(
     assert provenance.runtime_provenance()["kb_revision"] != synced["kb_revision"]
 
 
-@pytest.mark.parametrize(
-    "answer,bad",
-    [
-        ("Il n'a jamais utilisé Power BI.", True),
-        ("Son expérience Power BI n'est pas documentée.", False),
-        ("Il détient une autorité du budget départemental.", True),
-        ("Son autorité du budget n'est pas documentée.", False),
-    ],
-)
-def test_french_authority_and_non_use_constraints(answer, bad):
-    docs = [Document(page_content="He optimized cloud costs and used Metabase.")]
-    assert bool(constraint_failures(answer, docs)) is bad
-
-
 def test_each_non_use_claim_needs_its_own_explicit_evidence():
     docs = [Document(page_content="He has never used Power BI.")]
     assert constraint_failures(
@@ -297,10 +285,10 @@ def test_live_metric_interval_cannot_be_inferred_from_role_dates_or_needs_assess
         },
     )
     docs = prepare_evidence([doc])
-    query = "Sont-elles mesurees sur une periode connue, avec une methode de comparaison documentee ?"
-    bad = "Ces resultats ont ete obtenus d'octobre2022 a mars2025. La methode de comparaison est basee sur l'evaluation des besoins."
+    query = "What was the measurement period and comparison method?"
+    bad = "The results were measured from October 2022 to March 2025. The comparison method was based on the needs assessment."
     assert len(constraint_failures(bad, docs, query)) == 2
-    good = "Metabase a atteint12+ utilisateurs managers actifs et divise par deux les requetes. La periode de mesure n'est pas documentee. Les informations ne precisent pas la methode de comparaison."
+    good = "Metabase reached 12+ active manager users and halved routine queries. The measurement period and comparison method are not documented."
     assert not constraint_failures(good, docs, query)
     assert not documentation_limits(
         "His compensation is not available.", ["compensation"]
@@ -386,15 +374,15 @@ def test_project_identity_comes_from_retrieved_evidence_before_verification():
     )
     docs = prepare_evidence([doc])
     answer, names = preserve_project_identity(
-        "Plus de12 managers actifs et moitie moins de requetes.",
+        "More than 12 active managers and half as many routine queries.",
         docs,
-        "Les requetes ont-elles diminue ?",
-        "French",
+        "Did routine queries decrease?",
+        "English",
     )
     assert names == ["Metabase"] and "Metabase" in answer
     assert (
         preserve_project_identity(
-            "Plus de12 managers actifs.", [], "Les requetes ?", "French"
+            "More than 12 active managers.", [], "Did queries decrease?", "English"
         )[1]
         == []
     )
@@ -431,7 +419,7 @@ def test_verifier_json_budget_is_separate_from_answer_budget():
     llm._thinking_config.return_value = {"thinking_budget": 0}
     llm._sampling_config.return_value = {"temperature": 0.0}
     for schema, parsed, expected in [
-        (GroundingVerdict, GroundingVerdict(is_grounded=True), 4096),
+        (CriticReport, critic_report(is_grounded=True), 4096),
         (
             GeneratedAnswer,
             GeneratedAnswer(answer="Supported answer.", confidence=1.0),
@@ -439,7 +427,7 @@ def test_verifier_json_budget_is_separate_from_answer_budget():
         ),
     ]:
         llm._client.models.generate_content.return_value = SimpleNamespace(
-            parsed=parsed
+            parsed=parsed, text=parsed.model_dump_json()
         )
         _StructuredOutput(llm, schema).invoke(["A test question"])
         assert (
@@ -595,17 +583,13 @@ def test_missing_requested_details_restore_exact_scoped_quotes_and_are_idempoten
     raw, docs = governance_retrieval
     draft = governance_draft_with_known_outcomes(raw)
     answer, restored = preserve_requested_evidence(draft, docs, raw["query"], "English")
-    assert len(restored) == 3
+    assert restored == ["requested_Claude_integration_missing"]
     assert "IAM permissions" in answer and "Claude" in answer
-    assert "data-quality checks" in answer and "reporting disputes" in answer
+    assert "data-quality checks" not in answer and "reporting disputes" not in answer
     assert "DATA DIRECTOR ERA" not in answer
     again, changed = preserve_requested_evidence(answer, docs, raw["query"], "English")
     assert again == answer and not changed
     assert preserve_requested_evidence(raw["draft"], [], raw["query"], "English") == (
-        raw["draft"],
-        [],
-    )
-    assert preserve_requested_evidence(raw["draft"], docs, raw["query"], "French") == (
         raw["draft"],
         [],
     )
@@ -632,8 +616,12 @@ def test_ambiguous_or_interpreted_quotes_are_not_restored(governance_retrieval):
 def test_restoration_does_not_rescue_unrelated_unsupported_claim(governance_retrieval):
     raw, docs = governance_retrieval
     model = Mock()
-    model.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
-        is_grounded=False, unsupported_claims=["Nobel Prize"], corrected_answer=""
+    model.with_structured_output.return_value.invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=False, unsupported_claims=["Nobel Prize"]),
+            GeneratedAnswer(answer=""),
+            scripted_review(is_grounded=False, unsupported_claims=["Nobel Prize"]),
+        ]
     )
     with patch("app.graph.nodes._get_llm", return_value=model):
         result = verify_grounding_node(
@@ -651,13 +639,13 @@ def test_restoration_does_not_rescue_unrelated_unsupported_claim(governance_retr
 def test_restored_correction_is_rechecked_as_delivered(governance_retrieval):
     raw, docs = governance_retrieval
     model = Mock()
-    model.with_structured_output.return_value.invoke.side_effect = [
-        GroundingVerdict(
-            is_grounded=False,
-            corrected_answer=governance_draft_with_known_outcomes(raw),
-        ),
-        GroundingVerdict(is_grounded=True),
-    ]
+    model.with_structured_output.return_value.invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=False),
+            GeneratedAnswer(answer=governance_draft_with_known_outcomes(raw)),
+            scripted_review(is_grounded=True),
+        ]
+    )
     with patch("app.graph.nodes._get_llm", return_value=model):
         result = verify_grounding_node(
             {
@@ -670,7 +658,7 @@ def test_restored_correction_is_rechecked_as_delivered(governance_retrieval):
     assert result["grounding_checked"]
     assert (
         "IAM permissions" in result["answer"]
-        and "data-quality checks" in result["answer"]
+        and "data-quality checks" not in result["answer"]
     )
     final_prompt = model.with_structured_output.return_value.invoke.call_args.args[0][
         -1
@@ -699,7 +687,6 @@ def test_restored_correction_is_rechecked_as_delivered(governance_retrieval):
         ("Budget ownership is confirmed.", True),
         ("His cost reductions prove operating budget ownership.", True),
         ("Budget authority: yes.", True),
-        ("La responsabilité du budget départemental reste à confirmer.", False),
     ],
 )
 def test_predicate_linkage_keeps_distinct_workloads_and_unknown_authority(answer, bad):
@@ -709,35 +696,6 @@ def test_predicate_linkage_keeps_distinct_workloads_and_unknown_authority(answer
         )
     ]
     assert bool(constraint_failures(answer, docs)) is bad
-
-
-def test_french_adoption_restores_only_the_exact_retrieved_scoped_translation():
-    from app.services.evidence_policy import preserve_requested_evidence
-
-    text = Path("data/13_gozem_internal_projects.txt").read_text()
-    doc = Document(
-        page_content=text,
-        metadata={
-            "source": "13_gozem_internal_projects.txt",
-            "evidence_type": "curated",
-            "section_header": "Self-service exploration",
-            "scope_context": "Head of Data (October 2022 - March 2025)",
-            "metric_scope": {"id": "self_service_adoption"},
-        },
-    )
-    draft = (
-        "Le dossier ne précise pas la période de mesure ni la méthode de comparaison."
-    )
-    query = "Quels managers ont adopté l'exploration en libre-service ?"
-    answer, restored = preserve_requested_evidence(draft, [doc], query, "French")
-    assert restored == ["self_service_active_manager_population_missing"]
-    assert "plus de 12 utilisateurs managers actifs" in answer
-    assert "Résumé français du dossier" not in answer
-    assert "mandat Head of Data, octobre 2022 - mars 2025" not in answer
-    assert answer[len(draft) :].strip() in text
-    assert preserve_requested_evidence(answer, [doc], query, "French") == (answer, [])
-    doc.metadata["scope_context"] = "Data Director (April 2025 - July 2026)"
-    assert preserve_requested_evidence(draft, [doc], query, "French") == (draft, [])
 
 
 def test_constraint_descriptions_explain_metric_scope_without_dropping_ids():
@@ -761,14 +719,6 @@ def test_constraint_descriptions_explain_metric_scope_without_dropping_ids():
         ("Approval authority is unknown, he owns the operating budget.", True),
         ("The budget is unknown, he has never used Power BI.", True),
         (
-            "Le dossier ne précise pas le montant, qui avait la responsabilité du budget départemental.",
-            False,
-        ),
-        (
-            "Le budget n'est pas documenté, il détient une autorité du budget départemental.",
-            True,
-        ),
-        (
             "The record does not specify the amount, which department budget was approved.",
             False,
         ),
@@ -788,8 +738,6 @@ def test_qualified_relative_details_keep_their_scope_without_hiding_new_assertio
     [
         "The planning horizon is unknown, he held budget approval authority.",
         "He was accountable for the operating budget.",
-        "Il était responsable du budget départemental.",
-        "Le calendrier est inconnu, il était responsable du budget départemental.",
     ],
 )
 def test_reviewed_budget_responsibility_forms_require_evidence(answer):
@@ -802,11 +750,8 @@ def test_reviewed_budget_responsibility_forms_require_evidence(answer):
     ("answer", "missing"),
     [
         ("12 managers were trained.", True),
-        ("12 managers ont été formés.", True),
         ("12+ active manager users adopted Metabase.", False),
         ("More than 12 active managers used Metabase.", False),
-        ("Metabase a atteint plus de 12 utilisateurs managers actifs.", False),
-        ("Plus de douze managers actifs utilisent Metabase.", False),
     ],
 )
 def test_adoption_requires_active_manager_users_instead_of_training_count(

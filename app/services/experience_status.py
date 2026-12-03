@@ -30,11 +30,11 @@ def _closed_question(question, rule):
     pair = re.search(
         r"(?i)\b(?:"
         + left
-        + r"\s*(?:and|or|et|ou|[,/])\s*"
+        + r"\s*(?:and|or|[,/])\s*"
         + right
         + r"|"
         + right
-        + r"\s*(?:and|or|et|ou|[,/])\s*"
+        + r"\s*(?:and|or|[,/])\s*"
         + left
         + r")\b",
         question,
@@ -47,7 +47,7 @@ def _closed_question(question, rule):
     before, after = question[: pair.start()], question[pair.end() :]
     if re.search(r"[.!?;]\s*.*\w", after, re.S):
         return False
-    if re.search(r"(?i)(?:\w+\s*[,/]\s*|\b(?:and|or|et|ou)\s*)$", before):
+    if re.search(r"(?i)(?:\w+\s*[,/]\s*|\b(?:and|or)\s*)$", before):
         return False
     if re.search(
         r"(?i)\b(?:list|describe|summarize|outline|explain|compare|evaluate|assess|give|provide|show|include|includes|also)\b",
@@ -55,7 +55,7 @@ def _closed_question(question, rule):
     ):
         return False
     for match in re.finditer(
-        r"(?i)(?:[,/]\s*(?:(?:and|or|et|ou)\s+)?|\b(?:and|or|et|ou)\s+)(?P<tail>[^.!?;]+)",
+        r"(?i)(?:[,/]\s*(?:(?:and|or)\s+)?|\b(?:and|or)\s+)(?P<tail>[^.!?;]+)",
         after,
     ):
         tail = match.group("tail").strip()
@@ -75,7 +75,7 @@ def experience_status_answer(state, documents, language):
         r"(?i)\bproduction\b", _fold(user_answer_scope(state))
     ):
         return None
-    lang = "fr" if language in {"fr", "French"} else "en"
+    lang = "en"
     clean = [
         Document(
             page_content="\n".join(

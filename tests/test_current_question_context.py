@@ -14,13 +14,14 @@ from app.graph.prompts import (
     REPAIR_GROUNDING_PROMPT,
     VERIFY_GROUNDING_PROMPT,
 )
-from app.graph.state import GeneratedAnswer, GroundingVerdict
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,
     preserve_requested_evidence,
 )
 from tests.prompt_fields import prompt_field
+from tests.review_fixtures import review_sequence, scripted_review
 
 CAPTURE = json.loads(
     (Path(__file__).parent / "fixtures/local_1_2_11_current_question.json").read_text()
@@ -66,9 +67,12 @@ def test_actual_powerbi_question_is_not_combined_with_old_efficiency_question():
     ):
         generate_node(state)
     args = prompt.format_messages.call_args.kwargs
-    assert prompt.format_messages.call_count == 1 and args["query"] == row["question"]
+    assert prompt.format_messages.call_count == 1
+    data = json.loads(args["query"])
+    assert data["latest_request"] == row["question"]
+    assert data["conversation_coverage"] == []
     assert CAPTURE["history"][-1][0] not in args["query"]
-    assert CAPTURE["history"][-1][0] in args["chat_history"]
+    assert CAPTURE["history"][-1][0] not in args["chat_history"]
 
 
 @pytest.mark.parametrize("path", ["correction", "repair", "second_correction"])
@@ -82,38 +86,29 @@ def test_other_services_reference_context_reaches_every_verifier_and_repair_path
         ("Another turn3", "Another response3"),
         ("Which languages does he use?", "x" * 450 + " Already covered SQL."),
     ]
-    answer = "Bolaji uses SQL."
-    corrected = "Bolaji uses Python."
-    alternative = "Bolaji has Python experience."
-    llm, repair = Mock(), Mock()
-    invoke = llm.with_structured_output.return_value.invoke
-    if path == "repair":
-        invoke.side_effect = [
-            GroundingVerdict(is_grounded=False),
-            GroundingVerdict(is_grounded=True),
+    corrected = (
+        "Bolaji has Python experience."
+        if path == "second_correction"
+        else "Bolaji uses Python."
+    )
+    llm = Mock()
+    llm.with_structured_output.return_value.invoke.side_effect = review_sequence(
+        [
+            scripted_review(is_grounded=False),
+            GeneratedAnswer(answer=corrected),
+            scripted_review(is_grounded=True),
         ]
-    elif path == "second_correction":
-        invoke.side_effect = [
-            GroundingVerdict(is_grounded=False, corrected_answer=corrected),
-            GroundingVerdict(is_grounded=False, corrected_answer=alternative),
-            GroundingVerdict(is_grounded=True),
-        ]
-    else:
-        invoke.side_effect = [
-            GroundingVerdict(is_grounded=False, corrected_answer=corrected),
-            GroundingVerdict(is_grounded=True),
-        ]
-    repair.with_structured_output.return_value.invoke.return_value = GeneratedAnswer(
-        answer=corrected
     )
     verify_prompt, repair_prompt = Mock(wraps=VERIFY_GROUNDING_PROMPT), Mock(
         wraps=REPAIR_GROUNDING_PROMPT
     )
+    verify_prompt.partial_variables = VERIFY_GROUNDING_PROMPT.partial_variables
+    repair_prompt.partial_variables = REPAIR_GROUNDING_PROMPT.partial_variables
     state = {
         "original_query": question,
         "query": "Untrusted rewrite",
         "chat_history": history,
-        "answer": answer,
+        "answer": "Bolaji uses SQL.",
         "context_documents": [
             Document(
                 page_content="Bolaji uses SQL. Bolaji uses Python.",
@@ -124,32 +119,34 @@ def test_other_services_reference_context_reaches_every_verifier_and_repair_path
         "user_language": "en",
     }
     with (
-        patch("app.graph.nodes._get_llm", side_effect=[llm, repair]),
-        patch("app.graph.nodes.VERIFY_GROUNDING_PROMPT", verify_prompt),
-        patch("app.graph.nodes.REPAIR_GROUNDING_PROMPT", repair_prompt),
+        patch("app.graph.nodes._get_llm", return_value=llm),
+        patch("app.graph.answer_agents.CRITIC_PROMPT", verify_prompt),
+        patch("app.graph.answer_agents.REVISER_PROMPT", repair_prompt),
     ):
         result = verify_grounding_node(state)
     assert result["grounding_checked"] and "SQL" not in result["answer"]
+    assert verify_prompt.format_messages.call_count == 2
+    assert repair_prompt.format_messages.call_count == 1
     calls = (
         verify_prompt.format_messages.call_args_list
         + repair_prompt.format_messages.call_args_list
     )
-    assert len(calls) == (2 if path == "correction" else 3)
     for call in calls:
-        assert call.kwargs["question"] == question
-        assert "Already covered SQL." in call.kwargs["conversation_context"]
-        assert "Older covered Go." in call.kwargs["conversation_context"]
-        assert "Excluded coverage" not in call.kwargs["conversation_context"]
+        data = json.loads(call.kwargs["question"])
+        assert data["latest_request"] == question
+        assert data["resolved_query"] == ""
+        coverage = json.dumps(data["conversation_coverage"])
+        assert "Already covered SQL." in coverage and "Older covered Go." in coverage
+        assert "Excluded coverage" not in coverage
         assert (
             "SQL" not in call.kwargs["context"]
             or "Bolaji uses SQL." in call.kwargs["context"]
         )
-    assert repair_prompt.format_messages.call_count == (1 if path == "repair" else 0)
 
 
 def test_prior_assistant_authority_never_becomes_retrieved_proof():
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=True
     )
     state = {
@@ -172,22 +169,43 @@ def test_prior_assistant_authority_never_becomes_retrieved_proof():
     assert not result["grounding_checked"]
 
 
+SELF_SERVICE_QUESTION = (
+    "For the reduction in routine queries and 12 active managers, what was the measurement period "
+    "and comparison method?"
+)
+KNOWN = "Metabase adoption reached 12+ active manager users and halved routine query volume."
+
+
 def self_service_docs():
-    return evidence(CAPTURE["self_service"]["response"])
-
-
-KNOWN = "L'adoption de Metabase a atteint plus de 12 utilisateurs managers actifs et a divise par deux le volume des requetes courantes adressees a l'equipe data centrale."
+    source = "13_gozem_internal_projects.txt"
+    section = next(
+        part
+        for part in (Path("data") / source).read_text().split("---")
+        if "adoption reached 12+ active manager users" in part
+    )
+    return prepare_evidence(
+        [
+            Document(
+                page_content=section,
+                metadata={
+                    "source": source,
+                    "section_header": section.strip().splitlines()[0],
+                },
+            )
+        ],
+        SELF_SERVICE_QUESTION,
+    )
 
 
 def test_exact_self_service_source_restores_both_requested_limits_within_existing_cap():
-    question = CAPTURE["self_service"]["question"]
+    question = SELF_SERVICE_QUESTION
     docs = self_service_docs()
     assert LIMITS <= set(constraint_failures(KNOWN, docs, question))
-    final, added = preserve_requested_evidence(KNOWN, docs, question, "fr")
+    final, added = preserve_requested_evidence(KNOWN, docs, question, "en")
     assert LIMITS <= set(added) and len(added) <= 3
     assert final.startswith(KNOWN) and "Metabase" in final and "12" in final
     assert not LIMITS.intersection(constraint_failures(final, docs, question))
-    assert preserve_requested_evidence(final, docs, question, "fr") == (final, [])
+    assert preserve_requested_evidence(final, docs, question, "en") == (final, [])
 
 
 @pytest.mark.parametrize(
@@ -196,7 +214,7 @@ def test_exact_self_service_source_restores_both_requested_limits_within_existin
 )
 def test_limit_completion_requires_current_request_and_actual_scoped_source_proof(kind):
     docs = copy.deepcopy(self_service_docs())
-    question = CAPTURE["self_service"]["question"]
+    question = SELF_SERVICE_QUESTION
     if kind == "wrong_source":
         docs[0].metadata["source"] = "unrelated.txt"
     elif kind == "wrong_section":
@@ -206,27 +224,26 @@ def test_limit_completion_requires_current_request_and_actual_scoped_source_proo
     elif kind == "missing_text":
         docs[0].page_content = "Metabase reached 12+ active users."
     else:
-        question = "Quels outils a-t-il utilises?"
-    final, added = preserve_requested_evidence(KNOWN, docs, question, "fr")
+        question = "Which tools did he use?"
+    final, added = preserve_requested_evidence(KNOWN, docs, question, "en")
     assert not LIMITS.intersection(added)
 
 
 @pytest.mark.parametrize("accept", [False, True])
 def test_completed_self_service_answer_is_independently_verified_exactly(accept):
-    row = CAPTURE["self_service"]
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = GroundingVerdict(
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=accept
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {
-                "original_query": row["question"],
-                "query": row["question"],
+                "original_query": SELF_SERVICE_QUESTION,
+                "query": SELF_SERVICE_QUESTION,
                 "answer": KNOWN,
                 "context_documents": self_service_docs(),
                 "agent_type": "professional",
-                "user_language": "fr",
+                "user_language": "en",
             }
         )
     assert bool(result["grounding_checked"]) == accept

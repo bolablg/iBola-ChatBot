@@ -13,7 +13,7 @@ The candidate changes the skills KB, professional generation prompt, verifier's
 skills guidance and Gemini message adapter, with focused regression tests.
 The KB now distinguishes capabilities (work Bolaji
 can perform) from supporting technologies. Eight capability groups lead the
-skills sections and the English/French summaries. Technology entries retain
+skills sections and the English summaries. Technology entries retain
 their original application contexts, proficiency and ownership limits. The
 existing primary-language declaration moves into the language section.
 
@@ -38,13 +38,13 @@ baselines are unchanged. The shared evidence-boundary prompt is retained verbati
 The current Gemini vector index is also unchanged: the candidate KB still needs
 to be indexed with a working Gemini credential before runtime validation.
 
-Offline checks cover capability-section boundaries, five English/French skills
+Offline checks cover capability-section boundaries, English skills
 paraphrases, three technology queries and the original ownership limitations.
 They use the production chunker and BM25 implementation over all text sources.
 These checks establish source structure and lexical retrieval; they do not
 establish vector retrieval quality or the wording of generated answers.
 The copy review found the eight categories supported by the existing KB and
-consistent across English and French.
+consistent across English paraphrases.
 
 Additional tests use the installed Google GenAI SDK with an in-memory HTTP
 transport to inspect serialized requests for native roles, preserved turn order,
@@ -82,7 +82,7 @@ Before deployment:
 2. Copy the production index to isolated local storage and incrementally index
    the changed source with the existing ingestion pipeline and embedding contract.
 3. Exercise the production Gemini graph locally with skills questions, direct
-   tool questions and skills-to-tools follow-ups in English and French. Disable
+   tool questions and skills-to-tools follow-ups in English. Disable
    external tracing and notifications during validation.
 4. Run `python scripts/run_eval.py` and compare its report against
    `eval/accepted_baseline.json`, without changing the cases or acceptance
