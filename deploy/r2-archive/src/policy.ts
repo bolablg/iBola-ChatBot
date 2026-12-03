@@ -9,6 +9,7 @@ export const BUDGET_A = 900_000;
 export const BUDGET_B = 9_000_000;
 export const MAX_CALLS_PER_DAY = 5000;
 export const MAX_EFFECTS = 32;
+export const SESSION_IDLE_MS = 5 * 60_000;
 export const QUIET_MS = 30 * 60_000;
 export const QUOTA_POLICY = "rolling-35-utc-days-v1";
 

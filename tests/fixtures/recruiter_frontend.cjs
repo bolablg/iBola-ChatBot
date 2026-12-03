@@ -38,6 +38,8 @@ function renderedText(element) {
         isEmbedMode: false, sessionId: 'regression', chatEnded: false, requestInFlight: false,
         addMessage(text, sender, opts) { messages.push({text, sender, opts}); },
         typeMessage(text, sender, opts) { messages.push({text, sender, opts}); },
+        checkSessionIdle() {return false;}, armIdleTimer() {}, idleTimer: null, activityTimer: null, pendingActivity: false, idleClosed: false,
+        setTimeout, clearTimeout, AbortController, Date, SESSION_IDLE_MS: 300000, idleDeadline: 0, lastActivitySent: 0,
         showTyping() {}, hideTyping() {}, trackEvent() {}, addActionButtons() {}, endChat() {},
         fetch(...args) { requests.push(args); return new Promise(resolve => {resolveRequest = resolve;}); },
         document: {

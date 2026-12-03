@@ -202,7 +202,7 @@ class SessionTransport:
                 method,
                 path,
                 str(now),
-                str(now + 5000),
+                str(now + 4000),
                 nonce,
                 content_hash,
             ],
@@ -210,7 +210,7 @@ class SessionTransport:
         headers = {
             "X-Archive-Version": self.version,
             "X-Archive-Timestamp": str(now),
-            "X-Archive-Deadline": str(now + 5000),
+            "X-Archive-Deadline": str(now + 4000),
             "X-Archive-Nonce": nonce,
             "X-Archive-Content-Sha256": content_hash,
             "X-Archive-Signature": signature,
@@ -283,31 +283,35 @@ class SessionTransport:
             raise ArchiveUnavailable("archive_event_size_limit")
         path = f"/v2/archive/events/{record['conversation_id']}/{record['turn_id']}/{record['event_id']}"
         wanted = hashlib.sha256(body).hexdigest()
+        transient = {"invalid_deadline", "deadline_expired"}
         try:
-            result = await self.request("PUT", path, body)
-        except ArchiveUnavailable:
-            result = {"outcome": "uncertain"}
-        if result.get("outcome") == "uncertain":
-            # A lost receipt is reconciled first. Replays use the same stable
-            # event identity AND exact body, with durable server deduplication.
-            result = await self.request("GET", path + "/status")
-            if result.get("outcome") == "absent":
-                result = await self.request("PUT", path, body)
-        if result.get("outcome") != "accepted" or result.get("digest") != wanted:
-            raise ArchiveUnavailable("archive_event_not_accepted")
-        return result
-
-    async def flush(self, conversation):
-        for _ in range(3):
-            result = await self.request(
-                "POST", f"/v2/archive/sessions/{conversation}/flush"
-            )
-            if result.get("outcome") == "materialized":
-                return result
-            if result.get("outcome") != "accepted":
-                break
-            await asyncio.sleep(1.2)
-        raise ArchiveUnavailable("archive_materialization_pending")
+            async with asyncio.timeout(14):
+                for attempt in range(3):
+                    try:
+                        result = await self.request("PUT", path, body)
+                    except ArchiveUnavailable:
+                        result = {"outcome": "uncertain"}
+                    if result.get("outcome") == "accepted":
+                        if result.get("digest") != wanted:
+                            raise ArchiveUnavailable("archive_event_digest_mismatch")
+                        return result
+                    if result.get("outcome") != "uncertain" and not (
+                        result.get("outcome") == "held"
+                        and result.get("reason") in transient
+                    ):
+                        raise ArchiveUnavailable("archive_event_not_accepted")
+                    # Reconcile before an identical replay. A missing status
+                    # receipt never establishes absence or permits a new write.
+                    result = await self.request("GET", path + "/status")
+                    if result.get("outcome") == "accepted":
+                        if result.get("digest") != wanted:
+                            raise ArchiveUnavailable("archive_event_digest_mismatch")
+                        return result
+                    if result.get("outcome") != "absent" or attempt == 2:
+                        raise ArchiveUnavailable("archive_event_status_unavailable")
+        except TimeoutError:
+            raise ArchiveUnavailable("archive_event_deadline") from None
+        raise ArchiveUnavailable("archive_event_not_accepted")
 
     async def download_file(self, conversation, destination):
         """Verify and atomically save a signed R2 stream of any admitted size."""
@@ -323,7 +327,7 @@ class SessionTransport:
                 "GET",
                 path,
                 str(now),
-                str(now + 5000),
+                str(now + 4000),
                 nonce,
                 hashlib.sha256(b"").hexdigest(),
             ],
@@ -331,7 +335,7 @@ class SessionTransport:
         headers = {
             "X-Archive-Version": self.version,
             "X-Archive-Timestamp": str(now),
-            "X-Archive-Deadline": str(now + 5000),
+            "X-Archive-Deadline": str(now + 4000),
             "X-Archive-Nonce": nonce,
             "X-Archive-Content-Sha256": hashlib.sha256(b"").hexdigest(),
             "X-Archive-Signature": signature,
@@ -494,6 +498,8 @@ class SessionCapture:
                 )
                 future.result(timeout=16)
             except Exception:
+                if "future" in locals():
+                    future.cancel()
                 self.checkpoint_failed = True
                 raise ArchiveUnavailable("archive_checkpoint_unavailable") from None
 
@@ -561,7 +567,6 @@ class SessionCapture:
         }
         await self.emit("result", response)
         self.result_stored = True
-        await self.transport.flush(self.conversation)
 
     async def complete(self, result, delivery="response_prepared"):
         async with self.terminal_lock:
@@ -579,7 +584,6 @@ class SessionCapture:
             },
         )
         self.delivery_done = True
-        await self.transport.flush(self.conversation)
 
     async def finish_stream(self, completed):
         if self.delivery_done:
@@ -598,7 +602,6 @@ class SessionCapture:
                 )
                 await self.emit("delivery", {"observation": "stream_interrupted"})
                 self.delivery_done = True
-                await self.transport.flush(self.conversation)
 
         if self.finish_task is None:
             self.finish_task = asyncio.create_task(finish())
