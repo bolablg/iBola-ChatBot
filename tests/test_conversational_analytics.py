@@ -10,15 +10,20 @@ from app.graph.nodes import (
     generate_node,
     grade_documents_node,
     retrieve_node,
+    verify_grounding_node,
 )
 from app.graph.state import BatchGradeResult, GeneratedAnswer
 from app.services.evidence_policy import (
+    constraint_failures,
     prepare_evidence,
+    preserve_requested_evidence,
     retained_facet_indices,
     supplement_facets,
 )
 from pipeline.chunker import IntelligentChunker
 from scripts.run_eval import check_facts, load_golden
+from tests.prompt_fields import prompt_field
+from tests.review_fixtures import review_sequence, scripted_review
 
 ROOT = Path(__file__).resolve().parents[1]
 FACET = "conversational_data_querying"
@@ -244,3 +249,134 @@ def test_golden_cases_reject_the_reported_denial_and_accept_scoped_evidence(corp
                 row,
                 result=result,
             )[0]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Does Bolaji have conversational BI experience?",
+        "Can he query business data using natural language?",
+        "Et l’analytique conversationnelle ?",
+        "What conversational BI experience does he have, and has he also analyzed call transcripts?",
+    ],
+)
+def test_conversational_integration_preserves_retrieved_access_boundary(
+    corpus, question
+):
+    doc = next(d for d in corpus if "MCP-enabled BigQuery" in d.page_content)
+    docs = prepare_evidence([doc], question)
+    answer = (
+        "Bolaji introduced an MCP-enabled BigQuery integration in Claude, allowing "
+        "selected senior users to query enterprise data using natural language."
+    )
+    rule = "conversational_query_IAM_boundary_missing"
+    assert rule in constraint_failures(answer, docs, question)
+
+    restored, added = preserve_requested_evidence(answer, docs, question, "en")
+    assert rule in added
+    assert "existing Google Cloud IAM permissions" in restored
+    assert "Selected senior users could query enterprise data" in restored
+    assert rule not in constraint_failures(restored, docs, question)
+    assert preserve_requested_evidence(restored, docs, question, "en") == (restored, [])
+
+    # A named safeguard is required only with the matching retrieved record.
+    assert preserve_requested_evidence(answer, [], question, "en") == (answer, [])
+    for changed in [
+        {"source": "unrelated.txt"},
+        {"section_header": "Another section"},
+        {"evidence_type": "interpretation"},
+        {"evidence_type": "summary"},
+        {"evidence_type": "pending_confirmation"},
+    ]:
+        wrong = doc.model_copy(deep=True)
+        wrong.metadata.update(changed)
+        assert rule not in constraint_failures(answer, [wrong], question)
+    wrong = doc.model_copy(deep=True)
+    wrong.page_content = wrong.page_content.replace(
+        "MCP-enabled BigQuery", "Another tool"
+    )
+    assert rule not in constraint_failures(answer, [wrong], question)
+    assert rule not in constraint_failures(
+        answer, docs, "What about conversational analytics of call transcripts?"
+    )
+
+
+@pytest.mark.parametrize(
+    "boundary",
+    [
+        "within their existing Google Cloud IAM permissions",
+        "within their existing Google Cloud Identity and Access Management permissions",
+    ],
+)
+def test_explicit_access_boundary_does_not_need_a_restoration(corpus, boundary):
+    question = "what about conversational analytics ?"
+    doc = next(d for d in corpus if "MCP-enabled BigQuery" in d.page_content)
+    answer = (
+        "Bolaji introduced an MCP-enabled BigQuery integration in Claude for "
+        "selected senior users, " + boundary + "."
+    )
+    assert "conversational_query_IAM_boundary_missing" not in constraint_failures(
+        answer, prepare_evidence([doc], question), question
+    )
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Bolaji did not introduce a BigQuery integration in Claude.",
+        "The BigQuery integration in Claude is not documented.",
+        "The BigQuery integration in Claude was never implemented.",
+        "I have insufficient information about a BigQuery integration in Claude.",
+        "There is no evidence of a BigQuery integration in Claude.",
+        "I don't have enough verified information about a BigQuery integration in Claude.",
+        "Bolaji used BigQuery. Claude is also listed in the tool inventory.",
+        "Bolaji used BigQuery and Claude independently.",
+    ],
+)
+def test_access_restoration_does_not_activate_on_denials_or_separate_tools(
+    corpus, answer
+):
+    question = "what about conversational analytics ?"
+    doc = next(d for d in corpus if "MCP-enabled BigQuery" in d.page_content)
+    assert "conversational_query_IAM_boundary_missing" not in constraint_failures(
+        answer, prepare_evidence([doc], question), question
+    )
+
+
+@pytest.mark.parametrize("approved", [True, False])
+def test_access_restoration_is_part_of_the_independently_reviewed_answer(
+    corpus, monkeypatch, approved
+):
+    question = "Does Bolaji have conversational BI experience?"
+    doc = next(d for d in corpus if "MCP-enabled BigQuery" in d.page_content)
+    docs = prepare_evidence([doc], question)
+    draft = "Bolaji introduced an MCP-enabled BigQuery integration in Claude."
+    model = Mock()
+    invoke = model.with_structured_output.return_value.invoke
+
+    def unavailable(_messages):
+        raise RuntimeError("No revision approval")
+
+    invoke.side_effect = review_sequence(
+        [scripted_review(is_grounded=approved), unavailable]
+    )
+    monkeypatch.setattr("app.graph.nodes._get_llm", lambda **kwargs: model)
+
+    result = verify_grounding_node(
+        {
+            "query": question,
+            "answer": draft,
+            "context_documents": docs,
+            "agent_type": "professional",
+            "user_language": "en",
+        }
+    )
+
+    messages = invoke.call_args_list[0].args[0]
+    reviewed = prompt_field(messages[-1].content, "draft_answer")
+    assert "existing Google Cloud IAM permissions" in reviewed
+    assert result["grounding_checked"] is approved
+    if approved:
+        assert result["answer"] == reviewed
+    else:
+        assert result["answer"] != reviewed

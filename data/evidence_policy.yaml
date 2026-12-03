@@ -210,13 +210,13 @@ metric_constraints:
   - '(?i)(?:completed|deployed|delivered)\s+(?:all\s+)?(?:six|6)\s+(?:(?:AI|strategic|high.priority)\s+)?(?:use cases|initiatives|implementations)'
 facets:
 - id: conversational_data_querying
-  query_pattern: '(?i)\b(?:conversational[ -](?:analytics|BI|business intelligence)|(?:analytique|analyse|analytics|BI)\s+conversationnelle?s?|natural[ -]language\s+(?:(?:data|business|enterprise)\s+)?(?:quer(?:y|ies|ying)|analytics|access)|(?:quer(?:y|ies|ying)|ask(?:ing)?)[^.!?\n]{0,90}natural[ -]language|(?:interrog\w*|requet\w*)[^.!?\n]{0,90}langage\s+naturel)\b'
-  exclude_query_pattern: '(?i)\b(?:transcript\w*|sentiment\w*|speech[ -]analytics|call[ -](?:analytics|recording\w*)|conversation[ -](?:logs?|summari\w*)|chatbot[ -](?:interactions?|analytics))\b'
-  explicit_query_pattern: '(?i)\b(?:conversational[ -](?:BI|business intelligence)|BI\s+conversationnelle?s?|natural[ -]language\s+(?:(?:data|business|enterprise)\s+)?(?:quer(?:y|ies|ying)|analytics|access)|quer(?:y|ies|ying)\s+(?:business|enterprise|warehouse)\s+data|(?:quer(?:y|ies|ying)|ask(?:ing)?)[^.!?\n]{0,90}natural[ -]language|(?:interrog\w*|requet\w*)[^.!?\n]{0,90}langage\s+naturel)\b'
+  query_pattern: &conversational_query_pattern '(?i)\b(?:conversational[ -](?:analytics|BI|business intelligence)|(?:analytique|analyse|analytics|BI)\s+conversationnelle?s?|natural[ -]language\s+(?:(?:data|business|enterprise)\s+)?(?:quer(?:y|ies|ying)|analytics|access)|(?:quer(?:y|ies|ying)|ask(?:ing)?)[^.!?\n]{0,90}natural[ -]language|(?:interrog\w*|requet\w*)[^.!?\n]{0,90}langage\s+naturel)\b'
+  exclude_query_pattern: &conversational_exclusion_pattern '(?i)\b(?:transcript\w*|sentiment\w*|speech[ -]analytics|call[ -](?:analytics|recording\w*)|conversation[ -](?:logs?|summari\w*)|chatbot[ -](?:interactions?|analytics))\b'
+  explicit_query_pattern: &conversational_explicit_pattern '(?i)\b(?:conversational[ -](?:BI|business intelligence)|BI\s+conversationnelle?s?|natural[ -]language\s+(?:(?:data|business|enterprise)\s+)?(?:quer(?:y|ies|ying)|analytics|access)|quer(?:y|ies|ying)\s+(?:business|enterprise|warehouse)\s+data|(?:quer(?:y|ies|ying)|ask(?:ing)?)[^.!?\n]{0,90}natural[ -]language|(?:interrog\w*|requet\w*)[^.!?\n]{0,90}langage\s+naturel)\b'
   terms: natural language query warehouse metrics access
   sources: [90_website_canon_llms_full.txt]
   section_pattern: '^Enterprise metrics governance & AI-ready semantic layer$'
-  support_pattern: 'Introduced governed AI access to warehouse data through an MCP-enabled BigQuery integration in Claude\. Selected senior users could query enterprise data using natural language within their existing Google Cloud IAM permissions\.'
+  support_pattern: &conversational_implementation_support 'Introduced governed AI access to warehouse data through an MCP-enabled BigQuery integration in Claude\. Selected senior users could query enterprise data using natural language within their existing Google Cloud IAM permissions\.'
   retain_for_query: true
 - id: main_professional_capabilities
   match_each_query_line: true
@@ -743,6 +743,21 @@ required_identity:
   query_pattern: (?i)\b(?:aws|ec2)\b
   answer_pattern: (?i)(?:EC2|700|operational.{0,15}platform|governed.{0,20}platform)
 required_details:
+- id: conversational_query_IAM_boundary_missing
+  sources: [90_website_canon_llms_full.txt]
+  section_pattern: '^Enterprise metrics governance & AI-ready semantic layer$'
+  support_pattern: *conversational_implementation_support
+  query_pattern: *conversational_query_pattern
+  exclude_query_pattern: *conversational_exclusion_pattern
+  explicit_query_pattern: *conversational_explicit_pattern
+  answer_activation_pattern: '(?i)\b(?:Bolaji|he)\s+(?:has\s+)?(?:introduced|implemented|built|enabled|established|developed|integrated|provided)\b(?=[^.!?;\n]{0,240}\b(?:integrat\w*|access|quer(?:y|ies|ying))\b)(?![^.!?;\n]{0,240}\b(?:not(?!\s+only\b)|never|unverified|undocumented|unconfirmed)\b)[^.!?;\n]{0,240}\b(?:BigQuery\b[^.!?;\n]{0,100}\bClaude|Claude\b[^.!?;\n]{0,100}\bBigQuery)\b'
+  activation_negation_prefix_pattern: '(?i)\b(?:not(?!\s+only\b)|no|never|without|unknown|unconfirmed|unverified|undocumented|don.t|doesn.t|didn.t|cannot|can.t)\b[^.!?;\n]{0,120}$'
+  answer_pattern: '(?i)\b(?:IAM|Identity\s+and\s+Access\s+Management)\b'
+  restore_quote:
+    language: en
+    render: sentence
+    require_complete_detail: true
+    pattern: 'Selected senior users could query enterprise data using natural language within their existing Google Cloud IAM permissions\.'
 - id: requested_streaming_production_inventory_missing
   description: A broad request for personally delivered streaming technologies, including a mixed AWS and streaming list, must preserve the retrieved Pub/Sub and Dataflow implementation. Do not substitute an AWS-only answer or omit the streaming part.
   sources: [20_owner_confirmed_production_scope.txt]
