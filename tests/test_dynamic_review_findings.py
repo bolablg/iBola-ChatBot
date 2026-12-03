@@ -576,6 +576,9 @@ def test_request_scope_handoff_keeps_rejected_clause_and_its_subject_bound_proof
         "There is insufficient evidence of budget ownership.",
         "The record confirms the lack of evidence for department budget authority.",
         "The source lacks direct evidence of approval authority.",
+        "Supported by evidence 1 and 4 confirming the limits on department budget authority and investment amount.",
+        "Evidence explicitly disclaims establishment of approval authority.",
+        "The records describe the lack of direct evidence for planning horizon and investment amount.",
     ],
 )
 def test_budget_evidence_limit_in_review_preserves_separate_positive_claims(limit):

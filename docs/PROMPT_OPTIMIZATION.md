@@ -29,7 +29,9 @@ Final reviews receive one required verdict slot per item on the original checkli
 
 For broad skills questions, the writer can format the unique retrieved editorial capability list in its original order. Requests for a particular skill, an example or a comparison continue through general generation.
 
-Full local CI passed with 2,360 Python tests and 50 archive tests. The independent review verified the corrected claim comparison. In the full Gemini run, 91 of 91 cases passed their factual checks and all 16 recruiter cases met their individual gates. Canonical fact accuracy was 100%. P95 answer latency was 6.363 seconds against the 8-second maximum. The run had 0 errors, 0 warnings and 0 judge errors. [Per-case results and baseline checksum](../eval/reports/english_grounding_v1_2_13.json)
+A hosted evaluation exposed an additional false refusal. The budget verifier treated a reviewer citation such as “supported by evidence” as an assertion of budget authority. It now recognizes complete statements describing the limits of a record. A statement that assigns an amount, confirms authority or appends an affirmative claim still requires direct support. [Hosted budget regression](https://github.com/bolablg/iBola-ChatBot/actions/runs/47041713546)
+
+Full local CI passed with 2,371 Python tests and 50 archive tests. The independent review verified the corrected claim comparison. In the full Gemini run, 91 of 91 cases passed their factual checks and all 16 recruiter cases met their individual gates. Canonical fact accuracy was 100%. P95 answer latency was 6.299 seconds against the 8-second maximum. The run had 0 errors, 0 warnings and 0 judge errors. [Per-case results and baseline checksum](../eval/reports/english_grounding_v1_2_13.json)
 
 ## English-only candidate, December 2
 

@@ -1,4 +1,4 @@
-version: 43
+version: 44
 source_types:
   21_production_service_inventory.txt: candidate_confirmed
   20_owner_confirmed_production_scope.txt: candidate_confirmed
@@ -74,7 +74,24 @@ assertion_rules:
 - id: budget_authority_requires_direct_evidence
   description: A cost-reduction metric does not establish budget ownership or approval authority; each requires retrieved evidence of that responsibility.
   # A complete statement about missing evidence has no affirmative authority claim.
-  negation_pattern: '(?ix)^\s*(?:(?:there\s+is|the\s+(?:record|source|evidence)\s+(?:shows|confirms|indicates))\s+(?:(?:a|the)\s+lack\s+of|insufficient|no)|(?:the\s+(?:record|source|evidence)\s+lacks))\s+(?:direct\s+)?evidence\s+(?:of|for)\s+(?:(?:his|personal|department|departmental|operating|investment|multi.year)\s+)*(?:budget\s+(?:ownership|authority|approval)|approval\s+authority)\s*$'
+  # Match only complete statements about gaps in the record. A separate
+  # affirmative statement must still meet the direct-source requirement.
+  negation_pattern: |-
+    (?ix)^\s*(?:
+      (?:(?:there\s+is|the\s+(?:record|source|evidence)\s+(?:shows|confirms|indicates))\s+(?:(?:a|the)\s+lack\s+of|insufficient|no)|(?:the\s+(?:record|source|evidence)\s+lacks))\s+(?:direct\s+)?evidence\s+(?:of|for)\s+(?:(?:his|personal|department|departmental|operating|investment|multi.year)\s+)*(?:budget\s+(?:ownership|authority|approval)|approval\s+authority)
+      |
+      (?:(?:supported|verified|substantiated)\s+by\s+)?
+      (?:the\s+)?(?:evidence|sources?|records?|documents?|references?)
+      (?:\s+\d+(?:(?:\s*,\s*|\s+and\s+)\d+)*)?\s+
+      (?:(?:confirm(?:s|ing)?|describ(?:es?|ing)|show(?:s|ing)?|detail(?:s|ing)?)\s+
+         (?:the\s+)?(?:limits?\s+(?:on|of)|lack\s+of\s+(?:direct\s+)?evidence\s+(?:of|for))
+       |(?:explicitly\s+)?disclaim(?:s|ing)?\s+(?:establishment|confirmation)\s+of)\s+
+      (?:(?:department(?:al)?|multi.year|operating|investment|budget|approval|planning|direct|personal|his)\s+)*
+      (?:authority|ownership|approval|amounts?|horizon|budget)
+      (?:(?:\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+)
+         (?:(?:department(?:al)?|multi.year|operating|investment|budget|approval|planning|direct|personal|his)\s+)*
+         (?:authority|ownership|approval|amounts?|horizon|budget))*
+    )\s*$
   answer_pattern: '(?i)(?:budget (?:authority|ownership|approval)|(?:department|operating|multi.year) budget|approval authority)'
   support_pattern: (?i)(?:owned|approved|held|was accountable for)\s+(?:\w+\s+){0,4}(?:department budget|operating
     budget|budget approval authority)
