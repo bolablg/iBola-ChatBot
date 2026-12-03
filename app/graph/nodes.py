@@ -894,7 +894,10 @@ def retrieve_node(state: dict) -> dict:
         from app.services.evidence_policy import prepare_evidence, supplement_facets
 
         docs = supplement_facets(
-            search, "\n".join(filter(None, (original, query))), docs
+            search,
+            "\n".join(filter(None, (original, query))),
+            docs,
+            original_query=original,
         )
         docs = prepare_evidence(docs, original or query)
 
@@ -999,7 +1002,9 @@ def grade_documents_node(state: dict) -> dict:
         from app.services.evidence_policy import retained_facet_indices
 
         valid_indices |= retained_facet_indices(
-            documents, "\n".join(filter(None, (state.get("original_query"), query)))
+            documents,
+            "\n".join(filter(None, (state.get("original_query"), query))),
+            original_query=state.get("original_query") or query,
         )
         graded = [doc for index, doc in enumerate(documents) if index in valid_indices]
 
@@ -1171,12 +1176,21 @@ def _select_context_docs(
 
     focused = focus_single_case(graded_docs, query, original_query)
     graded_docs = (
-        focused_case_context(graded_docs, query) if focused is graded_docs else focused
+        focused_case_context(graded_docs, query, original_query)
+        if focused is graded_docs
+        else focused
     )
-    protected = retained_facet_indices(graded_docs, query)
-    selected: List[Document] = [
-        doc for i, doc in enumerate(graded_docs) if i in protected
-    ][: min(3, budget)]
+    protected = retained_facet_indices(graded_docs, query, original_query)
+    selected: List[Document] = []
+    # Apply every matched facet's scope above before deduplicating protected
+    # chunks. Overlapping facets must not consume multiple context slots.
+    for i, doc in enumerate(graded_docs):
+        if len(selected) >= min(3, budget):
+            break
+        if i in protected and not any(
+            doc.page_content == kept.page_content for kept in selected
+        ):
+            selected.append(doc)
     for doc in graded_docs:
         if len(selected) >= budget:
             break
@@ -1248,7 +1262,13 @@ def generate_node(state: dict) -> dict:
     scope = user_answer_scope(state)
     try:
         search = _get_hybrid_search()
-        graded_docs = supplement_facets(search, scope, graded_docs, protected_only=True)
+        graded_docs = supplement_facets(
+            search,
+            scope,
+            graded_docs,
+            protected_only=True,
+            original_query=state.get("original_query") or query,
+        )
         graded_docs = article_reference_documents(search, graded_docs, scope)
     except Exception as exc:
         logger.warning("Generation facet lookup unavailable: %s", exc)
