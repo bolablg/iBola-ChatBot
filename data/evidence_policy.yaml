@@ -209,6 +209,15 @@ metric_constraints:
   - (?i)(?:six|6)\s+(?:AI\s+)?use cases\s+(?:were|are|have been)\s+(?:implemented|completed|deployed)
   - '(?i)(?:completed|deployed|delivered)\s+(?:all\s+)?(?:six|6)\s+(?:(?:AI|strategic|high.priority)\s+)?(?:use cases|initiatives|implementations)'
 facets:
+- id: conversational_data_querying
+  query_pattern: '(?i)\b(?:conversational[ -](?:analytics|BI|business intelligence)|(?:analytique|analyse|analytics|BI)\s+conversationnelle?s?|natural[ -]language\s+(?:(?:data|business|enterprise)\s+)?(?:quer(?:y|ies|ying)|analytics|access)|(?:quer(?:y|ies|ying)|ask(?:ing)?)[^.!?\n]{0,90}natural[ -]language|(?:interrog\w*|requet\w*)[^.!?\n]{0,90}langage\s+naturel)\b'
+  exclude_query_pattern: '(?i)\b(?:transcript\w*|sentiment\w*|speech[ -]analytics|call[ -](?:analytics|recording\w*)|conversation[ -](?:logs?|summari\w*)|chatbot[ -](?:interactions?|analytics))\b'
+  explicit_query_pattern: '(?i)\b(?:conversational[ -](?:BI|business intelligence)|BI\s+conversationnelle?s?|natural[ -]language\s+(?:(?:data|business|enterprise)\s+)?(?:quer(?:y|ies|ying)|analytics|access)|quer(?:y|ies|ying)\s+(?:business|enterprise|warehouse)\s+data|(?:quer(?:y|ies|ying)|ask(?:ing)?)[^.!?\n]{0,90}natural[ -]language|(?:interrog\w*|requet\w*)[^.!?\n]{0,90}langage\s+naturel)\b'
+  terms: natural language query warehouse metrics access
+  sources: [90_website_canon_llms_full.txt]
+  section_pattern: '^Enterprise metrics governance & AI-ready semantic layer$'
+  support_pattern: 'Introduced governed AI access to warehouse data through an MCP-enabled BigQuery integration in Claude\. Selected senior users could query enterprise data using natural language within their existing Google Cloud IAM permissions\.'
+  retain_for_query: true
 - id: main_professional_capabilities
   match_each_query_line: true
   query_pattern: &broad_capability_query '(?is)\A\s*(?:what\s+(?:are|is)|which|describe|list|summarize|tell me about)\s+(?:(?:Bolaji(?:[\x27’]s)?|his|the|main|key|top|core|professional|technical)\s+){0,7}(?:skills?|competenc\w*|capabilit\w*)(?:\s+(?:and\s+competenc\w*))?\s*[?.!]*\s*\Z'
