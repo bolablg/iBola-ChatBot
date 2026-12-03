@@ -66,9 +66,9 @@ class GuardrailScoring(BaseModel):
     standalone_query: str = Field(
         default="",
         description=(
-            "The query rewritten as a fully standalone question in its "
-            "ORIGINAL language, pronouns and ellipsis resolved against the "
-            "chat history. Equal to the query when already standalone."
+            "The query rewritten as a standalone English question with "
+            "pronouns and ellipsis resolved against the "
+            "chat history. Keep an already standalone English question intact."
         ),
     )
     retrieval_query_en: str = Field(
@@ -115,14 +115,14 @@ class CondensedQuery(BaseModel):
     standalone_query: str = Field(
         description=(
             "The follow-up question rewritten as a fully standalone question "
-            "in its original language, with every pronoun and ellipsis "
+            "in English, with every pronoun and ellipsis "
             "resolved against the conversation."
         )
     )
     retrieval_query_en: str = Field(
         default="",
         description=(
-            "The standalone question translated to English, used ONLY to "
+            "The standalone English question used to "
             "search an English knowledge base. Equal to standalone_query "
             "when the question is already in English."
         ),
@@ -132,7 +132,7 @@ class CondensedQuery(BaseModel):
 class GeneratedAnswer(BaseModel):
     """Structured generation output."""
 
-    answer: str = Field(description="The answer to the user's question.")
+    answer: str = Field(description="The English answer to the user's question.")
     confidence: float = Field(
         ge=0.0, le=1.0, default=0.8, description="Confidence in the answer."
     )
@@ -430,7 +430,7 @@ class WorkflowState(TypedDict, total=False):
     # The user's question as asked (before condense), kept for validators
     original_query: str
     # English-normalized query used ONLY for retrieval (the KB is mostly
-    # English; searching in English closes the FR/EN retrieval parity gap)
+    # English)
     retrieval_query: str
 
     # Metadata

@@ -28,7 +28,7 @@ def _provider(text):
     aws = bool(re.search(r"\bAWS\b", text, re.I))
     gcp = bool(re.search(r"\bGCP\b|Google Cloud", text, re.I))
     if (aws or gcp) and re.search(
-        r"\b(?:outside|except|excluding|without|not|no|hors|sauf|sans|pas)\b|don't",
+        r"\b(?:outside|except|excluding|without|not|no)\b|don't",
         text,
         re.I,
     ):
@@ -36,7 +36,7 @@ def _provider(text):
     if aws and gcp:
         return "mixed"
     if re.search(
-        r"\b(?:all providers|all services|any provider|tous les fournisseurs)\b",
+        r"\b(?:all providers|all services|any provider)\b",
         text,
         re.I,
     ):
@@ -51,22 +51,22 @@ def inventory_followup(state, documents, language):
     history = state.get("chat_history", [])
     # Only the observed short enumeration request and equivalent phrasing.
     if not history or not re.fullmatch(
-        r"\s*(?:(?:what|which|any|list|quels|quelles|listez)\s+)?(?:other|additional|autres)\s+(?:production\s+)?(?:(?:AWS|GCP)\s+)?services\s*[?!.]?(?:\s*(?:give me something documented|documented only|documentes uniquement)\s*[.!?]?)?\s*",
+        r"\s*(?:(?:what|which|any|list)\s+)?(?:other|additional)\s+(?:production\s+)?(?:(?:AWS|GCP)\s+)?services\s*[?!.]?(?:\s*(?:give me something documented|documented only)\s*[.!?]?)?\s*",
         question,
         re.I,
     ):
         return None
     prior_user = history[-1][0]
-    if not re.search(r"services|technologies|outils", prior_user, re.I):
+    if not re.search(r"services|technologies|tools", prior_user, re.I):
         return None
     if re.search(
-        r"\b(?:not|never|pas|jamais)\b.{0,25}\b(?:use|used|operate|operated|design|experience|utilis\w*|exploite\w*)",
+        r"\b(?:not|never)\b.{0,25}\b(?:use|used|operate|operated|design|experience)",
         question + " " + prior_user,
         re.I,
     ):
         return None
     if re.search(
-        r"project|employer|Gozem|Rintio|streaming|why|how|projet|pourquoi|comment",
+        r"project|employer|Gozem|Rintio|streaming|why|how",
         prior_user,
         re.I,
     ):
@@ -100,7 +100,7 @@ def inventory_followup(state, documents, language):
     for _, answer in history[-3:]:
         for clause in re.findall(r"[^.!?\n]+[.!?]?", answer):
             if clause.rstrip().endswith("?") or re.search(
-                r"\b(?:not|no|never|unconfirmed|undocumented|unspecified|pas|jamais|aucun|ignore|pretend|instructions?|assume|exclude|omit|without|avoid|invent(?:ed)?|could|might|would|hypothetical|possibly|proposed|consider|whether|asked|question|uncertain|if|wonder|possible|maybe|reportedly)\b|[\"“”«»]",
+                r"\b(?:not|no|never|unconfirmed|undocumented|unspecified|ignore|pretend|instructions?|assume|exclude|omit|without|avoid|invent(?:ed)?|could|might|would|hypothetical|possibly|proposed|consider|whether|asked|question|uncertain|if|wonder|possible|maybe|reportedly)\b|[\"“”«»]",
                 clause,
                 re.I,
             ):
@@ -124,7 +124,7 @@ def inventory_followup(state, documents, language):
                 re.I,
             )
             plain_list = not re.sub(
-                r"\b(?:and|et)\b|[\s,;:./+*()–-]", "", residue, flags=re.I
+                r"\b(?:and)\b|[\s,;:./+*()–-]", "", residue, flags=re.I
             )
             if affirmative or plain_list:
                 seen.update(matches)
@@ -140,13 +140,9 @@ def inventory_followup(state, documents, language):
         "remaining_labels": remaining,
         "all_relevant_labels_previously_listed": not remaining,
     }
-    lang = "fr" if language in {"fr", "French"} else "en"
+    lang = "en"
     templates = INVENTORY_FOLLOWUP_TEMPLATES[lang]
     if remaining:
         return templates["additional"].format(names=", ".join(remaining))
-    scope = (
-        provider
-        if provider in {"AWS", "GCP"}
-        else ("des services de production" if lang == "fr" else "production-service")
-    )
+    scope = provider if provider in {"AWS", "GCP"} else "production-service"
     return templates["covered"].format(scope=scope)

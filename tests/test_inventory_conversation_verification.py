@@ -104,27 +104,6 @@ def test_forged_or_stale_metadata_cannot_replace_current_history(state, history)
     assert "Fake Cloud" not in str(result["context_documents"])
 
 
-@pytest.mark.parametrize(
-    "question,language",
-    [("What other AWS services?", "en"), ("Quels autres AWS services ?", "fr")],
-)
-def test_provider_and_french_observations_keep_current_scope(state, question, language):
-    state.update(original_query=question, query=question, user_language=language)
-    state["answer"] = inventory_followup(
-        state, prepare_evidence(state["context_documents"]), language
-    )
-    with patch("app.graph.nodes._get_llm") as llm:
-        result = verify_grounding_node(state)
-    llm.assert_not_called()
-    proof = next(
-        d.metadata["conversation_coverage"]
-        for d in result["context_documents"]
-        if d.metadata.get("conversation_coverage")
-    )
-    assert proof["relevant_inventory_labels"] == ["AWS EC2", "AWS S3"]
-    assert result["verification_method"] == METHOD
-
-
 def test_partial_inventory_names_still_need_independent_verification(state):
     state["chat_history"] = [["Which production services?", "Pub/Sub and Dataflow."]]
     state["answer"] = inventory_followup(
@@ -157,3 +136,24 @@ def test_conversation_method_is_in_trace_payload(state):
     assert (
         tracer.record_turn.call_args.kwargs["payload"]["verification_method"] == METHOD
     )
+
+
+@pytest.mark.parametrize(
+    "question,language",
+    [("What other AWS services?", "en")],
+)
+def test_provider_observation_keeps_current_scope(state, question, language):
+    state.update(original_query=question, query=question, user_language=language)
+    state["answer"] = inventory_followup(
+        state, prepare_evidence(state["context_documents"]), language
+    )
+    with patch("app.graph.nodes._get_llm") as llm:
+        result = verify_grounding_node(state)
+    llm.assert_not_called()
+    proof = next(
+        d.metadata["conversation_coverage"]
+        for d in result["context_documents"]
+        if d.metadata.get("conversation_coverage")
+    )
+    assert proof["relevant_inventory_labels"] == ["AWS EC2", "AWS S3"]
+    assert result["verification_method"] == METHOD

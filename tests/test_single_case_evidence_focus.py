@@ -91,7 +91,6 @@ def test_captured_one_case_request_selects_only_its_validated_source_section():
         "Previously I asked for one documented case of metric governance; now list all relevant projects.",
         "Describe one documented case of metrics governance.\nAlso include all relevant projects.",
         "Earlier I asked for one documented case of metric governance; now summarize his work.",
-        "Donne un cas documente de gouvernance des metrics et deux autres projets.",
         "Describe one documented case of metrics governance and another case of quality control.",
     ],
 )

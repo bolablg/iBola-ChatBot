@@ -2,12 +2,22 @@
 
 Date: 2026-12-01
 
-Status: reviewed, corrected and promoted after the unchanged strict eval gate passed.
+The December 1 candidate passed the strict gate described below. Those results apply to that revision. The English-only candidate passed its own full evaluation on December 2.
 The commit includes the structured critic/reviser prerequisites because HEAD used
 the earlier combined verdict model. Historical ADR and project-suggestions drafts
 remain outside this change.
 
-## Runtime changes
+## English-only candidate, December 2
+
+The router and query rewriter produce English search text. The writer and reviser answer in English, and the critic checks the language before approval. Welcome messages, off-topic replies, contact actions and fallbacks use fixed English copy. Existing clients can send the language preference field.
+
+The candidate keeps all 91 English golden cases and removes 58 French cases. Three skills cases and one spoken-language case now accept only the English expressions for their required facts. The suite includes 24 smoke cases and 16 recruiter regressions. The accepted baseline and its thresholds are unchanged.
+
+Local CI passed with the locked Python dependencies. All 2,293 Python tests and 50 archive tests passed, along with formatting, lint, TypeScript and the configured security checks. The two frontend regression scripts also passed. A read-only Codex review found that a generated first redirect could bypass English enforcement. All redirect turns now use fixed English copy, and a second review verified the correction.
+
+The source refresh updated 15 documents. All 24 document hashes matched the index manifest before evaluation. Gemini judged all 91 cases, and all 91 deterministic checks passed, including all 16 recruiter gates. Canonical fact accuracy was 100% and p95 answer latency was 4.963 seconds against an 8-second ceiling. The run had zero workflow errors, warnings or judge errors. The strict gate also passed on relevance (9.84), accuracy (9.82), helpfulness (9.64) and faithfulness (9.93). [Per-case results and baseline checksum](../eval/reports/english_candidate_2026-12-02.json)
+
+## December 1 runtime changes
 
 The registry adapts the optimization draft to the current structured writer,
 KB-only critic, conditional reviser and independent final approval. It preserves
@@ -70,7 +80,7 @@ also passed a real critic/reviser/final-review control after this correction.
 Read-only Codex planning and source reviews covered the implementation and negative
 controls. Final source reviews reported no remaining actionable defects.
 
-## Eval against the unchanged accepted baseline
+## December 1 eval against the accepted baseline
 
 The full 149-case run used `gemini-3.5-flash-lite`, pinned judge `gemini-2.5-pro`
 and concurrency 4. It used the unchanged scoring harness and strict gate. Private

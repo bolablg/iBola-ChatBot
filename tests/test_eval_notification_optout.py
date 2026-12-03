@@ -73,7 +73,7 @@ def test_same_session_concurrent_requests_do_not_share_notification_preference()
     assert "no_notifications" not in instance.session_data["same"]
 
 
-@pytest.mark.parametrize("language", ["en", "fr"])
+@pytest.mark.parametrize("language", ["en"])
 def test_suppressed_lead_completion_cannot_send_or_promise_delivery(language):
     instance = service()
     instance.session_data["same"]["lead_capture"] = {
@@ -94,9 +94,7 @@ def test_suppressed_lead_completion_cannot_send_or_promise_delivery(language):
     alert.assert_not_called()
     direct_post.assert_not_called()
     assert "lead_capture" not in instance.session_data["same"]
-    assert (
-        "No message was sent" if language == "en" else "Aucun message n'a été envoyé"
-    ) in result["answer"]
+    assert "No message was sent" in result["answer"]
     assert "get back to you" not in result["answer"]
 
 

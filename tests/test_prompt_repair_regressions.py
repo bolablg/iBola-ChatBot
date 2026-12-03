@@ -445,7 +445,6 @@ def test_single_case_scope_cannot_remove_requested_or_unverified_context():
     [
         ("What are his skills?", True),
         ("What are his skills?\nWhat are Bolaji's main professional skills?", True),
-        ("Quelles sont ses compétences professionnelles ?", True),
         ("What other skills does he have?\nWhat are his skills?", False),
         ("Which tools support those skills?\nWhat are his skills?", False),
         ("What are his SQL skills?", False),
@@ -491,18 +490,14 @@ def test_broad_skills_facet_retains_only_the_requested_editorial_overview(
         assert not evidence_policy.retained_facet_indices([wrong], query)
 
 
-@pytest.mark.parametrize("language", ["English", "French"])
+@pytest.mark.parametrize("language", ["English"])
 def test_requested_on_call_limit_is_registered_before_independent_review(language):
     doc = Document(
         page_content="Remote work is documented.",
         metadata={"source": "00_identity.txt"},
     )
     limits = []
-    query = (
-        "Quelles sont ses disponibilités pour les astreintes ?"
-        if language == "French"
-        else "What is confirmed about on-call willingness?"
-    )
+    query = "What is confirmed about on-call willingness?"
     answer, restored = preserve_requested_evidence(
         "Remote work is documented.", [doc], query, language, limit_sentences=limits
     )

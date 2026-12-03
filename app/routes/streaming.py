@@ -48,7 +48,7 @@ def _timeout_response(session_id: str, user_language: str) -> Dict[str, Any]:
         "actions": [],
         "agent_type": "timeout",
         "confidence": 0.0,
-        "language": user_language,
+        "language": "en",
         "redirect_count": 0,
         "session_id": session_id,
         "should_end_chat": False,
@@ -107,7 +107,7 @@ async def _ask_agentic(payload: AskInput, request: Request, capture):
     service = _get_service()
     session_id = payload.session_id
     user_input = payload.user_input
-    user_language = payload.user_language
+    user_language = "en"
     no_notifications = (
         request.headers.get("x-ibola-no-notifications", "").strip() == "1"
     )

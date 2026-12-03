@@ -103,8 +103,6 @@ class SearchSettings(BaseSettings):
     generation_context_docs: int = 5
     # Near-duplicate filter applied when assembling the generation context.
     context_dedup_overlap: float = 0.8
-    # Multilingual cross-encoder: the bot serves French users, so the
-    # English-only MS MARCO models are not acceptable defaults.
     reranker_model: str = "BAAI/bge-reranker-v2-m3"
 
 

@@ -210,7 +210,7 @@ def test_short_carrier_keeps_complete_literal_subject_and_rejects_finite_suffix(
     )
 
 
-@pytest.mark.parametrize("language", ["en", "fr"])
+@pytest.mark.parametrize("language", ["en"])
 def test_exact_retrieved_url_restores_clickable_reference_and_is_idempotent(language):
     documents = docs(LINK)
     final, added = preserve_requested_evidence(

@@ -47,10 +47,9 @@ def docs():
         FINAL,
         "Has Bolaji used Kafka and Spark Structured Streaming in production?",
         "Has he deployed Spark Structured Streaming or Kafka in production?",
-        "A-t-il utilise Kafka et Spark Structured Streaming en production ?",
     ],
 )
-@pytest.mark.parametrize("language", ["en", "fr"])
+@pytest.mark.parametrize("language", ["en"])
 def test_closed_experience_questions_have_stable_retrieved_statuses(question, language):
     expected = (
         CONFIRMED_NON_USE_TEMPLATES[language].format(tool="Kafka")

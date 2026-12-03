@@ -169,22 +169,43 @@ def test_prior_assistant_authority_never_becomes_retrieved_proof():
     assert not result["grounding_checked"]
 
 
+SELF_SERVICE_QUESTION = (
+    "For the reduction in routine queries and 12 active managers, what was the measurement period "
+    "and comparison method?"
+)
+KNOWN = "Metabase adoption reached 12+ active manager users and halved routine query volume."
+
+
 def self_service_docs():
-    return evidence(CAPTURE["self_service"]["response"])
-
-
-KNOWN = "L'adoption de Metabase a atteint plus de 12 utilisateurs managers actifs et a divise par deux le volume des requetes courantes adressees a l'equipe data centrale."
+    source = "13_gozem_internal_projects.txt"
+    section = next(
+        part
+        for part in (Path("data") / source).read_text().split("---")
+        if "adoption reached 12+ active manager users" in part
+    )
+    return prepare_evidence(
+        [
+            Document(
+                page_content=section,
+                metadata={
+                    "source": source,
+                    "section_header": section.strip().splitlines()[0],
+                },
+            )
+        ],
+        SELF_SERVICE_QUESTION,
+    )
 
 
 def test_exact_self_service_source_restores_both_requested_limits_within_existing_cap():
-    question = CAPTURE["self_service"]["question"]
+    question = SELF_SERVICE_QUESTION
     docs = self_service_docs()
     assert LIMITS <= set(constraint_failures(KNOWN, docs, question))
-    final, added = preserve_requested_evidence(KNOWN, docs, question, "fr")
+    final, added = preserve_requested_evidence(KNOWN, docs, question, "en")
     assert LIMITS <= set(added) and len(added) <= 3
     assert final.startswith(KNOWN) and "Metabase" in final and "12" in final
     assert not LIMITS.intersection(constraint_failures(final, docs, question))
-    assert preserve_requested_evidence(final, docs, question, "fr") == (final, [])
+    assert preserve_requested_evidence(final, docs, question, "en") == (final, [])
 
 
 @pytest.mark.parametrize(
@@ -193,7 +214,7 @@ def test_exact_self_service_source_restores_both_requested_limits_within_existin
 )
 def test_limit_completion_requires_current_request_and_actual_scoped_source_proof(kind):
     docs = copy.deepcopy(self_service_docs())
-    question = CAPTURE["self_service"]["question"]
+    question = SELF_SERVICE_QUESTION
     if kind == "wrong_source":
         docs[0].metadata["source"] = "unrelated.txt"
     elif kind == "wrong_section":
@@ -203,14 +224,13 @@ def test_limit_completion_requires_current_request_and_actual_scoped_source_proo
     elif kind == "missing_text":
         docs[0].page_content = "Metabase reached 12+ active users."
     else:
-        question = "Quels outils a-t-il utilises?"
-    final, added = preserve_requested_evidence(KNOWN, docs, question, "fr")
+        question = "Which tools did he use?"
+    final, added = preserve_requested_evidence(KNOWN, docs, question, "en")
     assert not LIMITS.intersection(added)
 
 
 @pytest.mark.parametrize("accept", [False, True])
 def test_completed_self_service_answer_is_independently_verified_exactly(accept):
-    row = CAPTURE["self_service"]
     llm = Mock()
     llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
         is_grounded=accept
@@ -218,12 +238,12 @@ def test_completed_self_service_answer_is_independently_verified_exactly(accept)
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(
             {
-                "original_query": row["question"],
-                "query": row["question"],
+                "original_query": SELF_SERVICE_QUESTION,
+                "query": SELF_SERVICE_QUESTION,
                 "answer": KNOWN,
                 "context_documents": self_service_docs(),
                 "agent_type": "professional",
-                "user_language": "fr",
+                "user_language": "en",
             }
         )
     assert bool(result["grounding_checked"]) == accept

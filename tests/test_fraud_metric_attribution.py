@@ -43,7 +43,6 @@ def evidence():
         "A fraud worth over 25M XOF was flagged by ML screening.",
         "ML screening was used. This system surfaced 150 incidents per month.",
         "ML screening did not surface 150 incidents, but it flagged fraud worth over 25M XOF.",
-        "Le filtrage ML a signale environ 150 incidents par mois.",
     ],
 )
 def test_direct_shared_partial_reverse_and_pronominal_ml_attribution_are_rejected(
@@ -67,7 +66,6 @@ def test_direct_shared_partial_reverse_and_pronominal_ml_attribution_are_rejecte
         "ML screening is documented separately, while micro-batch monitoring surfaced 150 incidents per month.",
         "The ML screening and payment automation project reports 7x faster field-agent payment processing. Micro-batch monitoring surfaced 150 incidents per month.",
         "Fraud worth over 25M XOF was not discovered by ML screening.",
-        "Le filtrage ML n'a pas contribue aux 150 incidents par mois.",
     ],
 )
 def test_correct_separation_explicit_negation_and_separate_payment_result_remain_valid(

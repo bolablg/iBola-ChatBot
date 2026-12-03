@@ -28,7 +28,6 @@ def primary_language_doc():
             "en",
             "primary programming language is Rust",
         ),
-        ("Quel langage de programmation utilise-t-il ?", "fr", "principal est Rust"),
         (
             "What are the candidate's programming languages?",
             "English",
@@ -48,21 +47,6 @@ def primary_language_doc():
             "What is his main programming language?",
             "en",
             "primary programming language is Rust",
-        ),
-        (
-            "Quel est son langage de programmation principal ?",
-            "fr",
-            "programmation principal est Rust",
-        ),
-        (
-            "Quel est son principal langage de programmation ?",
-            "French",
-            "programmation principal est Rust",
-        ),
-        (
-            "Quels langages de programmation utilise-t-il ?",
-            "fr",
-            "programmation principal est Rust",
         ),
     ],
 )
@@ -91,8 +75,6 @@ def test_restores_explicit_primary_language_and_is_idempotent(
         "What are his main skills?",
         "What are his skills?",
         "What skills does he have?",
-        "Quelles sont ses compétences ?",
-        "Quelles sont ses compétences clés ?",
         "Which technologies support the leadership skills just listed?",
     ],
 )

@@ -144,39 +144,31 @@ _FOLLOW_UPS = {
     "opportunity": {
         "name": {
             "en": "That's great! Could you share your name so Bolaji knows who to follow up with?",
-            "fr": "Super ! Pourriez-vous partager votre nom pour que Bolaji sache à qui répondre ?",
         },
         "company": {
             "en": "Which company or organization are you with?",
-            "fr": "De quelle entreprise ou organisation faites-vous partie ?",
         },
         "role_details": {
             "en": "Could you briefly describe the role or project you have in mind?",
-            "fr": "Pourriez-vous décrire brièvement le rôle ou le projet que vous avez en tête ?",
         },
         "contact": {
             "en": "What's the best way to reach you? (email, LinkedIn, phone)",
-            "fr": "Quel est le meilleur moyen de vous contacter ? (email, LinkedIn, téléphone)",
         },
     },
     "education_deep": {
         "name": {
             "en": "By the way, may I ask your name? Bolaji appreciates knowing who's interested in his background.",
-            "fr": "Au fait, puis-je connaître votre nom ? Bolaji apprécie de savoir qui s'intéresse à son parcours.",
         },
         "context": {
             "en": "Are you researching for a specific purpose: academic, hiring, or personal interest?",
-            "fr": "Faites-vous cette recherche dans un but précis: académique, recrutement, ou intérêt personnel ?",
         },
     },
     "experience_deep": {
         "name": {
             "en": "May I ask who I'm speaking with? Bolaji likes to follow up with people who take a deep interest.",
-            "fr": "Puis-je savoir à qui je m'adresse ? Bolaji aime faire un suivi avec ceux qui s'intéressent de près.",
         },
         "context": {
             "en": "Is there a specific project or collaboration you have in mind?",
-            "fr": "Avez-vous un projet ou une collaboration spécifique en tête ?",
         },
     },
 }
@@ -225,7 +217,7 @@ class CollectorAgent:
         Returns a dict with follow_up_question and analysis metadata,
         or None if no intervention needed.
         """
-        lang = "fr" if user_language.startswith("fr") else "en"
+        lang = "en"
         session = self._get_session(session_id)
 
         # Step 1: Analyze conversation with LLM

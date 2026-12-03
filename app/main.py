@@ -7,7 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, validator
 
@@ -17,7 +17,6 @@ from app.routes.streaming import router as streaming_router
 from app.services.archive_capture import CaptureCleanupMiddleware, capture_request
 from app.services.cache_service import cache_service
 from app.services.google_chat_alert import google_chat_alert
-from app.services.language_detection import language_service
 from app.services.logging_service import get_logger, logging_service
 from app.services.rate_limiting import rate_limiter
 
@@ -55,7 +54,7 @@ app = FastAPI(
 
     ## Features
     - 🤖 **Multi-Agent Architecture**: Specialized agents for different topics
-    - 🌐 **Language Detection**: Automatic localization in 10+ languages
+    - **Chat language**: English
     - 🧠 **Dynamic Guardrails**: Learning system for improved routing
     - 📊 **Session Management**: Advanced conversation tracking
     - ☁️ **Google Cloud Integration**: Logging and monitoring
@@ -297,7 +296,9 @@ class ChatInput(BaseModel):
         ..., min_length=1, max_length=100, description="Unique session identifier"
     )
     user_language: str = Field(
-        default="en", max_length=5, description="User's preferred language code"
+        default="en",
+        max_length=5,
+        description="Legacy language preference. Replies use English.",
     )
 
     @validator("user_input")
@@ -349,12 +350,8 @@ class ChatInput(BaseModel):
 
     @validator("user_language")
     def validate_language(cls, v):
-        """Validate language code."""
-        from app.services.language_detection import language_service
-
-        if v not in language_service.supported_languages:
-            return "en"  # Default to English for unsupported languages
-        return v.lower()
+        """Accept the legacy request field and normalize it to English."""
+        return "en"
 
 
 class WelcomeInput(BaseModel):
@@ -395,52 +392,6 @@ class ErrorResponse(BaseModel):
     timestamp: str = Field(..., description="Error timestamp")
 
 
-# --- Share-tag (Open Graph) localization -------------------------------------
-# English is the default document. French share tags are served only when a
-# locale-aware client asks for them: Facebook's crawler appends ?fb_locale=fr_FR
-# (the locale declared by og:locale:alternate), and manual/testing links can use
-# ?hl=fr / ?lang=fr. LinkedIn does not negotiate locale, so it always gets the
-# English default. Keying off query params (not Accept-Language) keeps the shell
-# cache-safe: no Vary header needed.
-_OG_EN_TITLE = "Chat with iBola · Bolaji BALOGOUN's AI assistant"
-_OG_FR_TITLE = "Discutez avec iBola · l’assistant IA de Bolaji BALOGOUN"
-_OG_EN_DESC = (
-    "Bolaji BALOGOUN's AI assistant. Ask about his experience, skills, "
-    "projects, and availability; answers are grounded in his professional profile."
-)
-_OG_FR_DESC = (
-    "L’assistant IA de Bolaji BALOGOUN. Posez-lui vos questions sur son "
-    "expérience, ses compétences, ses projets et sa disponibilité ; les "
-    "réponses s’appuient sur son profil professionnel."
-)
-
-
-def _wants_french(request: Request) -> bool:
-    """True when a query param (fb_locale/hl/lang/locale) requests French."""
-    for key in ("fb_locale", "hl", "lang", "locale"):
-        val = request.query_params.get(key)
-        if val and val.lower().startswith("fr"):
-            return True
-    return False
-
-
-def _french_index_html() -> str:
-    """index.html with the share tags swapped to French (og:locale flipped)."""
-    with open("static/index.html", encoding="utf-8") as fh:
-        html = fh.read()
-    html = html.replace(_OG_EN_TITLE, _OG_FR_TITLE)
-    html = html.replace(_OG_EN_DESC, _OG_FR_DESC)
-    html = html.replace(
-        '<meta property="og:locale" content="en_US">',
-        '<meta property="og:locale" content="fr_FR">',
-    )
-    html = html.replace(
-        '<meta property="og:locale:alternate" content="fr_FR">',
-        '<meta property="og:locale:alternate" content="en_US">',
-    )
-    return html
-
-
 @app.get("/", tags=["App"])
 def read_root(request: Request):
     # Set Content-Security-Policy to allow embedding in iframes on specified domains.
@@ -459,73 +410,24 @@ def read_root(request: Request):
         # without a hard refresh (PART 8.3 PWA freshness).
         "Cache-Control": "no-cache",
     }
-    if _wants_french(request):
-        return HTMLResponse(_french_index_html(), headers=headers)
     return FileResponse("static/index.html", headers=headers)
+
+
+WELCOME_MESSAGES = [
+    "Hello! I'm iBola, your AI assistant for Bolaji's professional journey.",
+    "Welcome! I'm here to help you learn about Bolaji's professional experience.",
+]
 
 
 @app.post("/welcome", tags=["Chat"], response_model=Dict[str, Any])
 async def get_welcome_message(payload: WelcomeInput):
-    """Get localized welcome messages based on browser language (async with caching)."""
-    start_time = time.time()
-
-    try:
-        session_id = payload.session_id
-        browser_language = payload.browser_language
-
-        logger.info(
-            f"Welcome request for session {session_id}",
-            extra={"session_id": session_id, "browser_language": browser_language},
-        )
-
-        # Check cache for localized content
-        cache_key = f"welcome:{browser_language}"
-        cached_content = await cache_service.get_localized_content(cache_key, "welcome")
-
-        if cached_content:
-            logger.info(f"Welcome cache hit for session {session_id}")
-            return {
-                "welcome_messages": json.loads(cached_content),
-                "detected_language": browser_language.split("-")[0],
-                "session_id": session_id,
-                "cached": True,
-            }
-
-        # Detect user's preferred language
-        detected_language = language_service.detect_language(browser_language)
-
-        # Get localized welcome messages
-        welcome_messages = language_service.get_welcome_messages(detected_language)
-
-        # Cache the localized content
-        await cache_service.set_localized_content(
-            cache_key, "welcome", json.dumps(welcome_messages)
-        )
-
-        response = {
-            "welcome_messages": welcome_messages,
-            "detected_language": detected_language,
-            "session_id": session_id,
-            "cached": False,
-        }
-
-        # Log performance
-        process_time = time.time() - start_time
-        logging_service.log_performance_metric(
-            "welcome_request",
-            process_time,
-            {"session_id": session_id, "detected_language": detected_language},
-        )
-
-        return response
-
-    except Exception as e:
-        logger.error(
-            f"Welcome request failed: {e}", extra={"session_id": payload.session_id}
-        )
-        raise HTTPException(
-            status_code=500, detail="Failed to generate welcome message"
-        )
+    """Return the English welcome copy for every browser locale."""
+    return {
+        "welcome_messages": WELCOME_MESSAGES,
+        "detected_language": "en",
+        "session_id": payload.session_id,
+        "cached": False,
+    }
 
 
 @app.options("/chat", tags=["Chat"])
@@ -736,7 +638,6 @@ async def health_check():
             },
             "services": {
                 "orchestrator": "available",
-                "language_service": "healthy",
                 "logging_service": "healthy",
                 "cache_service": (
                     "healthy" if cache_stats.get("status") != "disabled" else "disabled"

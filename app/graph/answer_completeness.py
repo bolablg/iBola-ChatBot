@@ -11,11 +11,7 @@ from langchain_core.documents import Document
 from app.graph.prompts import PRIMARY_LANGUAGE_CLARIFICATION_TEMPLATES
 
 _PRIMARY_LANGUAGE_QUERY = re.compile(
-    r"\b(?:primary|main|preferred)\s+programming\s+language\b|"
-    r"\bprogramming\s+languages?\b|"
-    r"\blangages?\s+de\s+programmation\b|"
-    r"\blangage\s+de\s+programmation\s+principal\b|"
-    r"\bprincipal\s+langage\s+de\s+programmation\b"
+    r"\b(?:primary|main|preferred)\s+programming\s+language\b|\bprogramming\s+languages?\b"
 )
 _PRIMARY_LANGUAGE = re.compile(
     r"^Primary programming language:\s*([A-Za-z][A-Za-z0-9+#. -]{0,40})\s*$",
@@ -23,10 +19,10 @@ _PRIMARY_LANGUAGE = re.compile(
 )
 _DEGREE_QUERY = re.compile(
     r"\b(?:degree|degrees|diploma|diplomas|qualification|qualifications|"
-    r"diplome|diplomes|bachelor|master|bsc|b\.sc|bs|msc|m\.sc|ms|"
+    r"bachelor|master|bsc|b\.sc|bs|msc|m\.sc|ms|"
     r"doctorate|doctoral|phd|ph\.d)\b"
 )
-_BACHELOR_QUERY = re.compile(r"\b(?:bachelor|undergraduate|baccalaureate|licence)\b")
+_BACHELOR_QUERY = re.compile(r"\b(?:bachelor|undergraduate|baccalaureate)\b")
 _MASTER_QUERY = re.compile(r"\b(?:master|postgraduate|msc|m\.sc)\b")
 _DOCTOR_QUERY = re.compile(r"\b(?:doctorate|doctoral|phd|ph\.d)\b")
 _BACHELOR_ABBREVIATION = re.compile(r"\b(?:bsc|b\.sc|bs)\b")
@@ -35,7 +31,7 @@ _BOTH_DEGREE_LEVELS = re.compile(
     r"\b(?:both\s+(?:a\s+)?bachelor.{0,30}master|"
     r"bachelor.{0,30}master|master.{0,30}bachelor)\b"
 )
-_DEGREE_PLURAL = re.compile(r"\b(?:degrees|diplomas|qualifications|diplomes)\b")
+_DEGREE_PLURAL = re.compile(r"\b(?:degrees|diplomas|qualifications)\b")
 _DEGREE_COMPLETION = re.compile(
     r"(?im)^\s*Credential status:\s*(?:completed|awarded)\.?\s*$"
 )
@@ -50,9 +46,7 @@ _CREDENTIAL_HEADING = re.compile(
 )
 _DEGREE_REFUSAL = re.compile(
     r"(?:I do not have|I don't have|I don't know)[^.?!]*"
-    r"\b(?:degree|degrees|diploma|diplomas)\b[^.?!]*[.!?]?|"
-    r"(?:je n'ai pas|je ne connais pas)[^.?!]*"
-    r"\b(?:diplome|diplomes|formation)\b[^.?!]*[.!?]?",
+    r"\b(?:degree|degrees|diploma|diplomas)\b[^.?!]*[.!?]?",
     re.IGNORECASE,
 )
 
@@ -78,7 +72,7 @@ def preserve_primary_language(
     language = next(iter(languages.values()))
     if re.search(r"(?<!\w)" + re.escape(language) + r"(?!\w)", answer, re.IGNORECASE):
         return answer, False
-    lang = "fr" if reply_language.casefold() in {"fr", "french"} else "en"
+    lang = "en"
     note = PRIMARY_LANGUAGE_CLARIFICATION_TEMPLATES[lang].format(language=language)
     return (answer.rstrip() + " " + note).strip(), True
 
@@ -163,7 +157,7 @@ def preserve_requested_degrees(
     )
     if not _DOCTOR_QUERY.search(answer_folded):
         answer = _DEGREE_REFUSAL.sub("", answer).strip()
-    lang = "fr" if reply_language.casefold() in {"fr", "french"} else "en"
+    lang = "en"
     notes = " ".join(
         DEGREE_COMPLETENESS_CLARIFICATION_TEMPLATES[lang].format(degree=degree)
         for degree in missing

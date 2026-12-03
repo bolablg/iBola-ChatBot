@@ -77,10 +77,7 @@ def test_exact_captured_undocumented_fields_are_bounded_to_retrieved_record():
 
 @pytest.mark.parametrize(
     "language,answer",
-    [
-        ("en", "Budget amounts and approval authority are undocumented."),
-        ("fr", "Les montants du budget sont inconnus."),
-    ],
+    [("en", "Budget amounts and approval authority are undocumented.")],
 )
 def test_complete_nominal_limits_are_scoped_and_idempotent(language, answer):
     result = bound_record_limits(answer, language)

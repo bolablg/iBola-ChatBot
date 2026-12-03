@@ -197,63 +197,36 @@ def test_nominal_record_limit_cannot_swallow_actions_conditions_or_neighboring_c
     )
 
 
-@pytest.mark.parametrize(
-    "grounded,on_topic", [(True, True), (False, True), (True, False)]
-)
-def test_actual_french_second_correction_needs_a_third_independent_approval(
-    monkeypatch, grounded, on_topic
-):
-    c = CASES["skill-003-fr"]
-    generate = sdk(
-        monkeypatch,
-        [
-            response(c, 4),
-            {"answer": response(c, 5)["corrected_answer"]},
-            critic_report(
-                is_grounded=grounded, addresses_question=on_topic
-            ).model_dump(),
-        ],
-    )
-    result = nodes.verify_grounding_node(state(c))
-    assert generate.call_count == 3
-    assert result["grounding_checked"] is (grounded and on_topic)
-    if grounded and on_topic:
-        assert result["answer"] == response(c, 5)["corrected_answer"]
-        assert result["answer"] in str(generate.call_args.kwargs["contents"])
-    else:
-        assert result["answer"] != response(c, 5)["corrected_answer"]
-    assert nodes._grounding_provider_calls.get() is None
-
-
 @pytest.mark.parametrize("mutation", ["empty", "unchanged", "whitespace", "invalid"])
 def test_empty_unchanged_or_invalid_editor_output_cannot_escape_final_gate(
     monkeypatch, mutation
 ):
-    c = CASES["skill-003-fr"]
-    second = dict(response(c, 5))
-    second["corrected_answer"] = {
+    c = CASES["recruiter-sda-05-t2"]
+    repair = {
         "empty": "",
-        "unchanged": response(c, 4)["corrected_answer"],
-        "whitespace": response(c, 4)["corrected_answer"].replace(" ", "  "),
+        "unchanged": state(c)["answer"],
+        "whitespace": state(c)["answer"].replace(" ", "  "),
         "invalid": "Bolaji has never used Spark Structured Streaming.",
     }[mutation]
     generate = sdk(
         monkeypatch,
         [
-            response(c, 4),
-            {"answer": second["corrected_answer"]},
+            critic_report(is_grounded=False).model_dump(),
+            {"answer": repair},
             critic_report(is_grounded=False).model_dump(),
         ],
     )
     result = nodes.verify_grounding_node(state(c))
     assert not result["grounding_checked"]
-    assert generate.call_count == (3 if mutation in {"unchanged", "whitespace"} else 2)
+    assert generate.call_count == (2 if mutation in {"empty", "invalid"} else 3)
     assert result["reasoning_steps"][-1].action == "withheld"
 
 
 def test_parse_recovery_consumes_the_spare_verifier_call(monkeypatch):
-    c = CASES["skill-003-fr"]
-    generate = sdk(monkeypatch, [response(c, 4), response(c, 5)])
+    c = CASES["recruiter-sda-05-t2"]
+    generate = sdk(
+        monkeypatch, [critic_report(is_grounded=False).model_dump(), response(c, 5)]
+    )
     original = generate.side_effect
 
     def malformed_first(**kwargs):

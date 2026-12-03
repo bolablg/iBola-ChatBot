@@ -23,7 +23,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- State ---
     const sessionId = `web-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
     const isEmbedMode = document.documentElement.classList.contains('minimal');
-    let userLanguage = 'en';
     let chatEnded = false;
     let msgIndex = 0;
     let hasUserSent = false;
@@ -574,7 +573,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 body: JSON.stringify({
                     user_input: text,
                     session_id: sessionId,
-                    user_language: userLanguage,
+                    user_language: 'en',
                     stream: false,
                 }),
             });
@@ -699,7 +698,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const res = await fetch('/static/quotes.json');
             if (!res.ok) return;
             const data = await res.json();
-            list = (data[userLanguage] || data.en || []).slice();
+            list = (data.en || []).slice();
         } catch (err) {
             return;
         }
@@ -768,7 +767,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // --- Rotating "Try it" CTA (right rail) ---
-    // Cycles between Bolaji's shippable things (the Salaire Benin app and the
+    // Cycles between Bolaji's shippable things (the Benin salary calculator and the
     // uDownloader PyPI package), one at a time on the 150s cadence.
     const initTryit = () => {
         const wrap = document.getElementById('rail-tryit');
@@ -778,7 +777,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!wrap || !title) return;
         const list = [
             {
-                title: 'Salaire Bénin: a brut-to-net salary simulator',
+                title: 'Benin gross-to-net salary calculator',
                 url: 'https://app.bolablg.com/salaire_benin',
                 cta: 'Test the app',
                 image: 'https://app.bolablg.com/images/salaire_benin.png',
@@ -818,7 +817,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Init ---
     const init = async () => {
-        userLanguage = 'en';
         userInput.placeholder = "Ask about Bolaji\u2019s professional life\u2026";
 
         if (isEmbedMode) {

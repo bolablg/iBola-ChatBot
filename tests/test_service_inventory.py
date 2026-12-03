@@ -263,23 +263,6 @@ def test_mandates_does_not_request_team_dates():
     )
 
 
-@pytest.mark.parametrize(
-    "phrase,expected",
-    [
-        ("supérieure à 25 millions XOF", True),
-        ("supérieur à 25 millions XOF", True),
-        ("n'est pas supérieure à 25 millions XOF", False),
-        ("n’est pas supérieure à 25 millions XOF", False),
-        ("supérieure à ou égale à 25 millions XOF", False),
-        ("inférieure à 25 millions XOF", False),
-        ("supérieure à 24 millions XOF", False),
-    ],
-)
-def test_french_strict_comparator_preserves_gender_bound_and_value(phrase, expected):
-    row = {"must_contain": ["superieur a", "25 millions", "XOF"]}
-    assert check_facts("La valeur est " + phrase + ".", row)[0] is expected
-
-
 @pytest.mark.parametrize("accepted", [True, False])
 def test_inventory_formatter_still_requires_final_grounding(docs, accepted):
     from app.graph.nodes import generate_node
@@ -296,7 +279,6 @@ def test_inventory_formatter_still_requires_final_grounding(docs, accepted):
     with (
         patch("app.graph.nodes._get_hybrid_search", return_value=Mock(documents=docs)),
         patch("app.graph.nodes._get_llm") as generation,
-        patch("app.graph.nodes._validate_answer_language", return_value=True),
     ):
         generated = generate_node(state)
     generation.assert_not_called()

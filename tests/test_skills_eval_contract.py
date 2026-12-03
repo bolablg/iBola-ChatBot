@@ -6,11 +6,7 @@ from scripts.run_eval import check_facts, load_golden
 
 ROWS = load_golden()
 SKILLS = [row for row in ROWS if "skills_completeness" in row["tags"]]
-TECHNOLOGIES = [
-    row
-    for row in ROWS
-    if row["id"] in {"skill-002", "skill-002-fr", "d3-databases", "d3-databases-fr"}
-]
+TECHNOLOGIES = [row for row in ROWS if row["id"] in {"skill-002", "d3-databases"}]
 VERIFIED = {
     "agent_type": "professional",
     "grounding_checked": True,
@@ -21,16 +17,12 @@ VERIFIED = {
 def test_expected_skill_and_technology_regressions_are_present():
     assert {row["id"] for row in SKILLS} == {
         "skill-001",
-        "skill-001-fr",
         "skill-overview-001",
-        "skill-overview-001-fr",
         "skill-overview-002",
     }
     assert {row["id"] for row in TECHNOLOGIES} == {
         "skill-002",
-        "skill-002-fr",
         "d3-databases",
-        "d3-databases-fr",
     }
 
 

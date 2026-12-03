@@ -142,8 +142,7 @@ _UNCERTAIN = re.compile(
     r"no (?:documented |explicit |confirmed )?(?:evidence|documentation|information|details)|"
     r"(?:records?|sources?|documentation|evidence)\s+(?:also\s+)?(?:do|does)\s+not\s+"
     r"(?:address|describe|add(?!\s+up\b))|"
-    r"not evidence|pas (?:documente|confirme|etabli|disponible|precise|fourni|indique)\w*|"
-    r"non (?:documente|confirme|etabli)\w*|ne (?:precis|document|mentionn|fourni)\w* pas|inconnu)\b"
+    r"not evidence)\b"
 )
 
 
@@ -153,12 +152,12 @@ def _claim_clauses(text: str, extra_predicates=None):
     if extra_predicates:
         extra_predicates = extra_predicates.removeprefix("(?i)")
     predicate = re.compile(
-        r"\b(?:is|was|are|were|has|have|had|does|did|lacks?|lacked|used|uses|operated|operates|built|builds|designed|designs|deployed|deploys|est|sont|etait)\b",
+        r"\b(?:is|was|are|were|has|have|had|does|did|lacks?|lacked|used|uses|operated|operates|built|builds|designed|designs|deployed|deploys)\b",
         re.I,
     )
     new_assertion = re.compile(
         r"(?:(?:\w+\s+){1,7}(?:is|was|are|were|has|have|had|held|holds?|owns?|owned|approved|"
-        r"manages?|managed|lacks?|lacked|demonstrates?|proves?|appears?|appearing|listed|only|used|uses|operated|operates|designed|designs|deployed|deploys|built|builds|est|sont|etait|detient|possede|gere|approuve)\b|"
+        r"manages?|managed|lacks?|lacked|demonstrates?|proves?|appears?|appearing|listed|only|used|uses|operated|operates|designed|designs|deployed|deploys|built|builds)\b|"
         r"(?:has|have|had|never|does|did|lacks?|lacked)\b)",
         re.I,
     )
@@ -169,24 +168,23 @@ def _claim_clauses(text: str, extra_predicates=None):
     )
     result = []
     for sentence in re.split(
-        r"[.;\n]|:(?=\s*(?:he|Bolaji|il)\b)|\b(?:but|mais|yet|however|though|therefore|donc)\b|"
-        r",(?=\s*(?:indicating|implying|meaning|ce qui|cela))|\bso that means\b",
+        r"[.;\n]|:(?=\s*(?:he|Bolaji)\b)|\b(?:but|yet|however|though|therefore)\b|"
+        r",(?=\s*(?:indicating|implying|meaning))|\bso that means\b",
         text,
         flags=re.I,
     ):
         start = 0
         for separator in re.finditer(
-            r",\s*(?:(?:and|et)\s+)?|\s+(?:and|et|with|avec)\s+", sentence, re.I
+            r",\s*(?:(?:and)\s+)?|\s+(?:and|with)\s+", sentence, re.I
         ):
             left = sentence[start : separator.start()]
             right = sentence[separator.end() :]
             if separator.group().strip().casefold() in {
                 "with",
-                "avec",
             } and not re.search(r"\bproduction\b", left, re.I):
                 continue
             governed_detail = _UNCERTAIN.search(left) and re.match(
-                r"(?i)(?:who|what|which|how|whether|where|when|qui|quel\w*|comment|si|ou|quand)\b",
+                r"(?i)(?:who|what|which|how|whether|where|when)\b",
                 right,
             )
             if (
@@ -316,8 +314,6 @@ def documentation_limits(answer: str, targets: List[str]) -> List[str]:
             "components",
             "platform",
             "platforms",
-            "et",
-            "ou",
         }:
             shared.append(nominal)
     return [
@@ -366,8 +362,8 @@ def _nominal_absence_pattern(subject):
     return (
         rf"(?:an?\s+)?(?:(?:explicit|confirmed|owner[ -]confirmed)\s+){{0,2}}"
         rf"(?:non[ -]use\s+of\s+{tool}|"
-        rf"(?:absence|lack|manque)\s+(?:of\s+|de\s+)?"
-        rf"(?:{tool}\s+experience|experience\s+(?:with|in|avec|en)\s+{tool}))"
+        rf"(?:absence|lack)\s+(?:of\s+)?"
+        rf"(?:{tool}\s+experience|experience\s+(?:with|in)\s+{tool}))"
     )
 
 
@@ -383,13 +379,12 @@ def experience_resolution_failures(answer, documents, subjects):
             continue
         tool = re.escape(subject)
         negative = re.compile(
-            rf"(?i)(?:no|aucune)\s+(?:(?:prior|professional|production)\s+)?{tool}\s+experience|"
-            rf"(?:no\s+|aucune\s+|pas\s+d')experience\s+(?:(?:with|of|avec|en|de)\s+)?{tool}|"
-            rf"(?:never|not)\s+(?:used|worked with)\s+{tool}|"
-            rf"(?:jamais|pas)\s+utilise\s+{tool}"
+            rf"(?i)(?:no)\s+(?:(?:prior|professional|production)\s+)?{tool}\s+experience|"
+            rf"no\s+experience\s+(?:(?:with|of)\s+)?{tool}|"
+            rf"(?:never|not)\s+(?:used|worked with)\s+{tool}"
         )
         nominal = re.compile(
-            r"(?i)\b(?:Bolaji|he|il)\s+(?:has|had|a)\s+"
+            r"(?i)\b(?:Bolaji|he)\s+(?:has|had)\s+"
             + _nominal_absence_pattern(subject)
             + rf"(?:\s+with\s+no\s+{tool}\s+(?:use|usage)(?:\s+at\s+all)?)?\s*$"
         )
@@ -456,7 +451,7 @@ def confirmed_use_conflicts(answer, documents):
                         if match.groupdict().get(key)
                     ]
                     if match.groupdict().get("experience_before") and re.fullmatch(
-                        r"(?i)(?:Bolaji|he|il)\s+(?:has|had|a)\s+"
+                        r"(?i)(?:Bolaji|he)\s+(?:has|had)\s+"
                         + _nominal_absence_pattern(subject),
                         match.group(),
                     ):
@@ -576,9 +571,7 @@ def preserve_project_identity(
                 in rule.get("sources", [])
             )
             if scoped and name.casefold() in doc.page_content.casefold():
-                template = PROJECT_IDENTITY_TEMPLATES[
-                    "fr" if language in {"fr", "French"} else "en"
-                ]
+                template = PROJECT_IDENTITY_TEMPLATES["en"]
                 answer += " " + template.format(name=name)
                 names.append(name)
                 break
@@ -589,31 +582,27 @@ def bound_record_limits(answer: str, language: str):
     """Narrow complete nominal unknowns to their retrieved-record scope."""
     from app.graph.prompts import RECORD_SCOPE_TEMPLATES
 
-    lang = "fr" if language in {"fr", "French"} else "en"
+    lang = "en"
 
     def bound(match):
         clause = match.group("clause").strip()
         if re.search(
-            r"(?i)\b(?:retrieved|record|evidence|documentation|document|dossier|recupere|KB)\b",
+            r"(?i)\b(?:retrieved|record|evidence|documentation|document|KB)\b",
             _fold(clause),
         ):
             return match.group()
         nominal = re.fullmatch(
             r"(?i)(?P<subject>[a-z][a-z0-9 ,/+#_'()\u2019-]{0,450}?)\s+"
-            r"(?:(?:is|are|remains?)\s+(?:unknown|undocumented|unconfirmed|unverified|not documented|not established|not specified|not confirmed)|"
-            r"(?:est|sont|reste|restent)\s+(?:inconnus?|inconnues?|non documente[es]*|non precise[es]*))",
+            r"(?:is|are|remains?)\s+(?:unknown|undocumented|unconfirmed|unverified|not documented|not established|not specified|not confirmed)",
             _fold(clause),
         )
         if not nominal:
             return match.group()
         atoms = policy_data().get("record_limit_subject_atoms", [])
-        atom = r"(?:(?:the|a|an|his|les|le|la)\s+)?(?:" + "|".join(atoms) + ")"
+        atom = r"(?:(?:the|a|an|his)\s+)?(?:" + "|".join(atoms) + ")"
         subject = nominal.group("subject")
         if not atoms or not re.fullmatch(
-            atom
-            + r"(?:\s*(?:,\s*(?:(?:and|or|et|ou)\s+)?|\s+(?:and|or|et|ou)\s+)"
-            + atom
-            + r")*",
+            atom + r"(?:\s*(?:,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+)" + atom + r")*",
             subject,
             re.I,
         ):
@@ -649,7 +638,7 @@ def preserve_requested_evidence(
         return answer, []
     if documents:
         answer = bound_record_limits(answer, language)
-    lang = "fr" if language in {"fr", "French"} else "en"
+    lang = "en"
 
     @lru_cache(maxsize=8)
     def failures(text):
@@ -854,9 +843,9 @@ def _denied_assertion(clause, match):
     suffix = clause[match.end() :]
     return bool(
         re.search(
-            r"(?i)\b(?:not|no|never|pas|aucun|aucune)\s+"
-            r"(?:(?:a|an|un|une|confirmed|established|proven|documented|"
-            r"imply|indicate|establish|prove|mean|constitute|confirme\w*|etabli\w*)\s+){0,3}$",
+            r"(?i)\b(?:not|no|never)\s+"
+            r"(?:(?:a|an|confirmed|established|proven|documented|"
+            r"imply|indicate|establish|prove|mean|constitute)\s+){0,3}$",
             prefix,
         )
         or re.search(
@@ -888,7 +877,7 @@ def _denied_assertion(clause, match):
         )
         or _UNCERTAIN.match(
             re.sub(
-                r"(?i)^\s*(?:is|remains|est|reste)\s+",
+                r"(?i)^\s*(?:is|remains)\s+",
                 "",
                 suffix.lstrip(" :"),
             )
@@ -901,15 +890,7 @@ def _binding(value):
         "zero one two three four five six seven eight nine ten eleven twelve "
         "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty"
     ).split()
-    french = (
-        "zero un deux trois quatre cinq six sept huit neuf dix onze douze "
-        "treize quatorze quinze seize dix-sept dix-huit dix-neuf vingt"
-    ).split()
-    numbers = {
-        word: str(i)
-        for vocabulary in (words, french)
-        for i, word in enumerate(vocabulary)
-    }
+    numbers = {word: str(i) for i, word in enumerate(words)}
     folded = _fold(value).casefold().strip()
     return numbers.get(folded, folded)
 
@@ -942,7 +923,7 @@ def _has_detail_activation(answer, rule):
         denied = False
         for match in re.finditer(rule["answer_activation_pattern"], clause):
             inherited = denied and re.fullmatch(
-                r"\s*,?\s*(?:(?:and|or|et|ou)\s+)?",
+                r"\s*,?\s*(?:(?:and|or)\s+)?",
                 clause[previous_end : match.start()],
             )
             denied = bool(
@@ -1169,7 +1150,7 @@ def constraint_failures(
                 previous_end = 0
                 for match in predicates:
                     inherited = denied and re.search(
-                        r"(?i)\b(?:and|or|et|ou)\s*$",
+                        r"(?i)\b(?:and|or)\s*$",
                         clause[previous_end : match.start()],
                     )
                     denied = bool(_denied_assertion(clause, match) or inherited)
@@ -1199,7 +1180,7 @@ def constraint_failures(
             continue
         pending = 0
         for clause in re.split(
-            r"(?<!\d)[.!?](?!\d)|[;\n]|\b(?:but|mais|while|whereas)\b",
+            r"(?<!\d)[.!?](?!\d)|[;\n]|\b(?:but|while|whereas)\b",
             answer,
             flags=re.I,
         ):
@@ -1442,8 +1423,7 @@ def constraint_failures(
                 failures.append(rule["id"])
                 break
     negated_metric = re.compile(
-        r"(?i)(?:no evidence (?:that|of)|not (?:a|an)|not|never|"
-        r"aucune preuve que|pas)\s*(?:\w+\s+){0,4}$"
+        r"(?i)(?:no evidence (?:that|of)|not (?:a|an)|not|never)\s*(?:\w+\s+){0,4}$"
     )
     for rule in policy.get("metric_constraints", []):
         invalid = False
@@ -1495,9 +1475,7 @@ def constraint_failures(
             and any(
                 _direct_support_matches(rule, clause, query)
                 and not _UNCERTAIN.search(clause)
-                and not re.search(
-                    r"(?i)\b(?:never|not|no|ne|pas|aucun|\w+n't)\b", clause
-                )
+                and not re.search(r"(?i)\b(?:never|not|no|\w+n't)\b", clause)
                 for clause in _claim_clauses(_fold(d.page_content))
             )
             for d in documents
@@ -1777,7 +1755,7 @@ def _postfixed_record_limit(clause, rule):
     remainder = nominal
     for pattern in patterns:
         remainder = re.sub(pattern, " ", remainder, flags=re.I)
-    return bool(re.fullmatch(r"(?i)[\s,]*(?:(?:and|or|et|ou)[\s,]*)*", remainder))
+    return bool(re.fullmatch(r"(?i)[\s,]*(?:(?:and|or)[\s,]*)*", remainder))
 
 
 def _request_scope_failures(answer, documents, query):
@@ -2042,9 +2020,7 @@ def user_answer_scope(state):
     """A search rewrite is a retrieval hint, never user-supplied claim scope."""
     original = state.get("original_query") or state.get("query", "")
     parts = [original]
-    reference_text = re.sub(
-        r"(?i)^\s*(?:is it true that|est[- ]il vrai que)\s+", "", original
-    )
+    reference_text = re.sub(r"(?i)^\s*(?:is it true that)\s+", "", original)
     # Strip only locally attached complementizers with a finite clause. A
     # demonstrative such as "is that the pipeline?" still needs user history.
     reference_text, complementizers = re.subn(
@@ -2109,16 +2085,16 @@ def user_answer_scope(state):
     )
     referential = bool(references) and not local_references
     continuation = re.match(
-        r"(?i)^\s*(?:what else|anything else|tell me more|more details|please (?:continue|expand|elaborate)|can you (?:expand|elaborate)|plus de details)\b",
+        r"(?i)^\s*(?:what else|anything else|tell me more|more details|please (?:continue|expand|elaborate)|can you (?:expand|elaborate))\b",
         original,
     )
     short_followup = len(original.split()) <= 12 and re.match(
-        r"(?i)^\s*(?:and|et)\b", original
+        r"(?i)^\s*(?:and)\b", original
     )
     reference_only = bool(
         re.search(r"(?i)\b(?:article|repository|repo|link|URL|lien)\b", original)
         and re.search(
-            r"(?i)\b(?:public|where|point|find|share|inspect|ou|lien)\b",
+            r"(?i)\b(?:public|where|point|find|share|inspect)\b",
             _fold(original),
         )
     )
@@ -2305,6 +2281,6 @@ def focus_single_case(documents, query, original_query=None):
 
 def expand_lexical_query(query: str) -> str:
     """Add category vocabulary, never candidate values or claimed experience."""
-    if re.search(r"(?i)\b(?:team|headcount|effectif|equipe)\b", query):
+    if re.search(r"(?i)\b(?:team|headcount)\b", query):
         return query + " team size headcount professionals organization growth"
     return query

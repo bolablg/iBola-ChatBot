@@ -14,7 +14,6 @@ MAIN = "CORE SKILLS AND CAPABILITIES:"
 ADDITIONAL = "ADDITIONAL SKILLS:"
 SUMMARIES = {
     "CAPABILITY SUMMARY IN ENGLISH:",
-    "COMPETENCES PROFESSIONNELLES EN FRANCAIS:",
 }
 
 
@@ -66,8 +65,6 @@ def test_capability_evidence_does_not_mix_in_technology_entries(skills_chunks):
         "What are Bolaji's top skills?",
         "What are Bolaji's key skills?",
         "Summarize his main professional capabilities.",
-        "Quelles sont ses compétences principales ?",
-        "Quelles sont ses compétences ?",
     ],
 )
 def test_real_lexical_retrieval_finds_capability_evidence(lexical_search, question):
@@ -111,10 +108,8 @@ def test_technology_ownership_and_transfer_limits_survive_chunking(skills_chunks
     "case_id",
     [
         "skill-001",
-        "skill-001-fr",
         "skill-overview-001",
         "skill-overview-002",
-        "skill-overview-001-fr",
     ],
 )
 def test_revised_oracle_requires_capabilities_not_a_tool_inventory(case_id):

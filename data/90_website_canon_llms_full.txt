@@ -352,9 +352,9 @@ Tools: Dataform · BigQuery · JavaScript
 
 ### iBola · 2025
 
-Built iBola, a bilingual AI assistant that transforms my professional journey into a searchable knowledge base and interactive experience.
+Built iBola, an AI assistant that transforms my professional journey into a searchable knowledge base and interactive experience.
 Project page: https://www.bolablg.com/projects/ibola/
-Result: Delivered a bilingual portfolio chatbot with automated evaluation and regression testing to continuously monitor answer quality and factual accuracy.
+Result: Delivered a portfolio chatbot with automated evaluation and regression testing to continuously monitor answer quality and factual accuracy.
 Problem: Traditional portfolios require visitors to manually navigate projects, experience, and content, making it difficult to quickly find specific information or validate claims against published materials.
 Solution: Designed a retrieval-augmented AI assistant powered by a LangGraph workflow that combines semantic and keyword search, grounds responses in portfolio content, validates claims against retrieved evidence, and continuously evaluates answer quality through automated regression testing and versioned benchmarks.
 Tools: LangGraph · Gemini · Langfuse · Google Cloud Run
@@ -450,10 +450,10 @@ Focus areas: statistical modeling, survival analysis, statistical inference on l
 - [From files to reliable tables: The promise of open table formats](https://blog.bolablg.com/p/open-table-format-from-lake-files-to-reliable-tables) · Oct 2026 · Substack · How Iceberg, Delta Lake, Hudi... turn raw files into consistent, shareable tables.
 - [From insight to action: The rise of Data Product Engineering in scaleups](https://blog.bolablg.com/p/data-product-engineering-from-insight-to-action) · May 2026 · Substack · How operational analytics evolved into internal products at Gozem, and how AI-assisted engineering changed the economics of building them.
 - [Beyond standard Google Dataform: Smart templates to save BigQuery costs & Dev time](https://blog.bolablg.com/p/beyond-standard-google-dataform-smart) · Oct 2025 · Substack · An extended all-in-one data modeling framework with Google Cloud Dataform
-- [💼 Salaire Brut vs Net au Bénin 🇧🇯 ](https://www.linkedin.com/posts/bolablg_calculette-salaire-b%C3%A9nin-2025-activity-7337795641210769408-8KID) · Jun 2025 · LinkedIn · A calculator for comparing gross and net pay in Benin. (In French)
-- [Google Sheets + Python: créer et partager automatiquement des rapports de données](https://blog.bolablg.com/p/google-sheets-python-creer-et-partager) · May 2025 · Substack · How to use Python or R to create, edit, and share Google Sheets reports automatically. (In French)
-- [Débuter avec Google Dev: crée un service account pour automatiser tes opérations](https://blog.bolablg.com/p/google-dev-service-account) · May 2025 · Substack · How to set up a Google service account to read a spreadsheet from a Drive folder automatically. (In French)
-- [Où trouver des données pour une étude nationale ?](https://blog.bolablg.com/p/source-de-donnees-etude-nationale-exemple-benin) · Nov 2021 · Substack · Where to look for data for a national study, using Benin as an example. (In French)
+- [A calculator for comparing gross and net pay in Benin](https://www.linkedin.com/posts/bolablg_calculette-salaire-b%C3%A9nin-2025-activity-7337795641210769408-8KID) · Jun 2025 · LinkedIn
+- [How to use Python or R to create, edit, and share Google Sheets reports automatically](https://blog.bolablg.com/p/google-sheets-python-creer-et-partager) · May 2025 · Substack
+- [How to set up a Google service account to read a spreadsheet from a Drive folder automatically](https://blog.bolablg.com/p/google-dev-service-account) · May 2025 · Substack
+- [Where to look for data for a national study, using Benin as an example](https://blog.bolablg.com/p/source-de-donnees-etude-nationale-exemple-benin) · Nov 2021 · Substack
 
 ## Publications
 

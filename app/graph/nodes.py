@@ -32,13 +32,9 @@ from app.graph.prompts import (
     GENERATE_SYSTEM_PROMPTS,
     GUARDRAIL_PROMPT,
     INSUFFICIENT_EVIDENCE_ANSWERS,
-    LANGUAGE_RETRY_INSTRUCTION,
-    OUT_OF_SCOPE_PROMPT,
+    OUT_OF_SCOPE_ANSWERS,
     REWRITE_PROMPT,
     STRUCTURED_OUTPUT_RECOVERY_PROMPT,
-    TRANSLATE_DRAFT_PROMPT,
-    TRANSLATE_PROMPT,
-    answer_echoes_prompt,
     format_data_prompt,
 )
 from app.graph.state import (
@@ -578,10 +574,8 @@ def condense_query_node(state: dict) -> dict:
       1. Standalone rewriting (pronoun/ellipsis resolution against history),
          the condense-before-retrieve pattern whose absence was the largest
          measured defect cluster.
-      2. English retrieval-query normalization: the KB is mostly English, so
-         French queries lexically miss chunks their English twins hit (the
-         dominant round-2 defect theme). The English form is used ONLY for
-         retrieval; the reply language comes from ``original_query``.
+      2. English retrieval-query normalization: the KB is English, so
+         queries can miss relevant chunks. The English form is used for retrieval.
 
     Normally a FREE passthrough: the guardrail emits both rewrites in its own
     structured call (one round trip saved per turn). This node only makes its
@@ -589,15 +583,13 @@ def condense_query_node(state: dict) -> dict:
     """
     query = state.get("query", "")
     chat_history = state.get("chat_history", [])
-    user_language = state.get("user_language", "en")
     steps = list(state.get("reasoning_steps", []))
 
     if state.get("retrieval_query"):
         # Guardrail already condensed in the same call
         return {"reasoning_steps": steps}
 
-    needs_translation = _detect_reply_language(query, user_language) != "English"
-    if (not chat_history and not needs_translation) or not query.strip():
+    if not chat_history or not query.strip():
         return {"original_query": query, "reasoning_steps": steps}
 
     try:
@@ -645,8 +637,7 @@ def condense_query_node(state: dict) -> dict:
 # ended, generic role chunks otherwise crowd out the "tenure ended" answer.
 _TEMPORAL_QUERY_PATTERN = __import__("re").compile(
     r"\b(latest|current(ly)?|now|today|still|recent|present|last (role|job|"
-    r"position)|dernier|derniere|dernière|actuel(le(ment)?)?|aujourd'hui|"
-    r"maintenant|encore|toujours)\b",
+    r"position))\b",
     __import__("re").IGNORECASE,
 )
 
@@ -685,8 +676,7 @@ def _temporal_boost(query: str, docs: List[Document]) -> List[Document]:
 _HIGHLIGHT_QUERY_PATTERN = __import__("re").compile(
     r"\b(impress|highlights?|why (should|would)|why hire|stand ?out|"
     r"elevator pitch|top achievements?|best (work|achievements?)|"
-    r"sell me|convince me|pourquoi (recruter|embaucher|lui)|"
-    r"impressionne|points? forts?|meilleures? (realisations?|réalisations?))\b",
+    r"sell me|convince me)\b",
     __import__("re").IGNORECASE,
 )
 _HIGHLIGHT_TERMS = (
@@ -708,24 +698,17 @@ _SUBTOPIC_CUES = {
         "education",
         "university",
         "certification",
-        "diplome",
-        "diplôme",
-        "etudes",
-        "études",
-        "formation",
-        "universite",
-        "université",
     ),
-    "role": ("role", "job", "position", "poste", "emploi", "travaille", "work"),
-    "skills": ("skill", "tool", "technology", "competence", "compétence", "stack"),
-    "community": ("community", "isheero", "takwimu", "award", "prix", "recherche"),
+    "role": ("role", "job", "position", "work"),
+    "skills": ("skill", "tool", "technology", "competence", "stack"),
+    "community": ("community", "isheero", "takwimu", "award"),
 }
 
 
 def _compound_subqueries(query: str):
     """Return per-domain sub-queries when a question spans multiple domains."""
     low = query.lower()
-    if " and " not in low and " et " not in low and "?" not in low[:-1]:
+    if " and " not in low and "?" not in low[:-1]:
         return []
     hit = [dom for dom, cues in _SUBTOPIC_CUES.items() if any(c in low for c in cues)]
     if len(hit) < 2:
@@ -735,14 +718,13 @@ def _compound_subqueries(query: str):
 
 
 _CAREER_QUESTION = re.compile(
-    r"\b(?:roles?|jobs?|positions?|career|employment|rôles?|postes?|emploi|carri[eè]re)\b"
-    r"|\bwhat (?:was|did) (?:bolaji(?: balogoun)?|he) (?:doing|do)\b"
-    r"|\bque faisait (?:bolaji|il)\b",
+    r"\b(?:roles?|jobs?|positions?|career|employment)\b"
+    r"|\bwhat (?:was|did) (?:bolaji(?: balogoun)?|he) (?:doing|do)\b",
     re.IGNORECASE,
 )
 _JUNIOR_MENTORING_QUESTION = re.compile(
-    r"\b(?:mentor\w*|coach\w*|encadr\w*)\b.*\b(?:junior|intern|graduate|stagiaire)\b"
-    r"|\b(?:junior|intern|graduate|stagiaire)\b.*\b(?:mentor\w*|coach\w*|encadr\w*)\b",
+    r"\b(?:mentor\w*|coach\w*)\b.*\b(?:junior|intern|graduate)\b"
+    r"|\b(?:junior|intern|graduate)\b.*\b(?:mentor\w*|coach\w*)\b",
     re.IGNORECASE,
 )
 
@@ -777,9 +759,7 @@ def _supplement_focused_evidence(
             for document, score in pairs
             if (document.metadata.get("source") or document.metadata.get("filename"))
             == "91_role_timeline.txt"
-            and re.search(
-                rf"^- (?:In|En) {year}, ", document.page_content, re.MULTILINE
-            )
+            and re.search(rf"^- In {year}, ", document.page_content, re.MULTILINE)
         ][:1]
     if not pairs:
         return documents
@@ -802,7 +782,7 @@ def _prioritize_career_year(
     if not year:
         return documents
 
-    entry_pattern = re.compile(rf"^- (?:In|En) {year}, [^\n]+\n?", re.MULTILINE)
+    entry_pattern = re.compile(rf"^- In {year}, [^\n]+\n?", re.MULTILINE)
     for index, document in enumerate(documents):
         source = document.metadata.get("source") or document.metadata.get("filename")
         if source != "91_role_timeline.txt":
@@ -830,7 +810,7 @@ def retrieve_node(state: dict) -> dict:
 
     Search preference: retry rewrite > English-normalized retrieval query >
     raw query. The English form exists because the KB is English and BM25 is
-    lexical; generation still answers in the user's language.
+    lexical; generation answers in English.
     """
     category = state.get("category", AgentCategory.PROFESSIONAL)
     query = (
@@ -1136,139 +1116,6 @@ _LEAK_PHRASES = [
 ]
 
 
-# French detection markers, split by ambiguity. STRONG tokens are
-# unambiguously French; WEAK tokens also appear in English text ("role",
-# "experience", "est") and previously misfired: "What was his latest role?"
-# was classified French and answered in French (measured defect s01).
-_FR_STRONG = frozenset(
-    {
-        "quel",
-        "quelle",
-        "quels",
-        "quelles",
-        "quoi",
-        "où",
-        "quand",
-        "comment",
-        "pourquoi",
-        "combien",
-        "cette",
-        "ces",
-        "du",
-        "au",
-        "aux",
-        "chez",
-        "travaille",
-        "travailler",
-        "travaillait",
-        "expérience",
-        "rôle",
-        "poste",
-        "emploi",
-        "entreprise",
-        "société",
-        "équipe",
-        "equipe",
-        "parle",
-        "parler",
-        "parlez",
-        "dites",
-        "raconte",
-        "compétences",
-        "competences",
-        "bonjour",
-        "salut",
-        "merci",
-        "dernier",
-        "derniere",
-        "dernière",
-        "actuellement",
-        "aujourd'hui",
-        "maintenant",
-        "encore",
-        "toujours",
-        "était",
-        "etait",
-        "été",
-        "publie",
-        "publié",
-        "études",
-        "etudes",
-        "diplôme",
-        "diplome",
-        "langues",
-    }
-)
-
-_FR_WEAK = frozenset(
-    {
-        "qui",
-        "que",
-        "ou",
-        "est",
-        "sont",
-        "ce",
-        "le",
-        "la",
-        "les",
-        "un",
-        "une",
-        "des",
-        "de",
-        "il",
-        "elle",
-        "son",
-        "sa",
-        "ses",
-        "mon",
-        "ma",
-        "mes",
-        "avec",
-        "sans",
-        "pour",
-        "dans",
-        "sur",
-        "entre",
-        "et",
-        "en",
-    }
-)
-
-
-def _detect_reply_language(query: str, user_language: str = "en") -> str:
-    """Return 'French' or 'English' for the reply.
-
-    Requires UNAMBIGUOUS French evidence (strong markers, elisions like
-    "qu'a", or accented characters) so English questions containing shared
-    vocabulary ("role", "experience") are never misrouted to French.
-    """
-    import re as _re
-
-    default = "French" if user_language.lower().startswith("fr") else "English"
-    if not query:
-        return default
-
-    tokens = _re.findall(r"[a-zA-ZÀ-ÿ']+", query.lower())
-    if not tokens:
-        return default
-
-    strong = sum(1 for t in tokens if t in _FR_STRONG)
-    # Elisions (qu'a, j'ai, l'entreprise, d'une) are unambiguous French
-    strong += sum(1 for t in tokens if _re.match(r"^(?:qu|j|l|d|n|s|m)'\w", t))
-    weak = sum(1 for t in tokens if t in _FR_WEAK)
-    has_accent = bool(_re.search(r"[àâçéèêëîïôùûÿœæ]", query.lower()))
-
-    if has_accent and (strong + weak) >= 1:
-        return "French"
-    if strong >= 1 and (strong + weak) >= 2:
-        return "French"
-    if len(tokens) <= 5 and strong >= 1:
-        return "French"
-    if user_language.lower().startswith("fr") and (strong + weak) >= 1:
-        return "French"
-    return "English"
-
-
 def _sanitize_answer(answer: str) -> str:
     """Strip RAG/context leakage phrases from generated answers.
 
@@ -1291,49 +1138,6 @@ def _sanitize_answer(answer: str) -> str:
     for pattern, replacement in cleanup:
         out = _re.sub(pattern, replacement, out, flags=_re.IGNORECASE)
     return out.strip()
-
-
-def _validate_answer_language(
-    answer: str, reply_language: str, user_language: str
-) -> bool:
-    """True when the answer's detected language matches the requested one."""
-    if not answer:
-        return True
-    detected = _detect_reply_language(answer, user_language)
-    return detected == reply_language
-
-
-def _translate_answer(answer: str, reply_language: str) -> str:
-    """Deterministic translation fallback for the language validator."""
-    llm = _get_llm(temperature=0.0)
-    response = llm.invoke(
-        format_data_prompt(
-            TRANSLATE_PROMPT, target_language=reply_language, text=answer
-        )
-    )
-    return response.content.strip() or answer
-
-
-def _translate_draft(draft: GeneratedAnswer, reply_language: str) -> GeneratedAnswer:
-    if not draft.unknown_details:
-        return draft.model_copy(
-            update={"answer": _translate_answer(draft.answer, reply_language)}
-        )
-    llm = _get_llm(temperature=0.0)
-    translated = llm.with_structured_output(GeneratedAnswer).invoke(
-        format_data_prompt(
-            TRANSLATE_DRAFT_PROMPT,
-            target_language=reply_language,
-            draft=draft.model_dump_json(
-                exclude={"confidence", "unknown_requirement_refs"}
-            ),
-        )
-    )
-    if translated.unknown_requirement_refs:
-        raise ValueError("Draft translation returned revision-only checklist IDs")
-    if len(translated.unknown_details) != len(draft.unknown_details):
-        raise ValueError("Draft translation changed the number of uncertainty topics")
-    return translated.model_copy(update={"confidence": draft.confidence})
 
 
 def _select_context_docs(
@@ -1471,9 +1275,7 @@ def generate_node(state: dict) -> dict:
     # The reply language is decided ONCE from the question the user typed
     # (original_query survives condensation) and passed explicitly; the
     # validator below enforces it instead of exhorting the model.
-    user_language = state.get("user_language", "en")
-    language_source = state.get("original_query") or query
-    reply_language = _detect_reply_language(language_source, user_language)
+    reply_language = "English"
 
     system_prompt = GENERATE_SYSTEM_PROMPTS.get(
         category, GENERATE_SYSTEM_PROMPTS[AgentCategory.PROFESSIONAL]
@@ -1540,52 +1342,6 @@ def generate_node(state: dict) -> dict:
         confidence = result.confidence
         unknown_details = result.unknown_details
 
-        # Language validator: retry once with a corrective instruction, then
-        # translate the chosen body and its labels together if needed.
-        def language_matches(body, labels):
-            return _validate_answer_language(
-                " ".join((body, *labels)), reply_language, user_language
-            )
-
-        if not language_matches(answer, unknown_details):
-            logger.info("language_mismatch detected=not-%s; retrying", reply_language)
-            steps.append(
-                ReasoningStep(
-                    node="generate",
-                    action="language_retry",
-                    detail=f"expected={reply_language}",
-                )
-            )
-            try:
-                retry = _call_generate(
-                    LANGUAGE_RETRY_INSTRUCTION.format(reply_language=reply_language)
-                )
-                retried = _sanitize_answer(retry.answer)
-                if language_matches(retried, retry.unknown_details):
-                    answer = retried
-                    confidence = retry.confidence
-                    unknown_details = retry.unknown_details
-                else:
-                    translated = _translate_draft(
-                        result.model_copy(update={"answer": answer}), reply_language
-                    )
-                    localized = _sanitize_answer(translated.answer)
-                    if not language_matches(localized, translated.unknown_details):
-                        raise ValueError(
-                            "Translated draft has the wrong reply language"
-                        )
-                    answer = localized
-                    unknown_details = translated.unknown_details
-                    steps.append(
-                        ReasoningStep(
-                            node="generate",
-                            action="language_translated",
-                            detail=reply_language,
-                        )
-                    )
-            except Exception as exc:
-                logger.warning("Language retry failed (keeping draft): %s", exc)
-
     except Exception as exc:
         logger.error("Generate node error: %s", exc)
         steps.append(
@@ -1626,11 +1382,8 @@ def generate_node(state: dict) -> dict:
 
 # Keep failed verification concise and respect requests for no outreach.
 def _insufficient_answer(state: dict) -> str:
-    language = _detect_reply_language(
-        state.get("original_query") or state.get("query", ""),
-        state.get("user_language", "en"),
-    )
-    lang = "fr" if language == "French" else "en"
+    language = "English"
+    lang = "en"
     return INSUFFICIENT_EVIDENCE_ANSWERS[lang].format(
         contact_email=config.CONTACT_EMAIL
     )
@@ -1663,10 +1416,7 @@ def verify_grounding_node(state: dict) -> dict:
     docs = prepare_evidence(state.get("context_documents", []) or [], query)
     from app.services.service_inventory import inventory_followup
 
-    language = _detect_reply_language(
-        state.get("original_query") or state.get("query", ""),
-        state.get("user_language", "en"),
-    )
+    language = "English"
     # Recompute once from this request after discarding incoming metadata.
     followup = inventory_followup(state, docs, language)
     draft = state.get("answer", "")
@@ -1734,7 +1484,7 @@ def verify_grounding_node(state: dict) -> dict:
         final_answer = result.get("answer", draft)
         violations = disputed_claims(final_answer)
         if violations:
-            lang = "fr" if language == "French" else "en"
+            lang = "en"
             result.update(
                 answer=DISPUTED_EVIDENCE_ANSWERS[lang],
                 confidence=0.0,
@@ -1820,10 +1570,7 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
     answer = state.get("answer", "")
     docs = state.get("context_documents", []) or []
     question = _verification_scope(state) or "(unknown)"
-    language = _detect_reply_language(
-        state.get("original_query") or state.get("query", ""),
-        state.get("user_language", "en"),
-    )
+    language = "English"
     steps = list(state.get("reasoning_steps", []))
     problems = []
 
@@ -2026,85 +1773,24 @@ def _oos_contact_actions(session_id: str, end_chat: bool) -> List[Dict[str, Any]
     ]
 
 
-# Canned redirect copy per language: the LLM path only covers the first
-# redirect, so hardcoded English here answered French adversarial turns in
-# English (measured defect s26-fr).
-_OOS_CANNED = {
-    "English": {
-        "fallback": (
-            "I can only answer questions about Bolaji's professional background, "
-            "education, or learning advice. Could you ask about one of those?"
-        ),
-        "second": (
-            "This is not information I have about Bolaji's professional journey or "
-            "education. Please contact him directly.\n\nChat ended. Thank you for "
-            "your interest!"
-        ),
-        "final": (
-            "For questions outside Bolaji's professional journey or education, "
-            "please contact him directly.\n\nChat ended. Thank you for your interest!"
-        ),
-    },
-    "French": {
-        "fallback": (
-            "Je ne peux repondre qu'aux questions sur le parcours professionnel, "
-            "la formation ou les conseils d'apprentissage de Bolaji. Voulez-vous "
-            "poser une question sur l'un de ces sujets ?"
-        ),
-        "second": (
-            "Je n'ai pas cette information sur le parcours professionnel ou la "
-            "formation de Bolaji. Veuillez le contacter directement.\n\n"
-            "Discussion terminee. Merci de votre interet !"
-        ),
-        "final": (
-            "Pour les questions en dehors du parcours professionnel ou de la "
-            "formation de Bolaji, veuillez le contacter directement.\n\n"
-            "Discussion terminee. Merci de votre interet !"
-        ),
-    },
-}
-
-
 def out_of_scope_node(state: dict) -> dict:
-    """Handle off-topic queries with a polite redirect, in the user's language."""
-    query = state.get("original_query") or state.get("query", "")
+    """Handle off-topic queries with a polite redirect, in English."""
     redirect_count = state.get("redirect_count", 0)
     session_id = state.get("session_id", "")
     steps = list(state.get("reasoning_steps", []))
-
-    reply_language = _detect_reply_language(query, state.get("user_language", "en"))
-    canned = _OOS_CANNED.get(reply_language, _OOS_CANNED["English"])
 
     redirect_count += 1
     actions = []
     should_end = False
 
     if redirect_count <= 1:
-        try:
-            llm = _get_llm(temperature=0.6)
-            response = llm.invoke(format_data_prompt(OUT_OF_SCOPE_PROMPT, query=query))
-            answer = _sanitize_answer(response.content)
-            # Defense-in-depth: if the model echoed any registered prompt text
-            # (exfiltration that slipped past the deterministic detector),
-            # drop it for the canned refusal. Redirects skip grounding, so
-            # this is the last guard on that path.
-            if answer_echoes_prompt(answer):
-                logger.warning("prompt_echo_blocked on out_of_scope path")
-                answer = canned["fallback"]
-            # Same validator discipline as generate: never ship the wrong
-            # language on a redirect either
-            elif not _validate_answer_language(
-                answer, reply_language, state.get("user_language", "en")
-            ):
-                answer = _translate_answer(answer, reply_language)
-        except Exception:
-            answer = canned["fallback"]
+        answer = OUT_OF_SCOPE_ANSWERS["first"]
     elif redirect_count == 2:
-        answer = canned["second"]
+        answer = OUT_OF_SCOPE_ANSWERS["second"]
         should_end = True
         actions = _oos_contact_actions(session_id, end_chat=True)
     else:
-        answer = canned["final"]
+        answer = OUT_OF_SCOPE_ANSWERS["final"]
         should_end = True
         actions = _oos_contact_actions(session_id, end_chat=True)
 

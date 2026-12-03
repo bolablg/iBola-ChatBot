@@ -22,7 +22,7 @@ const sensitiveText = [
   /\b(?:[A-Z0-9_]*(?:API_KEY|ACCESS_TOKEN|AUTH_TOKEN|SECRET|PASSWORD)|authorization)\s*[:=]\s*["']?[^\s"';,]{8,}/i,
   /\b[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9.-]*[A-Z0-9])?\.[A-Z]{2,}\b/i,
   /(?<!\w)\+\d[\d ()-]{7,22}\d(?!\w)/,
-  /\b(?:phone|telephone|téléphone|mobile)\s*[:=]\s*[\d ()+-]{7,25}\d/i,
+  /(?:[\p{L}\p{M}]*phone|\bmobile)\s*[:=]\s*[\d ()+-]{7,25}\d/iu,
 ];
 function minimized(value: string): boolean {
   if (sensitiveText.some(pattern => pattern.test(value))) return false;
@@ -70,7 +70,7 @@ export function validateTurn(body: ArrayBuffer, conversation: string, turn: stri
       Number.isFinite(Date.parse(value[name])), "invalid_record_timestamp");
   }
   member(value.endpoint, ["/chat", "/ask-agentic", "/ask"]);
-  member(value.language, ["en", "fr", "unknown"]);
+  member(value.language, ["en", "unknown"]);
   member(value.agent_type, ["professional", "education", "learning", "redirect", "identity", "contact", "lead_capture", "timeout", "error", "simple_rag", "unknown"]);
   member(value.verification_method, [null, "llm_claim_grounding", "retrieved_inventory_conversation_coverage", "unverified"]);
   member(value.delivery_observation, ["response_prepared", "stream_completed", "stream_interrupted"]);

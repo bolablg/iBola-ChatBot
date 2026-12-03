@@ -24,13 +24,6 @@ GOOD = {
         "Power BI production use and DAX proficiency are not established in the "
         "record. This is a verification gap, not a confirmed experience gap."
     ),
-    "recruiter-adi-05-t5": (
-        "Bolaji a été le premier recrutement data en 2019. L'équipe initiale a "
-        "grandi jusqu'à quatre personnes. Elle est ensuite passée de quatre à "
-        "plus de quatorze pendant son mandat Head of Data, d'octobre 2022 à mars "
-        "2025. Le périmètre couvre cinq marchés opérationnels africains. "
-        "Singapour était uniquement le siège de l'entreprise."
-    ),
     "recruiter-sda-05-t2": (
         "Bolaji architected and led the Gozem Data Hub, whose documented stack "
         "includes AWS EC2. Personal Kafka architecture delivery is not documented. "
@@ -88,41 +81,14 @@ def test_incorrect_model_approval_cannot_bypass_scope_checks(case):
     )
 
 
-@pytest.mark.parametrize("accepted", [True, False])
-@pytest.mark.parametrize(
-    "initial", ["", "L'équipe est passée de zéro à quatre personnes."]
-)
-def test_french_recovery_is_bounded_and_checks_exact_final_text(accepted, initial):
-    case = next(c for c in CAPTURES if c["language"] == "fr")
-    llm = Mock()
-    invoke = llm.with_structured_output.return_value.invoke
-    invoke.side_effect = [
-        critic_report(is_grounded=False),
-        GeneratedAnswer(answer=GOOD[case["id"]], confidence=0.8),
-        critic_report(is_grounded=accepted),
-    ]
-    with patch("app.graph.nodes._get_llm", return_value=llm):
-        result = verify_grounding_node(state(case, case["delivered_answer"]))
-    assert invoke.call_count == 3
-    assert GOOD[case["id"]] in "\n".join(
-        str(m.content) for m in invoke.call_args.args[0]
-    )
-    assert result["grounding_checked"] is accepted
-    assert result["answer"] == (
-        GOOD[case["id"]] if accepted else INSUFFICIENT_EVIDENCE_ANSWERS["fr"]
-    )
-
-
 @pytest.mark.parametrize(
     "repair",
     [
         "",
-        "Bolaji a été recruté en 2019.",
-        "L'équipe est passée de zéro à quatre personnes.",
     ],
 )
 def test_incomplete_repair_never_retries_or_passes(repair):
-    case = next(c for c in CAPTURES if c["language"] == "fr")
+    case = next(c for c in CAPTURES if c["language"] == "en")
     llm = Mock()
     invoke = llm.with_structured_output.return_value.invoke
     invoke.side_effect = [
@@ -145,16 +111,6 @@ def test_incomplete_repair_never_retries_or_passes(repair):
         ),
         ("The team grew from zero to 8.", "The team grew from zero to 8.", False),
         ("The team grew from zero to 8.", "The team grew from zero to 5.", True),
-        (
-            "L'équipe est passée de zéro à quatre.",
-            "L'équipe a grandi jusqu'à quatre.",
-            True,
-        ),
-        (
-            "L'équipe est passée de zéro à quatre.",
-            "L'équipe est passée de zéro à 4.",
-            False,
-        ),
         (
             "Power BI is unverified, therefore this would be an experience gap.",
             "Power BI is comparable to another BI tool.",
@@ -179,11 +135,6 @@ def test_incomplete_repair_never_retries_or_passes(repair):
             "This is not an experience gap in Power BI.",
             "Other BI tools are documented.",
             False,
-        ),
-        (
-            "L'utilisation de DAX reste inconnue, donc cela constitue une lacune d'expérience.",
-            "DAX est comparable a un autre outil.",
-            True,
         ),
         (
             "He has production experience with Pub/Sub and Dataflow.",
@@ -308,7 +259,7 @@ def test_provider_budget_includes_malformed_and_transient_retries(first_failure)
 
     from app.graph.nodes import _grounding_provider_calls, _SyncGeminiLLM
 
-    case = next(c for c in CAPTURES if c["language"] == "fr")
+    case = next(c for c in CAPTURES if c["language"] == "en")
     llm = object.__new__(_SyncGeminiLLM)
     llm._model = "test"
     llm._temperature = 0
@@ -334,7 +285,7 @@ def test_provider_budget_includes_malformed_and_transient_retries(first_failure)
     # Either retry consumes the slot needed to both revise and approve.
     assert generate.call_count == 2
     assert not result["grounding_checked"]
-    assert result["answer"] == INSUFFICIENT_EVIDENCE_ANSWERS["fr"]
+    assert result["answer"] == INSUFFICIENT_EVIDENCE_ANSWERS["en"]
     assert _grounding_provider_calls.get() is None
 
 
@@ -359,11 +310,6 @@ def test_provider_budget_includes_malformed_and_transient_retries(first_failure)
         (
             "He operated Dataflow in production.",
             "He operated Dataflow in production after completing a training module.",
-            False,
-        ),
-        (
-            "He operated Dataflow in production.",
-            "Il a exploite Dataflow en production apres sa formation.",
             False,
         ),
         (

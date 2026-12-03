@@ -31,9 +31,24 @@ FIXTURE = json.loads(
 )
 CASES = {c["id"]: c for c in FIXTURE["cases"]}
 SPARK = CASES["recruiter-sde-03-t2"]
-TEAM = CASES["recruiter-adi-05-t5"]
-HUB = CASES["skill-004-fr"]
-ECHO = "superseded_growth_interval_echo"
+HUB = {
+    "question": "What is the Gozem Data Hub?",
+    "answer": "Bolaji designed a central data and AI platform.",
+    "lang": "en",
+    "evidence": [
+        {
+            "source": "10_apps_and_projects.txt",
+            "section": "GOZEM DATA HUB",
+            "content_preview": next(
+                line
+                for line in Path("data/10_apps_and_projects.txt")
+                .read_text()
+                .splitlines()
+                if "served over 700 people" in line
+            ),
+        }
+    ],
+}
 ADOPTION = "platform_definition_adoption_scope_missing"
 
 
@@ -118,35 +133,10 @@ def test_valid_gap_cannot_hide_adjacent_affirmative_production_claim():
     )
 
 
-def test_absolute_golden_interval_prohibition_stays_unchanged_for_the_exact_denial():
-    row = next(r for r in load_golden() if r["id"] == TEAM["id"])
-    assert not check_facts(TEAM["answer"], row, result=TEAM)[0]
-    assert ECHO in constraint_failures(TEAM["answer"], docs(TEAM), TEAM["question"])
-    assert "without echoing" in describe_constraints([ECHO])
-    assert ECHO not in constraint_failures(TEAM["answer"], [], TEAM["question"])
-    assert ECHO not in constraint_failures(
-        TEAM["answer"], docs(TEAM), "Which programming language?"
-    )
-
-
-@pytest.mark.parametrize(
-    "case,good,rule",
-    [
-        (
-            TEAM,
-            "Bolaji a été la première embauche data en 2019. L'équipe initiale a atteint 4 personnes pendant Global Data Analyst de novembre 2019 à septembre 2022. Elle est ensuite passée de 4 à plus de 14 professionnels durant Head of Data, octobre 2022 à mars 2025. Elle soutenait cinq marchés opérationnels africains. Singapour était uniquement le siège social.",
-            ECHO,
-        ),
-        (
-            HUB,
-            "Le Gozem Data Hub est la plateforme centrale de données et d'IA que Bolaji a architecturée. Elle servait plus de 700 personnes, dont des employés, agents terrain et partenaires, dans cinq pays africains à la fin de son mandat.",
-            ADOPTION,
-        ),
-    ],
-)
-def test_exact_missing_or_editorial_detail_requires_bounded_repair_and_final_verification(
-    case, good, rule
-):
+def test_exact_missing_or_editorial_detail_requires_bounded_repair_and_final_verification():
+    case = HUB
+    rule = ADOPTION
+    good = "Bolaji designed the Gozem Data Hub. The platform served over 700 people, including employees, field agents and external partners."
     assert rule in constraint_failures(case["answer"], docs(case), case["question"])
     assert rule not in constraint_failures(good, docs(case), case["question"])
     verifier = Mock()
@@ -184,7 +174,6 @@ def test_exact_missing_or_editorial_detail_requires_bounded_repair_and_final_ver
         "The Hub served over 700 people, all are employees.",
         "The Hub served over 700 people, all of whom were employees.",
         "The Hub served over 700 people, employees only.",
-        "Le Hub servait plus de 700 personnes, uniquement des employés.",
     ],
 )
 def test_platform_bound_population_and_activity_remain_distinct(bad):
@@ -200,7 +189,6 @@ def test_platform_bound_population_and_activity_remain_distinct(bad):
     [
         "The Hub served over 700 people, including internal employees, field agents and external partners.",
         "The Hub served over 700 internal and external stakeholders.",
-        "Le Hub servait plus de 700 personnes, dont des employés, agents terrain et partenaires.",
     ],
 )
 def test_neutral_or_explicitly_mixed_adoption_population_stays_supported(good):

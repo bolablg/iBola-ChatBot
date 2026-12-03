@@ -77,10 +77,7 @@ def test_streaming_restoration_does_not_answer_a_different_inventory(question):
 
 @pytest.mark.parametrize(
     "language,expected",
-    [
-        ("en", "Bolaji has no experience with Kafka."),
-        ("fr", "Bolaji n'a aucune expérience avec Kafka."),
-    ],
+    [("en", "Bolaji has no experience with Kafka.")],
 )
 def test_synthetic_partial_documentation_limit_preserves_confirmed_non_use(
     language, expected

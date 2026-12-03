@@ -545,14 +545,7 @@ def test_full_issue_list_preserves_all_failures_and_missing_coverage_for_editor(
             TOPIC,
             KNOWN_BODY,
             "The retrieved evidence does not establish “formal review authority”.",
-        ),
-        (
-            "Quelle autorité formelle avait-il pour les évaluations ?",
-            "fr",
-            "l’autorité formelle pour les évaluations",
-            "Bolaji a collaboré avec les RH chez ExampleCo.",
-            "Le dossier récupéré ne documente pas « l’autorité formelle pour les évaluations ».",
-        ),
+        )
     ],
 )
 def test_clean_localized_unknown_uses_one_critic_and_delivers_exact_candidate(

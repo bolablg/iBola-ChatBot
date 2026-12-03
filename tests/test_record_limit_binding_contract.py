@@ -83,9 +83,9 @@ def test_native_bound_schema_is_request_local_and_empty_limits_cannot_be_referen
 
 
 @pytest.mark.parametrize("tool", ["Tool Cedar", "financial forecasting", "Service-v2"])
-@pytest.mark.parametrize("language", ["en", "fr"])
+@pytest.mark.parametrize("language", ["en"])
 def test_any_registered_subject_receives_a_boundary_identity(tool, language):
-    sentence = EXPERIENCE_RECORD_LIMIT_TEMPLATES[language].format(tool=tool)
+    sentence = EXPERIENCE_RECORD_LIMIT_TEMPLATES["en"].format(tool=tool)
     assert collect_rendered_limits(sentence, language) == (RenderedLimit(sentence),)
 
 

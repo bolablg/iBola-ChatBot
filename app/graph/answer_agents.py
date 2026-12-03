@@ -31,17 +31,14 @@ def render_unknown_details(answer, topics, language):
     """Render model topic labels as data in a single server-owned sentence."""
     if not topics:
         return answer, ()
-    french = language == "French"
-    labels = [f"« {topic} »" if french else f"“{topic}”" for topic in topics]
-    conjunction = " et " if french else " and "
+    labels = [f"“{topic}”" for topic in topics]
+    conjunction = " and "
     detail = (
         conjunction.join((", ".join(labels[:-1]), labels[-1]))
         if len(labels) > 1
         else labels[0]
     )
-    sentence = DOCUMENTATION_LIMIT_TEMPLATES["fr" if french else "en"].format(
-        detail=detail
-    )
+    sentence = DOCUMENTATION_LIMIT_TEMPLATES["en"].format(detail=detail)
     candidate = "\n\n".join(filter(None, (answer, sentence)))
     return candidate, tuple(RenderedLimit(sentence, topic) for topic in topics)
 
@@ -54,7 +51,7 @@ def collect_rendered_limits(answer, language, existing=()):
     """
     limits = list(existing)
     known = {limit.sentence for limit in limits}
-    lang = "fr" if language in {"fr", "French"} else "en"
+    lang = "en"
     for template in REGISTERED_RECORD_LIMIT_TEMPLATES[lang]:
         fields = list(Formatter().parse(template))
         if sum(field is not None for _, field, _, _ in fields) != 1:
@@ -67,7 +64,7 @@ def collect_rendered_limits(answer, language, existing=()):
             r"(?:^|(?<=[.!?])\s+)(?P<sentence>" + pattern + r")(?=\s|$)", answer
         ):
             topic = match["topic"]
-            if re.search(r"[!?;]|\.\s|\b(?:he|she|they|il|elle)\b", topic, re.I):
+            if re.search(r"[!?;]|\.\s|\b(?:he|she|they)\b", topic, re.I):
                 continue
             sentence = match["sentence"]
             if sentence not in known:

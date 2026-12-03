@@ -504,7 +504,7 @@ def test_generation_provenance_survives_missing_source_arrays(monkeypatch):
 
 
 def test_documented_conflict_fallback_remains_available(monkeypatch):
-    text = prompts.DISPUTED_EVIDENCE_ANSWERS["fr"]
+    text = prompts.DISPUTED_EVIDENCE_ANSWERS["en"]
     service, _ = service_with_state(
         monkeypatch,
         {
@@ -516,7 +516,7 @@ def test_documented_conflict_fallback_remains_available(monkeypatch):
         },
     )
     result = service.process_query(
-        "Quel résultat est confirmé ?", [], "conflict", "fr", {"no_notifications": True}
+        "Which result is confirmed?", [], "conflict", "en", {"no_notifications": True}
     )
     assert result["answer"] == text
 

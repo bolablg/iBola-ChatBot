@@ -96,8 +96,6 @@ def test_generic_spark_explicit_production_claim_still_requires_direct_proof(ans
         "And Spark?",
         "Has Bolaji personally operated Spark and Spark Structured Streaming in production?",
         "Which other production streaming technologies besides Spark Structured Streaming did he personally operate?",
-        "Quelles autres technologies de production a-t-il personnellement exploitees en plus de Spark Structured Streaming ?",
-        "A-t-il personnellement exploite Spark Structured Streaming et des technologies supplementaires en production ?",
     ],
 )
 def test_generic_or_broad_inventory_request_cannot_borrow_exact_variant_exception(

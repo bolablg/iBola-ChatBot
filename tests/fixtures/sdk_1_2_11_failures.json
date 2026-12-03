@@ -38,14 +38,14 @@
         {
           "source": "10_apps_and_projects.txt",
           "chunk_id": "10_apps_and_projects.txt::3",
-          "section": "CONVERTISSEUR SALAIRE BENIN (Salary Converter Benin)",
+          "section": "Salary Converter Benin",
           "retrieval_rank": 7,
           "retrieval_score": 0.015625,
           "parent_context": "BOLAJI BALOGOUN - APPS & SIDE PROJECTS",
           "scope_context": "",
           "evidence_type": "curated",
           "metric_scope": {},
-          "content_preview": "Source: 10_apps_and_projects.txt | Title: BOLAJI BALOGOUN - APPS & SIDE PROJECTS | Section: CONVERTISSEUR SALAIRE BENIN (Salary Converter Benin) | Parent context: BOLAJI BALOGOUN - APPS & SIDE PROJECTS\n\nWhat: a web application to calculate net or gross salary in Benin according to the 2025 finance law. Provides a detailed breakdown of employee and employer contributions, taxes, and net take-home pay.\nStack: Python, Flask, HTML, CSS.\nLive: available for public use."
+          "content_preview": "Source: 10_apps_and_projects.txt | Title: BOLAJI BALOGOUN - APPS & SIDE PROJECTS | Section: Salary Converter Benin | Parent context: BOLAJI BALOGOUN - APPS & SIDE PROJECTS\n\nWhat: a web application to calculate net or gross salary in Benin according to the 2025 finance law. Provides a detailed breakdown of employee and employer contributions, taxes, and net take-home pay.\nStack: Python, Flask, HTML, CSS.\nLive: available for public use."
         },
         {
           "source": "10_apps_and_projects.txt",
@@ -57,7 +57,7 @@
           "scope_context": "",
           "evidence_type": "curated",
           "metric_scope": {},
-          "content_preview": "Source: 10_apps_and_projects.txt | Title: BOLAJI BALOGOUN - APPS & SIDE PROJECTS | Section: BOLAJI BALOGOUN - APPS & SIDE PROJECTS\n\nPortfolio URL: app.bolablg.com\nBolaji builds side projects to solve real problems and experiment with new technologies.\n\nQuels projets personnels Bolaji a-t-il construits: le chatbot RAG agentique iBola (chat.bolablg.com), uDownloader pour telecharger videos et audios, le convertisseur de salaire Benin, et un outil d'automatisation de rapports Google Sheets."
+          "content_preview": "Source: 10_apps_and_projects.txt | Title: BOLAJI BALOGOUN - APPS & SIDE PROJECTS | Section: BOLAJI BALOGOUN - APPS & SIDE PROJECTS\n\nPortfolio URL: app.bolablg.com\nBolaji builds side projects to solve real problems and experiment with new technologies."
         }
       ],
       "grounding_checked": false,

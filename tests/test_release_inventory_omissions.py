@@ -142,16 +142,6 @@ def test_documentation_grammar_is_subject_bound(answer, missing):
     "case_id,answer,missing",
     [
         (
-            "leadership-002-fr",
-            "Metrics describe dashboards. Architecture controls cost. Adoption measures success.",
-            "leadership_principles_complete_missing",
-        ),
-        (
-            "recruiter-adi-05-t4",
-            "Half the teams use self-service. Routine updates are central to the project.",
-            "requested_self_service_query_reduction_missing",
-        ),
-        (
             "recruiter-sda-05-t2",
             "Bolaji personally operated S3 in production, while EC2 is listed for Gozem Data Hub.",
             "requested_ec2_project_binding_missing",
