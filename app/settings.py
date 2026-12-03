@@ -119,6 +119,8 @@ class ArchiveSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="ARCHIVE_", hide_input_in_errors=True)
     enabled: bool = False
     auth_key: SecretStr | None = None
+    session_enabled: bool = False
+    identity_key: SecretStr | None = None
     worker_version: str = ""
     timeout_seconds: float = Field(default=1.8, ge=0.1, le=2.0)
 

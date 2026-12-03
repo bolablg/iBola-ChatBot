@@ -39,3 +39,13 @@ export async function respond(key: CryptoKey, id: Identity, status: number, data
     "X-Archive-Nonce": id.nonce, "X-Archive-Signature": mac,
   }});
 }
+export async function respondStream(key:CryptoKey,id:Identity,object:R2ObjectBody):Promise<Response> {
+  requireThat(object.checksums.sha256,"download_checksum_unavailable");
+  const hash=hex(object.checksums.sha256);
+  const signature=hex(await crypto.subtle.sign("HMAC",key,encoder.encode([
+    RESPONSE_DOMAIN,id.version,id.signature,id.nonce,"200",hash,
+  ].join("\n"))));
+  return new Response(object.body,{headers:{"Content-Type":"application/json","Cache-Control":"no-store",
+    "X-Content-Type-Options":"nosniff","X-Archive-Version":id.version,"X-Archive-Nonce":id.nonce,
+    "X-Archive-Signature":signature,"X-Archive-Content-Sha256":hash,"Content-Length":String(object.size)}});
+}

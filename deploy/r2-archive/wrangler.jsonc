@@ -3,6 +3,9 @@
   "name": "ibola-state",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-29",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "workers_dev": true,
   "version_metadata": {
     "binding": "CF_VERSION_METADATA"
@@ -38,9 +41,12 @@
     }
   ],
   "vars": {
-    "ARCHIVE_EPOCH": "UNVERIFIED",
+    "ARCHIVE_EPOCH": "0a90abdf56c6ae3e12848c2bb5fafcdd7f73c631238e1be222983f7cfad526c1",
     "ACCOUNT_GUARD_UNTIL": "UNVERIFIED",
-    "ACCOUNT_GUARD": "UNVERIFIED"
+    "ACCOUNT_GUARD": "workers-free-exclusive-r2-standard",
+    "SESSION_ARCHIVE_MODE": "complete-v2",
+    "NAMESPACE": "ibola-snapshot-v1",
+    "BACKEND_ID": "b7634eac953b12695a15838797814c20d61c05875b02bfe2e0e1303d8f63fca7"
   },
   "account_id": "b2df4a389a172f83c130e9e8c0545d77"
 }

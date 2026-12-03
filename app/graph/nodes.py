@@ -115,11 +115,33 @@ def _provider_generate(client, **kwargs):
         if remaining <= 0:
             raise RuntimeError("Grounding provider call budget exhausted")
         _grounding_provider_calls.set(remaining - 1)
-    return client.models.generate_content(**kwargs)
+    from app.services.archive_observer import assert_archive_healthy, observe_model_call
+
+    assert_archive_healthy()
+    started = time.monotonic()
+    try:
+        response = client.models.generate_content(**kwargs)
+    except Exception as exc:
+        observe_model_call(
+            kwargs.get("model"),
+            None,
+            (time.monotonic() - started) * 1000,
+            type(exc).__name__,
+        )
+        raise
+
+    observe_model_call(
+        kwargs.get("model"), response, (time.monotonic() - started) * 1000
+    )
+    return response
 
 
 def _is_transient_llm_error(exc: Exception) -> bool:
     """Return whether a Gemini failure is safe to retry once."""
+    from app.services.session_archive import ArchiveUnavailable
+
+    if isinstance(exc, ArchiveUnavailable):
+        return False
     status = str(getattr(exc, "status_code", getattr(exc, "code", ""))).lower()
     if status in {"429", "500", "502", "503", "504"}:
         return True
