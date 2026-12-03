@@ -359,6 +359,12 @@ def test_locally_named_references_do_not_erase_genuine_long_followups(arbitrary_
         ("", True),
         (" with no {subject} usage at all", True),
         (" with no {subject} use", True),
+        (" with no prior use", True),
+        (", with no prior use", True),
+        (", with no {subject} architecture delivery documented", True),
+        (", with no Different Tool architecture delivery documented", False),
+        (" with no prior use by a colleague", False),
+        (" with no prior use in production", False),
         (" with no Different Tool usage at all", False),
         (" with no {subject} usage after 2031", False),
         (" with no {subject} usage in one project", False),
@@ -562,3 +568,29 @@ def test_request_scope_handoff_keeps_rejected_clause_and_its_subject_bound_proof
             "supporting_text": [{"evidence_ref": 1, "text": text}],
         }
     ]
+
+
+@pytest.mark.parametrize(
+    "limit",
+    [
+        "There is insufficient evidence of budget ownership.",
+        "The record confirms the lack of evidence for department budget authority.",
+        "The source lacks direct evidence of approval authority.",
+    ],
+)
+def test_budget_evidence_limit_in_review_preserves_separate_positive_claims(limit):
+    docs = [Document(page_content="The team reduced cloud costs.")]
+    claim = SimpleNamespace(
+        kind="profile_fact",
+        status="accurate",
+        claim="The team reduced cloud costs.",
+        explanation=limit,
+    )
+    assert not review_claim_findings(
+        SimpleNamespace(claims=[claim]), docs, "Who held the budget?"
+    )
+    claim.explanation += " He held department budget authority."
+    findings = review_claim_findings(
+        SimpleNamespace(claims=[claim]), docs, "Who held the budget?"
+    )
+    assert [f["id"] for f in findings] == ["budget_authority_requires_direct_evidence"]

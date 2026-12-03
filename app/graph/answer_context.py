@@ -10,6 +10,7 @@ from app.services.evidence_policy import (
     _matches_detail_query,
     constraint_failures,
     policy_data,
+    requested_non_use_statements,
     user_answer_scope,
 )
 
@@ -26,6 +27,20 @@ def coverage_rules(documents, query, limit=12):
     """Describe only policy facets whose retrieved source and scope match."""
     selected = []
     policy = policy_data()
+    for rule, ref, subject, statement in requested_non_use_statements(documents, query):
+        if len(selected) >= limit:
+            return selected
+        selected.append(
+            {
+                "id": rule["id"],
+                "description": rule["description"],
+                "subject": subject,
+                "evidence_refs": [ref],
+                "supporting_text": [
+                    {"evidence_ref": ref, "text": statement, "matched_text": statement}
+                ],
+            }
+        )
     for group in ("required_details", "required_limits"):
         for rule in policy.get(group, []):
             if len(selected) >= limit:

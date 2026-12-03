@@ -20,7 +20,7 @@ from app.services.evidence_policy import (
     retained_facet_indices,
     supplement_facets,
 )
-from app.services.service_inventory import inventory_followup
+from app.services.service_inventory import inventory_followup, scoped_inventory_draft
 from pipeline.chunker import IntelligentChunker
 from scripts.run_eval import check_facts
 from tests.review_fixtures import critic_report, reviewed_answer
@@ -552,3 +552,67 @@ def test_real_api_operational_data_services_header_is_also_covered(docs):
         )
         == "The confirmed production-service inventory is already covered above."
     )
+
+
+def test_mixed_inventory_draft_follows_retrieved_categories_and_exact_negative():
+    question = "Which production messaging tools and storage services has he personally operated? Has he used Example Bus?"
+    storage = "Bolaji personally operated Pine Store. Its employer is not specified."
+    messaging = "Bolaji personally designed Cedar Queue for a recorded project."
+    rows = (
+        "Service inventory: Pine Store and Cedar Queue.\n"
+        f"- Storage: {storage} Supporting record: inventory.txt.\n"
+        f"- Messaging at a client: {messaging} Supporting record: scope.txt."
+    )
+    inventory = Document(
+        page_content=rows,
+        metadata={
+            "source": "21_production_service_inventory.txt",
+            "section_header": "PRODUCTION SERVICE INVENTORY",
+            "evidence_type": "candidate_confirmed",
+        },
+    )
+    absence = Document(
+        page_content="Bolaji has no Example Bus experience at all.",
+        metadata={"source": "20_owner_confirmed_production_scope.txt"},
+    )
+    docs = [inventory, absence]
+    assert scoped_inventory_draft(question, docs) == "\n\n".join(
+        (
+            "Storage: " + storage,
+            "Messaging at a client: " + messaging,
+            absence.page_content,
+        )
+    )
+    assert scoped_inventory_draft(
+        question.replace("messaging tools and ", ""), docs
+    ) == ("Storage: " + storage + "\n\n" + absence.page_content)
+    for changed in (
+        question.replace("messaging tools and", "tools and"),
+        question.replace("storage", "other storage"),
+        question.replace("storage", "storage excluding cloud"),
+        question.replace("storage", "monitoring"),
+        question.replace("Example Bus", "Different Tool"),
+        question.replace("used Example Bus", "used Example Bus and why"),
+    ):
+        assert scoped_inventory_draft(changed, docs) is None
+    assert scoped_inventory_draft(question, [inventory]) is None
+    assert scoped_inventory_draft(question, [absence]) is None
+    assert (
+        scoped_inventory_draft(
+            question, docs + [Document(page_content="Bolaji used Example Bus.")]
+        )
+        is None
+    )
+    inventory.page_content = rows.replace(
+        storage, "If hired, Bolaji personally operated Pine Store."
+    )
+    assert scoped_inventory_draft(question, docs) is None
+    inventory.page_content = rows.replace(
+        "scope.txt.", "scope.txt. Work was limited to a pilot."
+    )
+    assert scoped_inventory_draft(question, docs) is None
+    inventory.page_content = rows + "\nOnly during the evaluation period."
+    assert scoped_inventory_draft(question, docs) is None
+    inventory.page_content = rows
+    absence.page_content = "Bolaji has no Example Bus experience at all?"
+    assert scoped_inventory_draft(question, docs) is None

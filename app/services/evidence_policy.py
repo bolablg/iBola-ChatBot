@@ -25,6 +25,20 @@ def policy_data() -> dict:
     return _parse_policy(POLICY_PATH.read_text(encoding="utf-8"))
 
 
+def is_policy_rule_label(label):
+    """Recognize exact internal rule identifiers, including their space-separated spelling."""
+    identifier = "_".join(label.casefold().replace("-", " ").split())
+    if "_" not in identifier:
+        return False
+    return any(
+        row.get("id") == identifier
+        for group in policy_data().values()
+        if isinstance(group, list)
+        for row in group
+        if isinstance(row, dict)
+    )
+
+
 def policy_revision() -> str:
     return hashlib.sha256(POLICY_PATH.read_bytes()).hexdigest()
 
@@ -337,11 +351,10 @@ def documentation_limits(answer: str, targets: List[str]) -> List[str]:
     ]
 
 
-def confirmed_non_use(documents):
-    """Explicit owner statements, never absence inferred from an inventory."""
-    subjects = set()
+def confirmed_non_use_matches(documents):
+    """Yield the rule, evidence reference and original match for each confirmation."""
     for rule in policy_data().get("experience_confirmations", []):
-        for doc in documents:
+        for ref, doc in enumerate(documents, 1):
             if Path(doc.metadata.get("source", "")).name == rule[
                 "source"
             ] and doc.metadata.get("evidence_type") not in {
@@ -349,11 +362,36 @@ def confirmed_non_use(documents):
                 "summary",
                 "pending_confirmation",
             }:
-                subjects.update(
-                    m.group("subject")
-                    for m in re.finditer(rule["negative_pattern"], doc.page_content)
-                )
-    return subjects
+                for match in re.finditer(rule["negative_pattern"], doc.page_content):
+                    if not re.match(r"\s*\?", match.string[match.end() :]):
+                        yield rule, ref, match
+
+
+def confirmed_non_use(documents):
+    """Explicit owner statements, never absence inferred from an inventory."""
+    return {
+        match.group("subject") for _, _, match in confirmed_non_use_matches(documents)
+    }
+
+
+def requested_non_use_statements(documents, query):
+    """Select complete, directly asserted sentences for explicitly requested tools."""
+    seen = set()
+    for rule, ref, match in confirmed_non_use_matches(documents):
+        subject = match.group("subject")
+        key = subject.casefold()
+        if key in seen or not re.search(
+            rf"(?<!\w){re.escape(subject)}(?!\w)", query, re.I
+        ):
+            continue
+        text = match.string
+        if not re.search(r"(?:^|[.!?\n])[^\S\n]*$", text[: match.start()]):
+            continue
+        if not re.match(r"(?:\.(?=\s|$)|\s*$)", text[match.end() :]):
+            continue
+        if len(match.group()) <= 800:
+            seen.add(key)
+            yield rule, ref, subject, match.group()
 
 
 def _nominal_absence_pattern(subject):
@@ -388,8 +426,8 @@ def experience_resolution_failures(answer, documents, subjects):
             r"(?i)(?:\b(?:Bolaji|he)\s+(?:has|had)|"
             r"^\s*(?:the\s+)?(?:records?|sources?|documentation|evidence|knowledge base|KB)\s+confirms?)\s+"
             + _nominal_absence_pattern(subject)
-            + rf"(?:\s+with\s+no\s+{tool}\s+(?:(?:use|usage)(?:\s+at\s+all)?|"
-            rf"(?:architecture\s+)?delivery\s+documented))?\s*$"
+            + rf"(?:,?\s+with\s+no\s+(?:prior\s+use|{tool}\s+(?:(?:use|usage)(?:\s+at\s+all)?|"
+            rf"(?:architecture\s+)?delivery\s+documented)))?\s*$"
         )
         if not any(
             not _UNCERTAIN.search(clause)
@@ -2014,7 +2052,7 @@ def request_scope(state):
     original = state.get("original_query") or state.get("query", "")
     parts = [original, state.get("query", "")]
     if re.search(
-        r"(?i)\b(?:those|these|that|this|it|them|other|others|ces|ceux|celles|cela|ca|autres)\b",
+        r"(?i)\b(?:those|these|that|this|it|them|other|others)\b",
         original,
     ):
         recent = state.get("chat_history", [])[-1:]
@@ -2046,7 +2084,7 @@ def user_answer_scope(state):
         )
     references = list(
         re.finditer(
-            r"(?i)\b(?:those|these|that|this|it|them|other|others|ces|ceux|celles|cela|ca|autres)\b",
+            r"(?i)\b(?:those|these|that|this|it|them|other|others)\b",
             reference_text,
         )
     )
@@ -2098,7 +2136,7 @@ def user_answer_scope(state):
         r"(?i)^\s*(?:and)\b", original
     )
     reference_only = bool(
-        re.search(r"(?i)\b(?:article|repository|repo|link|URL|lien)\b", original)
+        re.search(r"(?i)\b(?:article|repository|repo|link|URL)\b", original)
         and re.search(
             r"(?i)\b(?:public|where|point|find|share|inspect)\b",
             _fold(original),
@@ -2118,6 +2156,59 @@ def user_answer_scope(state):
             if isinstance(turn, (list, tuple)) and turn and isinstance(turn[0], str):
                 parts.append(turn[0][:1200])
     return "\n".join(dict.fromkeys(filter(None, parts)))
+
+
+def article_reference_documents(search, documents, query):
+    """Join a retrieved article title to its unique, published bibliography entry."""
+    if not re.search(
+        r"(?i)\b(?:article|publication|write-up|link|repository)\b", query
+    ):
+        return documents
+    corpus = getattr(search, "documents", None)
+    if not isinstance(corpus, list):
+        return documents
+
+    def title_key(title):
+        title = re.sub(r"\s*:\s+|\s+-\s+", " ", title.casefold())
+        return tuple(title.replace(" & ", " and ").split())
+
+    titles = {
+        title_key(title)
+        for doc in documents
+        if Path(doc.metadata.get("source", "")).name == "09_blog_and_newsletter.txt"
+        for title in re.findall(r"(?m)^ARTICLE: ([^\n]+)$", doc.page_content)
+    }
+    if not titles:
+        return documents
+    candidates = {}
+    source_types = policy_data()["source_types"]
+    for doc in corpus:
+        if (
+            doc.metadata.get("section_header") != "Articles"
+            or source_types.get(Path(doc.metadata.get("source", "")).name)
+            != "published"
+        ):
+            continue
+        for title, url in re.findall(
+            r"(?m)^- \[([^\]\n]+)\]\((https://[^()\s]+)\)", doc.page_content
+        ):
+            if title_key(title) in titles:
+                candidates.setdefault((title_key(title), url), doc)
+    if len(candidates) != 1:
+        return documents
+    article = next(iter(candidates.values()))
+    for index, doc in enumerate(documents):
+        if (
+            doc.metadata.get("source") == article.metadata.get("source")
+            and doc.metadata.get("chunk_id") == article.metadata.get("chunk_id")
+            and doc.page_content == article.page_content
+        ):
+            return [doc, *documents[:index], *documents[index + 1 :]]
+    article = copy.deepcopy(article)
+    article.metadata.update(
+        retrieval_method="exact_article_title", retrieval_rank=1, retrieval_score=1.0
+    )
+    return [article, *documents]
 
 
 def supplement_facets(

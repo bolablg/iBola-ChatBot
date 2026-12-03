@@ -174,9 +174,15 @@ def test_legacy_direct_query_and_history_bound_remain_supported():
     assert len(scope.split("\n")[1]) == 1200 and "assistant" not in scope
 
 
-def test_generation_and_verification_receive_original_scope_without_rewrite_additions():
+@pytest.mark.parametrize("use_inventory", [False, True])
+def test_generation_and_verification_receive_original_scope_without_rewrite_additions(
+    use_inventory,
+):
+    original = (
+        AWS["question"] if use_inventory else AWS["question"] + " Please summarize."
+    )
     state = {
-        "original_query": AWS["question"],
+        "original_query": original,
         "query": "Which AWS services did Bolaji operate at Gozem as Head of Data?",
         "graded_documents": docs(AWS),
         "agent_type": "professional",
@@ -197,24 +203,34 @@ def test_generation_and_verification_receive_original_scope_without_rewrite_addi
         patch(
             "app.graph.nodes._get_hybrid_search", return_value=Mock(documents=docs(AWS))
         ),
-        patch("app.graph.nodes._get_llm", side_effect=[generator, verifier]),
+        patch(
+            "app.graph.nodes._get_llm",
+            side_effect=[verifier] if use_inventory else [generator, verifier],
+        ),
         patch("app.graph.nodes.GENERATE_PROMPT", generation_prompt),
         patch("app.graph.answer_agents.CRITIC_PROMPT", verification_prompt),
     ):
         generated = generate_node(state)
         result = verify_grounding_node({**state, **generated})
     assert result["grounding_checked"]
-    assert (
-        json.loads(generation_prompt.format_messages.call_args.kwargs["query"])[
-            "latest_request"
-        ]
-        == AWS["question"]
-    )
+    if use_inventory:
+        generation_prompt.format_messages.assert_not_called()
+        assert any(
+            step.action == "retrieved_inventory_draft"
+            for step in generated["reasoning_steps"]
+        )
+    else:
+        assert (
+            json.loads(generation_prompt.format_messages.call_args.kwargs["query"])[
+                "latest_request"
+            ]
+            == original
+        )
     assert (
         json.loads(verification_prompt.format_messages.call_args.kwargs["question"])[
             "latest_request"
         ]
-        == AWS["question"]
+        == original
     )
 
 

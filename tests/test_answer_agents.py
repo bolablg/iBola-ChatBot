@@ -13,6 +13,7 @@ from app.graph.answer_agents import (
     ResponseReviser,
     _bound_critic_schema,
     render_unknown_details,
+    supported_remainder,
 )
 from app.graph.nodes import _provider_generate, generate_node, verify_grounding_node
 from app.graph.prompts import (
@@ -432,9 +433,8 @@ def test_final_review_rejects_missing_or_duplicate_checklist_names(mode):
     data = critic_report().model_dump()
     if mode == "duplicate_name":
         data["question_coverage"] *= 2
-    critic = critic_for(CriticReport(**data))
     with pytest.raises(ValueError, match="requested requirement|duplicate"):
-        critic.review(
+        critic_for(CriticReport(**data)).review(
             question="role?",
             answer=DRAFT,
             original_answer=DRAFT,
@@ -827,3 +827,137 @@ def test_critic_receives_separate_bindings_for_visitor_and_policy_boundaries():
         assert item["assessment_identity"]["unknown_ref"] == ref
         assert set(item["coverage_identity"]) == {"requirement", "unknown_ref"}
         assert "status" not in item["assessment_identity"]
+
+
+@pytest.mark.parametrize("approved", [True, False])
+def test_removing_a_complete_unsupported_sentence_requires_new_review(approved):
+    supported = "The documented tool is SampleDesk."
+    unsupported = "Bolaji has never used AlternativeDesk."
+    draft = unsupported + " " + supported
+    data = critic_report(is_grounded=False).model_dump()
+    data["claims"][0]["claim"] = unsupported
+    data["claims"].append(
+        dict(data["claims"][0], claim=supported, status="accurate", evidence_refs=[1])
+    )
+    llm = Mock()
+    invoke = llm.with_structured_output.return_value.invoke
+    invoke.side_effect = [CriticReport(**data), critic_report(is_complete=approved)]
+    request = state(draft)
+    request.update(
+        query="Which tool was documented?",
+        context_documents=[Document(page_content=supported)],
+    )
+    with patch("app.graph.nodes._get_llm", return_value=llm):
+        result = verify_grounding_node(request)
+    assert invoke.call_count == 2
+    assert result["grounding_checked"] is approved
+    assert (result["answer"] == supported) is approved
+    final_request = invoke.call_args.args[0][-1].content
+    assert draft in final_request and reviewed_answer(final_request) == supported
+
+
+def test_reviser_offers_only_renderable_distinct_topics_but_retains_full_critique():
+    from defusedxml import ElementTree
+
+    data = critic_report().model_dump()
+    labels = ["Links: where?", "topic " * 40, "Public artifact", "PUBLIC ARTIFACT"]
+    data["question_coverage"] = [
+        dict(requirement=label, resolution="missing") for label in labels
+    ]
+    llm = Mock()
+    invoke = llm.with_structured_output.return_value.invoke
+    invoke.return_value = GeneratedAnswer(
+        answer=KNOWN_BODY, unknown_requirement_refs=[1]
+    )
+    revised = ResponseReviser(llm, EVIDENCE).revise(
+        question="What is public?",
+        answer=KNOWN_BODY,
+        report=CriticReport(**data),
+        language="English",
+        constraints="none",
+        rendered_limits=(),
+    )
+    assert revised.unknown_details == ("Public artifact",)
+    request = ElementTree.fromstring(
+        "<request>" + invoke.call_args.args[0][-1].content + "</request>"
+    )
+    assert json.loads(request.find("numbered_requirements").text) == [
+        {"requirement_ref": 1, "requirement": "Public artifact"}
+    ]
+    assert [
+        r["requirement"]
+        for r in json.loads(request.find("critique").text)["question_coverage"]
+    ] == labels
+
+
+@pytest.mark.parametrize(
+    "draft",
+    [
+        "Bolaji used SampleDesk but never used OtherDesk.",
+        "Bolaji used SampleDesk. He never used OtherDesk. He never used OtherDesk.",
+        "Bolaji used SampleDesk. A note quotes: He never used OtherDesk.",
+    ],
+)
+def test_partial_ambiguous_or_quoted_claims_require_the_full_editor(draft):
+    data = critic_report(is_grounded=False).model_dump()
+    data["claims"][0]["claim"] = "He never used OtherDesk."
+    data["claims"].append(
+        dict(
+            data["claims"][0],
+            claim="Bolaji used SampleDesk.",
+            status="accurate",
+            evidence_refs=[1],
+        )
+    )
+    assert supported_remainder(draft, CriticReport(**data)) is None
+
+
+def test_deterministic_failure_in_supported_remainder_still_uses_editor():
+    good = "Bolaji supervised managers."
+    bad = "He ran ExampleDesk."
+    data = critic_report(is_grounded=False).model_dump()
+    data["claims"][0]["claim"] = bad
+    data["claims"].append(
+        dict(data["claims"][0], claim=good, status="accurate", evidence_refs=[1])
+    )
+    llm = Mock()
+    invoke = llm.with_structured_output.return_value.invoke
+    invoke.side_effect = [
+        CriticReport(**data),
+        GeneratedAnswer(answer=KNOWN_BODY),
+        critic_report(),
+    ]
+    with (
+        patch("app.graph.nodes._get_llm", return_value=llm),
+        patch(
+            "app.services.evidence_policy.constraint_failures",
+            side_effect=lambda text, *_: ["test_scope"] if good in text else [],
+        ),
+    ):
+        result = verify_grounding_node(state(good + " " + bad))
+    assert result["grounding_checked"] and result["answer"] == KNOWN_BODY
+    assert invoke.call_count == 3
+
+
+@pytest.mark.parametrize("repeat_echo", [True, False])
+def test_instruction_overlap_can_be_revised_before_delivery(repeat_echo):
+    echo = " ".join(CRITIC_PROMPT.messages[0].prompt.template.split()[:36])
+    llm = Mock()
+    invoke = llm.with_structured_output.return_value.invoke
+    invoke.side_effect = [
+        critic_report(),
+        GeneratedAnswer(answer=echo if repeat_echo else KNOWN_BODY),
+        critic_report(),
+    ]
+    with patch("app.graph.nodes._get_llm", return_value=llm):
+        result = verify_grounding_node(state(echo))
+    assert "instruction_wording_requires_paraphrase" in result["unsupported_claims"]
+    assert (
+        "instruction_wording_requires_paraphrase"
+        in invoke.call_args_list[1].args[0][-1].content
+    )
+    assert result["grounding_checked"] is (not repeat_echo)
+    assert echo not in result["answer"]
+    if not repeat_echo:
+        assert result["answer"] == KNOWN_BODY
+        assert reviewed_answer(invoke.call_args.args[0][-1].content) == KNOWN_BODY

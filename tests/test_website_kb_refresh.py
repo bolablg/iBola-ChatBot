@@ -21,7 +21,8 @@ def test_live_canon_snapshot_preserves_roles_and_public_facts():
     assert facts["most_recent_role"] == "Data Director at Gozem (Apr 2025 - Jul 2026)"
     assert facts["contact_email"] == "hello@bolablg.com"
     assert facts["linkedin"] == "https://linkedin.com/in/bolablg"
-    assert "French" in facts["languages"] and "English" in facts["languages"]
+    assert "English" in facts["languages"]
+    assert f'Bolaji speaks {facts["languages"]}.' in canon
 
 
 def test_refresh_uses_published_english_summary_without_changing_source_links():

@@ -93,10 +93,8 @@ def test_redirect_label_cannot_exempt_retrieved_claims_from_verification(monkeyp
         {
             "query": "Which languages does he speak?",
             "agent_type": "redirect",
-            "answer": "Bolaji speaks French and English.",
-            "context_documents": [
-                Document(page_content="Bolaji speaks French and English.")
-            ],
+            "answer": "Bolaji speaks English.",
+            "context_documents": [Document(page_content="Bolaji speaks English.")],
         }
     )
     get.assert_called_once()
@@ -108,7 +106,7 @@ def test_real_graph_never_delivers_unverified_generation_with_a_redirect_label(
 ):
     from app.graph import workflow
 
-    doc = Document(page_content="Bolaji speaks French and English.")
+    doc = Document(page_content="Bolaji speaks English.")
     monkeypatch.setattr(
         workflow,
         "guardrail_node",
@@ -144,7 +142,7 @@ def test_real_graph_never_delivers_unverified_generation_with_a_redirect_label(
 
 
 def test_grounded_but_wrong_topic_still_requires_verified_correction(monkeypatch):
-    good = "Bolaji speaks French and English."
+    good = "Bolaji speaks English."
     llm = structured(None)
     llm.with_structured_output.return_value.invoke.side_effect = review_sequence(
         [

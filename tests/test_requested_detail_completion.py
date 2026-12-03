@@ -160,7 +160,7 @@ def test_programming_only_intent_excluded_and_mixed_intent_included():
     docs = prepare_evidence(
         [Document(**d) for d in case["corpus_documents"]], case["question"]
     )
-    answer = "His native language is French."
+    answer = "He speaks English."
     for question in [
         "What programming languages does he use?",
         "What programming language capabilities are documented?",

@@ -1233,6 +1233,7 @@ def generate_node(state: dict) -> dict:
     # near-duplicate filter (five tight chunks beat fifty loose ones; dupes
     # waste tokens and invite hallucinated merges).
     from app.services.evidence_policy import (
+        article_reference_documents,
         prepare_evidence,
         supplement_facets,
         user_answer_scope,
@@ -1240,9 +1241,9 @@ def generate_node(state: dict) -> dict:
 
     scope = user_answer_scope(state)
     try:
-        graded_docs = supplement_facets(
-            _get_hybrid_search(), scope, graded_docs, protected_only=True
-        )
+        search = _get_hybrid_search()
+        graded_docs = supplement_facets(search, scope, graded_docs, protected_only=True)
+        graded_docs = article_reference_documents(search, graded_docs, scope)
     except Exception as exc:
         logger.warning("Generation facet lookup unavailable: %s", exc)
     context_docs = _select_context_docs(
@@ -1307,7 +1308,10 @@ def generate_node(state: dict) -> dict:
         return result
 
     from app.services.experience_status import experience_status_answer
-    from app.services.service_inventory import inventory_followup
+    from app.services.service_inventory import (
+        inventory_followup,
+        scoped_inventory_draft,
+    )
 
     followup = inventory_followup(state, context_docs, reply_language)
     status_answer = experience_status_answer(state, context_docs, reply_language)
@@ -1327,16 +1331,26 @@ def generate_node(state: dict) -> dict:
                 detail="retrieved inventory minus prior listed labels",
             )
         )
+    inventory_draft = (
+        scoped_inventory_draft(original, context_docs)
+        if followup is None and status_answer is None
+        else None
+    )
+    if inventory_draft is not None:
+        steps.append(
+            ReasoningStep(
+                node="generate",
+                action="retrieved_inventory_draft",
+                detail="scoped rows and owner-confirmed use status",
+            )
+        )
     unknown_details = ()
     try:
+        source_draft = status_answer or followup or inventory_draft
         result = (
-            GeneratedAnswer(answer=status_answer, confidence=0.9)
-            if status_answer is not None
-            else (
-                GeneratedAnswer(answer=followup, confidence=0.9)
-                if followup is not None
-                else _call_generate()
-            )
+            GeneratedAnswer(answer=source_draft, confidence=0.9)
+            if source_draft is not None
+            else _call_generate()
         )
         answer = _sanitize_answer(result.answer)
         confidence = result.confidence
@@ -1558,8 +1572,10 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
         ResponseReviser,
         collect_rendered_limits,
         render_unknown_details,
+        supported_remainder,
     )
     from app.graph.numeric_grounding import preserve_percentage_qualifiers
+    from app.graph.prompts import answer_echoes_prompt
     from app.services.evidence_policy import (
         constraint_failures,
         preserve_project_identity,
@@ -1573,6 +1589,12 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
     language = "English"
     steps = list(state.get("reasoning_steps", []))
     problems = []
+
+    def revision_failures(candidate):
+        failures = constraint_failures(candidate, docs, question)
+        if answer_echoes_prompt(candidate):
+            failures.append("instruction_wording_requires_paraphrase")
+        return failures
 
     def withheld(action="withheld", stage="critic", category=""):
         detail = "answer withheld" + (": " + category if category else "")
@@ -1595,7 +1617,7 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
             context,
             len(docs),
         )
-        violations = constraint_failures(answer, docs, question)
+        violations = revision_failures(answer)
         constraints = violation_context(violations, docs, answer=answer, query=question)
         model_question = question_context(state, docs, original_findings=constraints)
         report = critic.review(
@@ -1665,14 +1687,18 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
         required_aspects = tuple(
             row.requirement.strip() for row in report.question_coverage
         )
-        revision = ResponseReviser(_get_llm(temperature=0.0), context).revise(
-            question=model_question,
-            answer=answer,
-            report=report,
-            constraints=constraints,
-            language=language,
-            rendered_limits=rendered_limits,
-        )
+        remainder = None if rendered_limits else supported_remainder(answer, report)
+        if remainder and not revision_failures(remainder):
+            revision = GeneratedAnswer(answer=remainder)
+        else:
+            revision = ResponseReviser(_get_llm(temperature=0.0), context).revise(
+                question=model_question,
+                answer=answer,
+                report=report,
+                constraints=constraints,
+                language=language,
+                rendered_limits=rendered_limits,
+            )
         revised = _sanitize_answer(revision.answer)
         if not revised and not revision.unknown_details:
             return withheld(stage="reviser")
@@ -1685,7 +1711,7 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
         revised, _ = preserve_requested_evidence(
             revised, docs, question, language, limit_sentences=policy_limits
         )
-        final_failures = constraint_failures(revised, docs, question)
+        final_failures = revision_failures(revised)
         steps.append(
             ReasoningStep(
                 node="reviser",

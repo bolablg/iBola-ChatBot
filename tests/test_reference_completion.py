@@ -334,3 +334,75 @@ def test_ci_profile_warmups_send_both_request_optouts_without_changing_flow():
                     assert '"user_input":"What is Bolaji latest role?"' in line
                     commands.append(line)
     assert len(commands) == 2
+
+
+def test_bibliography_join_returns_the_unique_published_title_with_its_original_identity():
+    from app.services.evidence_policy import article_reference_documents
+
+    story = Document(
+        page_content="ARTICLE: Cedar - costs and runtime",
+        metadata={"source": "09_blog_and_newsletter.txt"},
+    )
+    unrelated = Document(page_content="A report about different tools.")
+    meta = dict(
+        source="90_website_canon_llms_full.txt",
+        section_header="Articles",
+        chunk_id="published::1",
+    )
+    entry = Document(
+        page_content="- [Cedar: costs & runtime](https://example.org/cedar)",
+        metadata=meta,
+    )
+    other = Document(
+        page_content="- [Cedar costs](https://example.org/other)", metadata=meta
+    )
+    docs = [story, unrelated]
+    search = Mock(documents=[other, entry])
+    selected, *rest = article_reference_documents(search, docs, "Which article?")
+    assert selected.page_content == entry.page_content and rest == docs
+    assert selected.metadata == {
+        **meta,
+        "retrieval_method": "exact_article_title",
+        "retrieval_score": 1.0,
+        "retrieval_rank": 1,
+    }
+    ranked = Document(
+        page_content=entry.page_content,
+        metadata={**meta, "retrieval_score": 0.72, "retrieval_rank": 2},
+    )
+    assert (
+        article_reference_documents(search, [story, ranked], "Which article?")[0]
+        is ranked
+    )
+    c_title = Document(page_content="ARTICLE: C++ runtime", metadata=story.metadata)
+    c_link = Document(
+        page_content="- [C runtime](https://example.org/c)", metadata=meta
+    )
+    assert article_reference_documents(
+        Mock(documents=[c_link]), [c_title], "Which article?"
+    ) == [c_title]
+    assert article_reference_documents(search, docs, "What were the costs?") is docs
+    for wrong in [
+        Document(
+            page_content=entry.page_content,
+            metadata={**meta, "section_header": "Projects"},
+        ),
+        Document(
+            page_content=entry.page_content,
+            metadata={**meta, "source": "elsewhere.txt"},
+        ),
+        other,
+    ]:
+        assert (
+            article_reference_documents(Mock(documents=[wrong]), docs, "Which article?")
+            is docs
+        )
+    duplicate = Document(
+        page_content=entry.page_content.replace("/cedar)", "/second)"), metadata=meta
+    )
+    assert (
+        article_reference_documents(
+            Mock(documents=[entry, duplicate]), docs, "Which article?"
+        )
+        is docs
+    )
