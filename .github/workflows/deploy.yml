@@ -625,6 +625,16 @@ jobs:
               --set-secrets=LANGFUSE_BASE_URL=ibola-langfuse-base-url:latest \
               --set-env-vars LANGFUSE_ENABLED=true"
           fi
+          ARCHIVE_ARGS=""
+          if [ "${{ github.repository }}" = "bolablg/iBola-ChatBot" ]; then
+            for ARCHIVE_SECRET in ibola-archive-ingest-key ibola-archive-identity-key ibola-archive-worker-version; do
+              gcloud secrets describe "$ARCHIVE_SECRET" >/dev/null
+            done
+            ARCHIVE_ARGS="--set-env-vars=ARCHIVE_SESSION_ENABLED=true,ARCHIVE_ENABLED=false \
+              --set-secrets=ARCHIVE_AUTH_KEY=ibola-archive-ingest-key:latest \
+              --set-secrets=ARCHIVE_IDENTITY_KEY=ibola-archive-identity-key:latest \
+              --set-secrets=ARCHIVE_WORKER_VERSION=ibola-archive-worker-version:latest"
+          fi
           gcloud run deploy ibola-chatbot \
             --image "gcr.io/${GCP_PROJECT}/ibola-chatbot" \
             --platform managed \
@@ -644,7 +654,8 @@ jobs:
             --set-env-vars "DB_PATH=${DB_PATH}" \
             --set-env-vars "REDIRECT_LOG_SHEET_ID=${REDIRECT_LOG_SHEET_ID}" \
             $HANDOFF_ARGS \
-            $LANGFUSE_ARGS
+            $LANGFUSE_ARGS \
+            $ARCHIVE_ARGS
 
       - name: Smoke-eval the canary before cutover
         id: canary_gate

@@ -29,6 +29,7 @@ from app.graph.nodes import (
     verify_grounding_node,
 )
 from app.graph.state import RoutingDestination, WorkflowState
+from app.services.archive_observer import observed_node
 
 logger = logging.getLogger("ibola.graph")
 
@@ -75,14 +76,20 @@ def create_rag_workflow():
     graph = StateGraph(WorkflowState)
 
     # --- Add nodes ---
-    graph.add_node("guardrail", guardrail_node)
-    graph.add_node("condense_query", condense_query_node)
-    graph.add_node("retrieve", retrieve_node)
-    graph.add_node("grade_documents", grade_documents_node)
-    graph.add_node("rewrite_query", rewrite_query_node)
-    graph.add_node("generate", generate_node)
-    graph.add_node("verify_grounding", verify_grounding_node)
-    graph.add_node("out_of_scope", out_of_scope_node)
+    graph.add_node("guardrail", observed_node("guardrail", guardrail_node))
+    graph.add_node(
+        "condense_query", observed_node("condense_query", condense_query_node)
+    )
+    graph.add_node("retrieve", observed_node("retrieve", retrieve_node))
+    graph.add_node(
+        "grade_documents", observed_node("grade_documents", grade_documents_node)
+    )
+    graph.add_node("rewrite_query", observed_node("rewrite_query", rewrite_query_node))
+    graph.add_node("generate", observed_node("generate", generate_node))
+    graph.add_node(
+        "verify_grounding", observed_node("verify_grounding", verify_grounding_node)
+    )
+    graph.add_node("out_of_scope", observed_node("out_of_scope", out_of_scope_node))
 
     # --- Entry point ---
     graph.set_entry_point("guardrail")

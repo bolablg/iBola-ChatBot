@@ -71,9 +71,9 @@ class ArchiveRecordError(ValueError):
     """A bounded reason code, never a copy of rejected content."""
 
 
-def redact_text(value: str) -> tuple[str, int]:
+def redact_text(value: str, *, max_length=50_000) -> tuple[str, int]:
     """Minimize known credentials/contact data; this is not perfect anonymization."""
-    if type(value) is not str or len(value) > 50_000:
+    if type(value) is not str or len(value) > max_length:
         raise ArchiveRecordError("invalid_text")
     count = 0
     for pattern in _REDACTIONS:

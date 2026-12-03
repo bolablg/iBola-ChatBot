@@ -19,6 +19,7 @@ from app.services.cache_service import cache_service
 from app.services.google_chat_alert import google_chat_alert
 from app.services.logging_service import get_logger, logging_service
 from app.services.rate_limiting import rate_limiter
+from app.services.session_archive import ArchiveUnavailable, cache_has_complete_snapshot
 
 # Initialize logging service
 app_logger = get_logger("main")
@@ -150,6 +151,16 @@ def get_agentic_service():
 
 
 # Global exception handler
+@app.exception_handler(ArchiveUnavailable)
+async def archive_unavailable_handler(request: Request, exc: ArchiveUnavailable):
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": "Chat storage is temporarily unavailable. Please try again shortly."
+        },
+    )
+
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     """Global exception handler for all endpoints."""
@@ -485,6 +496,12 @@ async def _chat(payload: ChatInput, request: Request, capture):
             cached_response = await cache_service.get_cached_response(
                 user_input, "chat", user_language, context=cache_context
             )
+        if (
+            cached_response
+            and getattr(capture, "requires_snapshot", False)
+            and not cache_has_complete_snapshot(cached_response)
+        ):
+            cached_response = None
 
         if cached_response:
             logger.info(
@@ -499,6 +516,7 @@ async def _chat(payload: ChatInput, request: Request, capture):
             cached_response["trace_id"] = None
             record_chat_turn(session_id, user_input, cached_response)
             await capture.complete(cached_response)
+            cached_response.pop("_archive_snapshot", None)
             return cached_response
 
         # Collect request information for logging
@@ -510,6 +528,8 @@ async def _chat(payload: ChatInput, request: Request, capture):
             "referrer": request.headers.get("referer", "unknown"),
             "accept_language": request.headers.get("accept-language", "unknown"),
         }
+        if getattr(capture, "requires_snapshot", False):
+            request_info["archive_observer"] = capture.capture
 
         # Run the agentic LangGraph pipeline in a thread (the workflow is sync)
         import asyncio
@@ -567,6 +587,8 @@ async def _chat(payload: ChatInput, request: Request, capture):
             "provenance": result.get("provenance", {}),
             "trace_id": result.get("trace_id"),
         }
+        if "_archive_snapshot" in result:
+            response_for_frontend["_archive_snapshot"] = result["_archive_snapshot"]
 
         if not no_notifications:
             await cache_service.set_cached_response(
@@ -580,8 +602,11 @@ async def _chat(payload: ChatInput, request: Request, capture):
 
         record_chat_turn(session_id, user_input, result)
         await capture.complete(response_for_frontend)
+        response_for_frontend.pop("_archive_snapshot", None)
         return response_for_frontend
 
+    except ArchiveUnavailable:
+        raise
     except ValueError as ve:
         # Handle validation errors
         logger.warning(

@@ -1,5 +1,10 @@
 # Anonymous conversation archives for retrieval analysis
 
+This page describes the older minimized v1 record contract. Complete session
+capture uses v2 instead: see [complete session archives](COMPLETE_SESSION_ARCHIVES.md)
+for the single-session JSON, durable journal, owner download and analysis pipeline.
+The v1 application capture switch remains disabled.
+
 The owner wants private R2 archives for occasional analysis of visitor questions,
 final answers and retrieval behavior. Visitors do not log in or recover earlier
 conversations from R2. This feature does not migrate the chatbot's serving

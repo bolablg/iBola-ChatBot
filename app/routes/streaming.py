@@ -22,6 +22,7 @@ from app.history_store import get_history, record_chat_turn
 from app.services.archive_capture import capture_request
 from app.services.cache_service import cache_service
 from app.services.logging_service import logging_service
+from app.services.session_archive import cache_has_complete_snapshot
 
 logger = logging.getLogger("ibola.streaming")
 
@@ -93,6 +94,8 @@ async def ask_agentic(payload: AskInput, request: Request):
         response = await _ask_agentic(payload, request, capture)
         if not isinstance(response, StreamingResponse):
             await capture.complete(response)
+            if not getattr(capture, "requires_snapshot", False) or capture.owner:
+                response.pop("_archive_snapshot", None)
             if response.get("cached") is not True:
                 response.pop("_retryable", None)
         return response
@@ -122,6 +125,12 @@ async def _ask_agentic(payload: AskInput, request: Request, capture):
         cached = await cache_service.get_cached_response(
             user_input, "agentic", user_language, context=cache_context
         )
+    if (
+        cached
+        and getattr(capture, "requires_snapshot", False)
+        and not cache_has_complete_snapshot(cached)
+    ):
+        cached = None
     if cached and not payload.stream:
         cached["cached"] = True
         cached["session_id"] = session_id
@@ -140,6 +149,8 @@ async def _ask_agentic(payload: AskInput, request: Request, capture):
         "referrer": request.headers.get("referer", "unknown"),
         "accept_language": request.headers.get("accept-language", "unknown"),
     }
+    if getattr(capture, "requires_snapshot", False):
+        request_info["archive_observer"] = capture.capture
 
     if payload.stream:
         response = StreamingResponse(
@@ -234,9 +245,27 @@ async def _stream_agentic(
         ):
             yield event
         completed = True
+    except Exception as exc:
+        from app.services.session_archive import ArchiveUnavailable
+
+        if not isinstance(exc, ArchiveUnavailable):
+            raise
+        yield _sse_event(
+            {
+                "status": "error",
+                "retryable": True,
+                "message": "Chat storage is temporarily unavailable. Please try again shortly.",
+            },
+            "error",
+        )
     finally:
         if capture is not None:
-            await capture.finish_stream(completed)
+            try:
+                await capture.finish_stream(completed)
+            except Exception:
+                if not getattr(capture, "requires_snapshot", False):
+                    raise
+                logger.error("archive_stream_finalization_pending")
 
 
 async def _stream_agentic_content(
@@ -275,6 +304,8 @@ async def _stream_agentic_content(
     if capture is not None:
         capture.final_result = result
         capture.observe(result)
+        if hasattr(capture, "persist_result"):
+            await capture.persist_result(result)
 
     for step in result.get("reasoning_steps", []):
         if hasattr(step, "node"):
@@ -344,4 +375,5 @@ async def ask_simple(payload: AskInput, request: Request):
         )
         result["agent_type"] = "simple_rag"
         await capture.complete(result)
+        result.pop("_archive_snapshot", None)
         return result

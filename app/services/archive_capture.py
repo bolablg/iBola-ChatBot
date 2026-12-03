@@ -7,6 +7,7 @@ import base64
 import hashlib
 import hmac
 import logging
+import os
 import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -159,6 +160,9 @@ class CaptureCleanupMiddleware:
             await self.app(scope, receive, send)
         finally:
             if scope.get("type") == "http":
+                session_capture = scope.pop("ibola.complete_session_archive", None)
+                if session_capture is not None:
+                    await session_capture.finish_stream(completed=False)
                 capture = scope.pop(_SCOPE_KEY, None)
                 if capture is not None:
                     await capture.finish_stream(completed=False)
@@ -197,6 +201,16 @@ def _sources():
 
 @asynccontextmanager
 async def capture_request(request, session_id, question, endpoint):
+    # The explicit v2 activation switch precedes legacy opt-outs. Public tracing
+    # and notification headers cannot disable complete production archiving.
+    if os.environ.get("ARCHIVE_SESSION_ENABLED", "").casefold() in {"true", "1"}:
+        from app.services.session_archive import capture_session
+
+        async with capture_session(
+            request, session_id, question, endpoint, get_archive_settings()
+        ) as scope:
+            yield scope
+        return
     headers = request.headers
     if any(
         headers.get(name, "").strip() == "1"
