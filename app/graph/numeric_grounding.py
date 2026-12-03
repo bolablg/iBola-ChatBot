@@ -21,7 +21,10 @@ from app.graph.prompts import UPPER_BOUND_CLARIFICATION_TEMPLATES
 
 logger = logging.getLogger("ibola.graph")
 
-_PERCENTAGE = re.compile(r"(?<![\w.,+-])(?P<value>\d+(?:[.,]\d+)?)\s*%")
+_PERCENT_UNIT = r"(?:%|per\s*cent\b(?!\s+points?\b))"
+_PERCENTAGE = re.compile(
+    rf"(?<![\w.,+-])(?P<value>\d+(?:[.,]\d+)?)\s*{_PERCENT_UNIT}", re.I
+)
 _UPPER_PREFIX = re.compile(r"\b(?:up to|at most|no more than|upper bound of)\s*$")
 _UPPER_SUFFIX = re.compile(r"^\s*(?:of\s+(?:[\w'-]+\s+){1,4})?(?:maximum|at most)\b")
 _MARKDOWN_EMPHASIS = re.compile(r"[*_\x60]")
@@ -30,7 +33,7 @@ _APPROXIMATE_PREFIX = re.compile(
 )
 _OTHER_PRECISION_PREFIX = re.compile(
     r"(?:\b(?:at least|more than|less than|over|under|exactly|precisely)|[<>=≤≥]|"
-    r"\d+(?:[.,]\d+)?\s*%?\s*(?:to|and|[-\u2013\u2014]))\s*$"
+    rf"\d+(?:[.,]\d+)?\s*{_PERCENT_UNIT}?\s*(?:to|and|[-\u2013\u2014]))\s*$"
 )
 _OTHER_PRECISION_SUFFIX = re.compile(
     r"^\s*(?:(?:exactly|precisely|or more|or less)\b|(?:to|[-\u2013\u2014])\s*\d)"

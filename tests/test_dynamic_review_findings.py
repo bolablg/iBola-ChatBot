@@ -15,7 +15,7 @@ from app.graph.answer_context import (
 )
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import ClaimAssessment, GeneratedAnswer
+from app.graph.state import ClaimAssessment, CriticReport, GeneratedAnswer
 from app.services.evidence_policy import (
     confirmed_use_conflicts,
     constraint_failures,
@@ -51,6 +51,7 @@ def test_rejected_clauses_cannot_borrow_same_line_proof_for_another_subject(
         patch("app.graph.answer_context.policy_data", return_value=policy),
         patch("app.services.evidence_policy.policy_data", return_value=policy),
     ):
+        assert not constraint_failures(good, docs)
         failures = constraint_failures(good + " " + bad, docs)
         findings = json.loads(
             violation_context(failures, docs, answer=good + " " + bad)
@@ -358,6 +359,12 @@ def test_locally_named_references_do_not_erase_genuine_long_followups(arbitrary_
         ("", True),
         (" with no {subject} usage at all", True),
         (" with no {subject} use", True),
+        (" with no prior use", True),
+        (", with no prior use", True),
+        (", with no {subject} architecture delivery documented", True),
+        (", with no Different Tool architecture delivery documented", False),
+        (" with no prior use by a colleague", False),
+        (" with no prior use in production", False),
         (" with no Different Tool usage at all", False),
         (" with no {subject} usage after 2031", False),
         (" with no {subject} usage in one project", False),
@@ -561,3 +568,93 @@ def test_request_scope_handoff_keeps_rejected_clause_and_its_subject_bound_proof
             "supporting_text": [{"evidence_ref": 1, "text": text}],
         }
     ]
+
+
+@pytest.mark.parametrize(
+    "limit",
+    [
+        "There is insufficient evidence of budget ownership.",
+        "The record confirms the lack of evidence for department budget authority.",
+        "The source lacks direct evidence of approval authority.",
+        "Supported by evidence 1 and 4 confirming the limits on department budget authority and investment amount.",
+        "Evidence explicitly disclaims establishment of approval authority.",
+        "The records describe the lack of direct evidence for planning horizon and investment amount.",
+    ],
+)
+def test_budget_evidence_limit_in_review_preserves_separate_positive_claims(limit):
+    docs = [Document(page_content="The team reduced cloud costs.")]
+    claim = SimpleNamespace(
+        kind="profile_fact",
+        status="accurate",
+        claim="The team reduced cloud costs.",
+        explanation=limit,
+    )
+    assert not review_claim_findings(
+        SimpleNamespace(claims=[claim]), docs, "Who held the budget?"
+    )
+    claim.explanation += " He held department budget authority."
+    findings = review_claim_findings(
+        SimpleNamespace(claims=[claim]), docs, "Who held the budget?"
+    )
+    assert [f["id"] for f in findings] == ["budget_authority_requires_direct_evidence"]
+
+
+@pytest.mark.parametrize("consistent", [True, False])
+def test_reviewers_unsupported_explanation_requires_independent_reassessment(
+    arbitrary_policy, consistent
+):
+    body = "Bolaji used Tool Birch."
+    data = critic_report().model_dump()
+    data["claims"][0].update(claim=body, explanation="No Tool Cedar experience.")
+    first = CriticReport(**data)
+    llm = Mock()
+    invoke = llm.with_structured_output.return_value.invoke
+    invoke.side_effect = [first, critic_report() if consistent else first]
+    with patch("app.graph.nodes._get_llm", return_value=llm):
+        result = verify_grounding_node(
+            {
+                "query": "What about Tool Cedar?",
+                "answer": body,
+                "agent_type": "professional",
+                "context_documents": [Document(page_content="Bolaji used Tool Birch.")],
+            }
+        )
+    assert invoke.call_count == 2
+    assert result["grounding_checked"] is consistent
+    second = invoke.call_args_list[1].args[0][-1].content
+    assert "critic_claim_assessment" in second and body in second
+    assert "Scripted delivery scope" in second
+
+
+def test_reassessment_leaves_one_real_sdk_call_for_independent_remainder_approval(
+    arbitrary_policy,
+):
+    from tests.review_fixtures import structured_sdk_response
+    from tests.test_answer_delivery_headroom import fake_llm
+
+    supported = "Bolaji used Tool Birch."
+    unsupported = "Bolaji founded ExampleCo."
+    first = critic_report().model_dump()
+    first["claims"][0].update(claim=supported, explanation="No Tool Cedar experience.")
+    second = critic_report(is_grounded=False).model_dump()
+    second["claims"][0]["claim"] = unsupported
+    second["claims"].append(
+        dict(second["claims"][0], claim=supported, status="accurate", evidence_refs=[1])
+    )
+    llm, generate = fake_llm(
+        [
+            structured_sdk_response(value)
+            for value in (first, second, critic_report().model_dump())
+        ]
+    )
+    with patch("app.graph.nodes._get_llm", return_value=llm):
+        result = verify_grounding_node(
+            {
+                "query": "What tools did he use?",
+                "answer": unsupported + " " + supported,
+                "context_documents": [Document(page_content=supported)],
+                "agent_type": "professional",
+            }
+        )
+    assert generate.call_count == 3
+    assert result["grounding_checked"] and result["answer"] == supported

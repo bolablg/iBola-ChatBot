@@ -374,7 +374,12 @@ class _StructuredOutput:
                 # actual JSON text with the strict local model, regardless of
                 # whether the SDK also supplies a parsed object.
                 if is_critic:
-                    return CriticReport.model_validate_json(response.text)
+                    decode = getattr(
+                        self._schema,
+                        "decode_provider_json",
+                        CriticReport.model_validate_json,
+                    )
+                    return decode(response.text)
 
                 # The Google GenAI SDK parses structured responses into the
                 # requested Pydantic model when it can. Prefer that result so
@@ -1233,6 +1238,8 @@ def generate_node(state: dict) -> dict:
     # near-duplicate filter (five tight chunks beat fifty loose ones; dupes
     # waste tokens and invite hallucinated merges).
     from app.services.evidence_policy import (
+        article_reference_documents,
+        capability_summary_draft,
         prepare_evidence,
         supplement_facets,
         user_answer_scope,
@@ -1240,9 +1247,9 @@ def generate_node(state: dict) -> dict:
 
     scope = user_answer_scope(state)
     try:
-        graded_docs = supplement_facets(
-            _get_hybrid_search(), scope, graded_docs, protected_only=True
-        )
+        search = _get_hybrid_search()
+        graded_docs = supplement_facets(search, scope, graded_docs, protected_only=True)
+        graded_docs = article_reference_documents(search, graded_docs, scope)
     except Exception as exc:
         logger.warning("Generation facet lookup unavailable: %s", exc)
     context_docs = _select_context_docs(
@@ -1307,7 +1314,10 @@ def generate_node(state: dict) -> dict:
         return result
 
     from app.services.experience_status import experience_status_answer
-    from app.services.service_inventory import inventory_followup
+    from app.services.service_inventory import (
+        inventory_followup,
+        scoped_inventory_draft,
+    )
 
     followup = inventory_followup(state, context_docs, reply_language)
     status_answer = experience_status_answer(state, context_docs, reply_language)
@@ -1327,16 +1337,31 @@ def generate_node(state: dict) -> dict:
                 detail="retrieved inventory minus prior listed labels",
             )
         )
+    inventory_draft = (
+        scoped_inventory_draft(original, context_docs)
+        if followup is None and status_answer is None
+        else None
+    )
+    if inventory_draft is not None:
+        steps.append(
+            ReasoningStep(
+                node="generate",
+                action="retrieved_inventory_draft",
+                detail="scoped rows and owner-confirmed use status",
+            )
+        )
     unknown_details = ()
     try:
+        source_draft = (
+            status_answer
+            or followup
+            or inventory_draft
+            or capability_summary_draft(context_docs, original)
+        )
         result = (
-            GeneratedAnswer(answer=status_answer, confidence=0.9)
-            if status_answer is not None
-            else (
-                GeneratedAnswer(answer=followup, confidence=0.9)
-                if followup is not None
-                else _call_generate()
-            )
+            GeneratedAnswer(answer=source_draft, confidence=0.9)
+            if source_draft is not None
+            else _call_generate()
         )
         answer = _sanitize_answer(result.answer)
         confidence = result.confidence
@@ -1556,10 +1581,14 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
     from app.graph.answer_agents import (
         KnowledgeBaseCritic,
         ResponseReviser,
+        approved_policy_limits,
         collect_rendered_limits,
         render_unknown_details,
+        restore_policy_limits,
+        supported_remainder,
     )
     from app.graph.numeric_grounding import preserve_percentage_qualifiers
+    from app.graph.prompts import answer_echoes_prompt
     from app.services.evidence_policy import (
         constraint_failures,
         preserve_project_identity,
@@ -1573,6 +1602,12 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
     language = "English"
     steps = list(state.get("reasoning_steps", []))
     problems = []
+
+    def revision_failures(candidate):
+        failures = constraint_failures(candidate, docs, question)
+        if answer_echoes_prompt(candidate):
+            failures.append("instruction_wording_requires_paraphrase")
+        return failures
 
     def withheld(action="withheld", stage="critic", category=""):
         detail = "answer withheld" + (": " + category if category else "")
@@ -1595,7 +1630,7 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
             context,
             len(docs),
         )
-        violations = constraint_failures(answer, docs, question)
+        violations = revision_failures(answer)
         constraints = violation_context(violations, docs, answer=answer, query=question)
         model_question = question_context(state, docs, original_findings=constraints)
         report = critic.review(
@@ -1606,6 +1641,40 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
             rendered_limits=rendered_limits,
         )
         assessment_findings = review_claim_findings(report, docs, question)
+        if (
+            assessment_findings
+            and not violations
+            and critic.approves(report)
+            and (_grounding_provider_calls.get() or 0) >= 1
+            and not review_claim_findings(
+                report, docs, question, include_explanations=False
+            )
+        ):
+            # The contradiction was introduced by the reviewer, not by the
+            # assessed claims. Reassess the exact draft with its full checklist.
+            report = critic.review(
+                question=model_question,
+                answer=answer,
+                original_answer=answer,
+                requirements=tuple(
+                    row.requirement.strip() for row in report.question_coverage
+                ),
+                constraints=json.dumps(assessment_findings, ensure_ascii=False),
+                rendered_limits=rendered_limits,
+            )
+            steps.append(
+                ReasoningStep(
+                    node="critic",
+                    action="reassessed",
+                    detail="review explanation checked against the original evidence",
+                )
+            )
+            assessment_findings = review_claim_findings(report, docs, question)
+            if assessment_findings:
+                problems = [
+                    "critic_claim:" + finding["id"] for finding in assessment_findings
+                ]
+                return withheld()
         if critic.approves(report) and not violations and not assessment_findings:
             steps.append(
                 ReasoningStep(
@@ -1658,34 +1727,46 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
         steps.append(
             ReasoningStep(node="critic", action="rejected", detail="revision required")
         )
-        # Reserve enough room for both editing and independent final approval.
-        # Transport and parse retries have already spent this same counter.
-        if (_grounding_provider_calls.get() or 0) < 2:
-            return withheld()
         required_aspects = tuple(
             row.requirement.strip() for row in report.question_coverage
         )
-        revision = ResponseReviser(_get_llm(temperature=0.0), context).revise(
-            question=model_question,
-            answer=answer,
-            report=report,
-            constraints=constraints,
-            language=language,
-            rendered_limits=rendered_limits,
-        )
+        remainder = None if rendered_limits else supported_remainder(answer, report)
+        if remainder and "non_use_requires_explicit_negative_evidence" in violations:
+            # An account of other tools cannot resolve whether a named tool was used.
+            # Let the editor supply the requested evidence limit in that case.
+            remainder = None
+        if remainder and not revision_failures(remainder):
+            if (_grounding_provider_calls.get() or 0) < 1:
+                return withheld()
+            revision = GeneratedAnswer(answer=remainder)
+        else:
+            if (_grounding_provider_calls.get() or 0) < 2:
+                return withheld()
+            revision = ResponseReviser(_get_llm(temperature=0.0), context).revise(
+                question=model_question,
+                answer=answer,
+                report=report,
+                constraints=constraints,
+                language=language,
+                rendered_limits=rendered_limits,
+            )
         revised = _sanitize_answer(revision.answer)
-        if not revised and not revision.unknown_details:
-            return withheld(stage="reviser")
         revised, _ = preserve_percentage_qualifiers(revised, docs, language)
         revised, _ = preserve_project_identity(revised, docs, question, language)
         revised, revised_limits = render_unknown_details(
             revised, revision.unknown_details, language
         )
+        approved_limits = approved_policy_limits(report, rendered_limits)
+        if not revised and not approved_limits:
+            return withheld(stage="reviser")
         policy_limits: list[str] = []
         revised, _ = preserve_requested_evidence(
             revised, docs, question, language, limit_sentences=policy_limits
         )
-        final_failures = constraint_failures(revised, docs, question)
+        revised = restore_policy_limits(revised, approved_limits, revised_limits)
+        policy_limits = [sentence for sentence in policy_limits if sentence in revised]
+        policy_limits.extend(limit.sentence for limit in approved_limits)
+        final_failures = revision_failures(revised)
         steps.append(
             ReasoningStep(
                 node="reviser",

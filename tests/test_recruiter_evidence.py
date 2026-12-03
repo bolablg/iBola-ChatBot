@@ -738,6 +738,14 @@ def test_qualified_relative_details_keep_their_scope_without_hiding_new_assertio
     [
         "The planning horizon is unknown, he held budget approval authority.",
         "He was accountable for the operating budget.",
+        "These results evidence his approval authority.",
+        "The project evidences budget ownership.",
+        "There is evidence of budget authority.",
+        "Evidence 3 shows he had approval authority.",
+        "Supported by evidence 1 confirming budget ownership.",
+        "Evidence 4 confirms the limits on planning horizon and confirms department budget ownership.",
+        "Evidence 5 describes the limits on his department budget authority as five million dollars.",
+        "Evidence 7 discusses the limits, but he owned the department budget.",
     ],
 )
 def test_reviewed_budget_responsibility_forms_require_evidence(answer):

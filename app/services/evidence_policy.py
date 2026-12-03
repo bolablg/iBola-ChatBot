@@ -25,6 +25,20 @@ def policy_data() -> dict:
     return _parse_policy(POLICY_PATH.read_text(encoding="utf-8"))
 
 
+def is_policy_rule_label(label):
+    """Recognize exact internal rule identifiers, including their space-separated spelling."""
+    identifier = "_".join(label.casefold().replace("-", " ").split())
+    if "_" not in identifier:
+        return False
+    return any(
+        row.get("id") == identifier
+        for group in policy_data().values()
+        if isinstance(group, list)
+        for row in group
+        if isinstance(row, dict)
+    )
+
+
 def policy_revision() -> str:
     return hashlib.sha256(POLICY_PATH.read_bytes()).hexdigest()
 
@@ -60,7 +74,7 @@ def prepare_evidence(documents: List[Document], query: str = "") -> List[Documen
             and not (kind == "interpretation" and mapping_requested)
             and not re.search(
                 (
-                    r"(?i)\b(?:narrative|positioning|philosophy|philosophie"
+                    r"(?i)\b(?:narrative|positioning|philosophy"
                     + (
                         r"|transferable|equivalent|equivalence"
                         if kind == "interpretation"
@@ -337,11 +351,10 @@ def documentation_limits(answer: str, targets: List[str]) -> List[str]:
     ]
 
 
-def confirmed_non_use(documents):
-    """Explicit owner statements, never absence inferred from an inventory."""
-    subjects = set()
+def confirmed_non_use_matches(documents):
+    """Yield the rule, evidence reference and original match for each confirmation."""
     for rule in policy_data().get("experience_confirmations", []):
-        for doc in documents:
+        for ref, doc in enumerate(documents, 1):
             if Path(doc.metadata.get("source", "")).name == rule[
                 "source"
             ] and doc.metadata.get("evidence_type") not in {
@@ -349,20 +362,46 @@ def confirmed_non_use(documents):
                 "summary",
                 "pending_confirmation",
             }:
-                subjects.update(
-                    m.group("subject")
-                    for m in re.finditer(rule["negative_pattern"], doc.page_content)
-                )
-    return subjects
+                for match in re.finditer(rule["negative_pattern"], doc.page_content):
+                    if not re.match(r"\s*\?", match.string[match.end() :]):
+                        yield rule, ref, match
+
+
+def confirmed_non_use(documents):
+    """Explicit owner statements, never absence inferred from an inventory."""
+    return {
+        match.group("subject") for _, _, match in confirmed_non_use_matches(documents)
+    }
+
+
+def requested_non_use_statements(documents, query):
+    """Select complete, directly asserted sentences for explicitly requested tools."""
+    seen = set()
+    for rule, ref, match in confirmed_non_use_matches(documents):
+        subject = match.group("subject")
+        key = subject.casefold()
+        if key in seen or not re.search(
+            rf"(?<!\w){re.escape(subject)}(?!\w)", query, re.I
+        ):
+            continue
+        text = match.string
+        if not re.search(r"(?:^|[.!?\n])[^\S\n]*$", text[: match.start()]):
+            continue
+        if not re.match(r"(?:\.(?=\s|$)|\s*$)", text[match.end() :]):
+            continue
+        if len(match.group()) <= 800:
+            seen.add(key)
+            yield rule, ref, subject, match.group()
 
 
 def _nominal_absence_pattern(subject):
     """One exact-tool nominal absence grammar shared by experience checks."""
     tool = re.escape(subject)
+    modifier = r"(?:explicit|confirmed|owner[ -]confirmed)"
     return (
-        rf"(?:an?\s+)?(?:(?:explicit|confirmed|owner[ -]confirmed)\s+){{0,2}}"
+        rf"(?:an?\s+)?(?:{modifier}(?:(?:,\s*|\s+){modifier})?\s+)?"
         rf"(?:non[ -]use\s+of\s+{tool}|"
-        rf"(?:absence|lack)\s+(?:of\s+)?"
+        rf"(?:absence|lack)\s+(?:of\s+)?(?:any\s+)?"
         rf"(?:{tool}\s+experience|experience\s+(?:with|in)\s+{tool}))"
     )
 
@@ -370,7 +409,7 @@ def _nominal_absence_pattern(subject):
 def experience_resolution_failures(answer, documents, subjects):
     """Require a confirmed absence when proven, otherwise an evidence limit."""
     confirmed = {s.casefold() for s in confirmed_non_use(documents)}
-    comparison = _normalize_non_use_reference(answer, documents)
+    clauses = _claim_clauses(_fold(_normalize_non_use_reference(answer, documents)))
     missing = []
     for subject in subjects:
         if subject.casefold() not in confirmed:
@@ -384,9 +423,11 @@ def experience_resolution_failures(answer, documents, subjects):
             rf"(?:never|not)\s+(?:used|worked with)\s+{tool}"
         )
         nominal = re.compile(
-            r"(?i)\b(?:Bolaji|he)\s+(?:has|had)\s+"
+            r"(?i)(?:\b(?:Bolaji|he)\s+(?:has|had)|"
+            r"^\s*(?:the\s+)?(?:records?|sources?|documentation|evidence|knowledge base|KB)\s+confirms?)\s+"
             + _nominal_absence_pattern(subject)
-            + rf"(?:\s+with\s+no\s+{tool}\s+(?:use|usage)(?:\s+at\s+all)?)?\s*$"
+            + rf"(?:,?\s+with\s+no\s+(?:prior\s+use|{tool}\s+(?:(?:use|usage)(?:\s+at\s+all)?|"
+            rf"(?:architecture\s+)?delivery\s+documented)))?\s*$"
         )
         if not any(
             not _UNCERTAIN.search(clause)
@@ -400,9 +441,7 @@ def experience_resolution_failures(answer, documents, subjects):
                     )
                 )
             )
-            for clause in _claim_clauses(
-                _fold(_normalize_non_use_reference(answer, documents))
-            )
+            for clause in clauses
         ):
             missing.append(subject)
     return missing
@@ -424,7 +463,7 @@ def confirmed_use_conflicts(answer, documents):
             clauses = [
                 part
                 for clause in _claim_clauses(check_text)
-                for part in re.split(r"(?i)\b(?:while|whereas|tandis que)\b", clause)
+                for part in re.split(r"(?i)\b(?:while|whereas)\b", clause)
             ]
             for clause in clauses:
                 for match in re.finditer(pattern, clause):
@@ -618,6 +657,56 @@ def bound_record_limits(answer: str, language: str):
     )
 
 
+def _qualify_comparison_nonuse(answer, documents, query):
+    """Replace a standalone production non-use inference with an explicit retrieved comparison."""
+    if len(documents) != 1:
+        return answer
+    doc = documents[0]
+    if Path(
+        doc.metadata.get("source", "")
+    ).name != "05_skills_and_tools.txt" or not doc.metadata.get(
+        "section_header", ""
+    ).startswith(
+        "TOOL CATEGORY COMPARISONS"
+    ):
+        return answer
+
+    def names(value):
+        return {
+            part.strip().casefold()
+            for part in re.split(
+                r",\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+", value, flags=re.I
+            )
+        }
+
+    def replace(match):
+        subjects = names(match["subjects"])
+        if not all(
+            term and re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", query, re.I)
+            for term in subjects
+        ):
+            return match.group()
+        quotes = {
+            row["proof"]
+            for row in re.finditer(
+                r"(?im)^- (?P<proof>[^.!?\n]+\. This comparison does not establish "
+                r"(?P<subjects>[\w+# /,-]+?) production use(?: or proficiency)?\.)(?=\s|$)",
+                doc.page_content,
+            )
+            if subjects <= names(row["subjects"])
+        }
+        if len(quotes) != 1:
+            return match.group()
+        return match["space"] + quotes.pop()
+
+    return re.sub(
+        r"(?i)(?P<space>^|(?<=[.!?])\s+)(?:Bolaji|he) has (?:not|never) (?:personally |directly )?used "
+        r"(?P<subjects>[\w+# /,-]{1,120}?) in production\.(?=\s|$)",
+        replace,
+        answer,
+    )
+
+
 def preserve_requested_evidence(
     answer: str,
     documents: List[Document],
@@ -637,6 +726,7 @@ def preserve_requested_evidence(
     if not answer.strip():
         return answer, []
     if documents:
+        answer = _qualify_comparison_nonuse(answer, documents, query)
         answer = bound_record_limits(answer, language)
     lang = "en"
 
@@ -1314,13 +1404,18 @@ def constraint_failures(
                     for m in matches
                 )
             elif rule.get("match_subject"):
-                # A negative statement about one tool cannot prove non-use of another.
+                # A terminal intensifier does not change the tool or the scope
+                # of a negative claim. Compare both sides on the same terms.
+                def non_use_statement(statement):
+                    plain = re.sub(r"\s+at\s+all\s*$", "", statement, flags=re.I)
+                    plain = re.sub(r"^has\s+(?=never\s)", "", plain, flags=re.I)
+                    return " ".join(plain.casefold().split())
+
+                supported_statements = {
+                    non_use_statement(match.group()) for match in support_matches
+                }
                 proven = all(
-                    any(
-                        set(re.findall(r"\w+", match.group().casefold()))
-                        <= set(re.findall(r"\w+", supported.casefold()))
-                        for supported in support
-                    )
+                    non_use_statement(match.group()) in supported_statements
                     for match in matches
                 )
             elif rule.get("subject_pattern") and rule.get("qualifier_pattern"):
@@ -1870,7 +1965,7 @@ def _request_scope_failures(answer, documents, query):
             part
             for clause in _claim_clauses(_fold(answer))
             for part in re.split(
-                r"(?i)\b(?:while|whereas|alongside|tandis que)\b|,?\s+which\s+(?:proves|confirms|demonstrates|indicates|means|implies|constitutes)\b",
+                r"(?i)\b(?:while|whereas|alongside)\b|,?\s+which\s+(?:proves|confirms|demonstrates|indicates|means|implies|constitutes)\b",
                 clause,
             )
         ]
@@ -2008,7 +2103,7 @@ def request_scope(state):
     original = state.get("original_query") or state.get("query", "")
     parts = [original, state.get("query", "")]
     if re.search(
-        r"(?i)\b(?:those|these|that|this|it|them|other|others|ces|ceux|celles|cela|ca|autres)\b",
+        r"(?i)\b(?:those|these|that|this|it|them|other|others)\b",
         original,
     ):
         recent = state.get("chat_history", [])[-1:]
@@ -2040,7 +2135,7 @@ def user_answer_scope(state):
         )
     references = list(
         re.finditer(
-            r"(?i)\b(?:those|these|that|this|it|them|other|others|ces|ceux|celles|cela|ca|autres)\b",
+            r"(?i)\b(?:those|these|that|this|it|them|other|others)\b",
             reference_text,
         )
     )
@@ -2092,7 +2187,7 @@ def user_answer_scope(state):
         r"(?i)^\s*(?:and)\b", original
     )
     reference_only = bool(
-        re.search(r"(?i)\b(?:article|repository|repo|link|URL|lien)\b", original)
+        re.search(r"(?i)\b(?:article|repository|repo|link|URL)\b", original)
         and re.search(
             r"(?i)\b(?:public|where|point|find|share|inspect)\b",
             _fold(original),
@@ -2112,6 +2207,80 @@ def user_answer_scope(state):
             if isinstance(turn, (list, tuple)) and turn and isinstance(turn[0], str):
                 parts.append(turn[0][:1200])
     return "\n".join(dict.fromkeys(filter(None, parts)))
+
+
+def _promote_publication(article, documents, method):
+    for index, doc in enumerate(documents):
+        if (
+            doc.metadata.get("source") == article.metadata.get("source")
+            and doc.metadata.get("chunk_id") == article.metadata.get("chunk_id")
+            and doc.page_content == article.page_content
+        ):
+            return [doc, *documents[:index], *documents[index + 1 :]]
+    article = copy.deepcopy(article)
+    article.metadata.update(
+        retrieval_method=method, retrieval_rank=1, retrieval_score=1.0
+    )
+    return [article, *documents]
+
+
+def article_reference_documents(search, documents, query):
+    """Retrieve bibliography records by publication date or exact article title."""
+    if not re.search(
+        r"(?i)\b(?:articles?|publications?|publish(?:ed|ing)?|papers?|write-up|link|repository)\b",
+        query,
+    ):
+        return documents
+    corpus = getattr(search, "documents", None)
+    if not isinstance(corpus, list):
+        return documents
+    source_types = policy_data()["source_types"]
+    published = [
+        doc
+        for doc in corpus
+        if doc.metadata.get("section_header") in {"Articles", "Publications"}
+        and source_types.get(Path(doc.metadata.get("source", "")).name) == "published"
+    ]
+    years = set(re.findall(r"\b(?:19|20)\d{2}\b", query))
+    if len(years) == 1 and re.search(
+        r"(?i)\b(?:publish(?:ed|ing)?|publications?|articles?|papers?)\b", query
+    ):
+        year = years.pop()
+        dated = re.compile(
+            rf"^- [^\n]*? · (?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* )?{year}(?: · |$)",
+            re.I | re.M,
+        )
+        matches = [doc for doc in published if dated.search(doc.page_content)]
+        if matches:
+            for doc in reversed(matches):
+                documents = _promote_publication(doc, documents, "publication_date")
+            return documents
+
+    def title_key(title):
+        title = re.sub(r"\s*:\s+|\s+-\s+", " ", title.casefold())
+        return tuple(title.replace(" & ", " and ").split())
+
+    titles = {
+        title_key(title)
+        for doc in documents
+        if Path(doc.metadata.get("source", "")).name == "09_blog_and_newsletter.txt"
+        for title in re.findall(r"(?m)^ARTICLE: ([^\n]+)$", doc.page_content)
+    }
+    if not titles:
+        return documents
+    candidates = {}
+    for doc in published:
+        if doc.metadata.get("section_header") != "Articles":
+            continue
+        for title, url in re.findall(
+            r"(?m)^- \[([^\]\n]+)\]\((https://[^()\s]+)\)", doc.page_content
+        ):
+            if title_key(title) in titles:
+                candidates.setdefault((title_key(title), url), doc)
+    if len(candidates) != 1:
+        return documents
+    article = next(iter(candidates.values()))
+    return _promote_publication(article, documents, "exact_article_title")
 
 
 def supplement_facets(
@@ -2219,6 +2388,28 @@ def retained_facet_indices(documents, query):
         ):
             result.add(i)
     return result
+
+
+def capability_summary_draft(documents, query):
+    """Format complete labels from the retrieved editorial summary for an unscoped skills request."""
+    facet_id = "professional_capability_summary"
+    if not any(doc.metadata.get("required_facet") == facet_id for doc in documents):
+        return None
+    rule = next(rule for rule in policy_data()["facets"] if rule["id"] == facet_id)
+    rows = {
+        match.groups()
+        for index in retained_facet_indices(documents, query)
+        if documents[index].metadata.get("required_facet") == facet_id
+        for match in re.finditer(rule["support_pattern"], documents[index].page_content)
+    }
+    if len(rows) != 1:
+        return None
+    intro, values = rows.pop()
+    labels = [label.strip() for label in values.split(";")]
+    labels[-1] = labels[-1].removeprefix("and ")
+    if not all(labels) or len(set(label.casefold() for label in labels)) != len(labels):
+        return None
+    return intro + ":\n" + "\n".join("- " + label for label in labels)
 
 
 def focused_case_context(documents, query):

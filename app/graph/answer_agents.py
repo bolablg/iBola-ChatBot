@@ -14,6 +14,7 @@ from string import Formatter
 from app.graph.prompts import (
     CRITIC_PROMPT,
     DOCUMENTATION_LIMIT_TEMPLATES,
+    FINAL_COVERAGE_SLOTS_DESCRIPTION,
     QUESTION_COVERAGE_INSTRUCTION,
     REGISTERED_RECORD_LIMIT_TEMPLATES,
     REVISER_PROMPT,
@@ -23,7 +24,9 @@ from app.graph.state import (
     MAX_CRITIC_ISSUES,
     CriticReport,
     GeneratedAnswer,
+    QuestionCoverage,
     RenderedLimit,
+    normalize_unknown_topic,
 )
 
 
@@ -89,6 +92,62 @@ def _assessment_claim(limit):
     )
 
 
+def approved_policy_limits(report, limits):
+    """Return server sentences with matching, previously validated claim and coverage verdicts."""
+    accepted = {
+        claim.unknown_ref
+        for claim in report.claims
+        if claim.kind == "evidence_limit" and claim.status == "accurate"
+    }
+    accepted.difference_update(
+        claim.unknown_ref
+        for claim in report.claims
+        if claim.kind == "evidence_limit" and claim.status != "accurate"
+    )
+    covered = {
+        row.unknown_ref
+        for row in report.question_coverage
+        if row.resolution == "explicit_unknown"
+    }
+    return [
+        limit
+        for i, limit in enumerate(limits, 1)
+        if not limit.topic and i in accepted & covered
+    ]
+
+
+def restore_policy_limits(answer, approved, generated_limits):
+    """Preserve checked server wording, collapsing exact subsets of its listed topics."""
+    if not approved:
+        return answer
+    active = collect_rendered_limits(answer, "en", generated_limits)
+    prefix, suffix = DOCUMENTATION_LIMIT_TEMPLATES["en"].split("{detail}")
+
+    def topics(sentence):
+        if not sentence.startswith(prefix) or not sentence.endswith(suffix):
+            return set()
+        detail = sentence[len(prefix) : len(sentence) - len(suffix)]
+        if not re.fullmatch(r"[\w ,'-]+", detail):
+            return set()
+        return set(re.split(r",\s*(?:and\s+)?|\s+and\s+", detail.casefold()))
+
+    for limit in approved:
+        names = topics(limit.sentence)
+        for item in active:
+            subset = topics(item.sentence)
+            if not item.topic and subset and subset < names:
+                answer = re.sub(
+                    r"(?:^|(?<=[.!?])\s+)" + re.escape(item.sentence) + r"(?=\s|$)",
+                    "",
+                    answer,
+                ).strip()
+        if not re.search(
+            r"(?:^|(?<=[.!?])\s+)" + re.escape(limit.sentence) + r"(?=\s|$)", answer
+        ):
+            answer = "\n\n".join(filter(None, (answer, limit.sentence)))
+    return answer
+
+
 def _binding_text(value):
     return unicodedata.normalize("NFC", " ".join(value.split())).casefold()
 
@@ -115,7 +174,7 @@ def _active_rendered_limits(answer, rendered_limits):
     return limits
 
 
-def _bound_critic_schema(limits):
+def _bound_critic_schema(limits, requirements=()):
     """Constrain identity copying, never the critic's independent verdict.
 
     Snapshot strings per review; neither another request nor a later revision
@@ -124,6 +183,9 @@ def _bound_critic_schema(limits):
     bindings = tuple(
         (_assessment_claim(limit), _coverage_identity(limit)) for limit in limits
     )
+
+    requirements = tuple(requirements)
+    slots = {f"r{i}": label for i, label in enumerate(requirements, 1)}
 
     class BoundCriticReport(CriticReport):
         @classmethod
@@ -148,7 +210,85 @@ def _bound_critic_schema(limits):
                         bound["properties"]["unknown_ref"]["enum"] = [ref]
                         branches.append(bound)
                 schema["$defs"][definition]["anyOf"] = branches
+            if slots:
+
+                def verdict(resolutions, refs):
+                    return {
+                        "type": "object",
+                        "properties": {
+                            "resolution": {"type": "string", "enum": resolutions},
+                            "unknown_ref": {"type": "integer", "enum": refs},
+                        },
+                        "required": ["resolution", "unknown_ref"],
+                        "additionalProperties": False,
+                    }
+
+                schema["$defs"]["CoverageVerdict"] = verdict(
+                    ["supported_answer", "missing"], [0]
+                )
+                properties = {}
+                for slot, label in slots.items():
+                    matching = [
+                        ref
+                        for ref, (_, identity) in enumerate(bindings, 1)
+                        if _binding_text(identity) == _binding_text(label)
+                    ]
+                    plain = {"$ref": "#/$defs/CoverageVerdict"}
+                    properties[slot] = (
+                        {"anyOf": [plain, verdict(["explicit_unknown"], matching)]}
+                        if matching
+                        else plain
+                    )
+                properties["additional"] = {
+                    "type": "array",
+                    "items": {"$ref": "#/$defs/QuestionCoverage"},
+                }
+                schema["properties"]["question_coverage"] = {
+                    "type": "object",
+                    "description": FINAL_COVERAGE_SLOTS_DESCRIPTION,
+                    "properties": properties,
+                    "required": list(properties),
+                    "additionalProperties": False,
+                }
             return schema
+
+        @classmethod
+        def decode_provider_json(cls, raw):
+            if not slots:
+                return CriticReport.model_validate_json(raw)
+            data = json.loads(raw)
+            coverage = data.get("question_coverage") if isinstance(data, dict) else None
+            if not isinstance(coverage, dict):
+                raise ValueError("Final review requires checklist slots")
+            if set(coverage) != {*slots, "additional"} or not isinstance(
+                coverage["additional"], list
+            ):
+                raise ValueError("Invalid final review checklist slots")
+            rows = []
+            for slot, label in slots.items():
+                verdict = coverage[slot]
+                if not isinstance(verdict, dict) or set(verdict) != {
+                    "resolution",
+                    "unknown_ref",
+                }:
+                    raise ValueError("Invalid final review checklist verdict")
+                rows.append({"requirement": label, **verdict})
+            required_rows = {
+                row["requirement"]: QuestionCoverage.model_validate(row) for row in rows
+            }
+            for extra in coverage["additional"]:
+                extra_row = QuestionCoverage.model_validate(extra)
+                # The provider sometimes repeats a slot in the optional list.
+                # Only an identical second verdict carries no additional information.
+                if required_rows.get(extra_row.requirement) != extra_row:
+                    rows.append(extra)
+            data["question_coverage"] = rows
+            report = CriticReport.model_validate(data)
+            if not set(requirements).issubset(
+                row.requirement.strip() for row in report.question_coverage
+            ):
+                raise ValueError("Final critic dropped a requested requirement")
+            return report
 
     return BoundCriticReport
 
@@ -172,7 +312,9 @@ class KnowledgeBaseCritic:
         rendered_limits=(),
     ):
         limits = _active_rendered_limits(answer, rendered_limits)
-        result = self._llm.with_structured_output(_bound_critic_schema(limits)).invoke(
+        result = self._llm.with_structured_output(
+            _bound_critic_schema(limits, requirements)
+        ).invoke(
             format_data_prompt(
                 CRITIC_PROMPT,
                 question=question,
@@ -237,8 +379,6 @@ class KnowledgeBaseCritic:
             raise ValueError("Critic referenced evidence outside this review")
         # Names are exact after surrounding-whitespace removal, case sensitive.
         labels = [row.requirement.strip() for row in result.question_coverage]
-        if not all(labels) or len(labels) != len(set(labels)):
-            raise ValueError("Invalid or duplicate question requirements")
         if not set(requirements).issubset(labels):
             raise ValueError("Final critic dropped a requested requirement")
         for claim in result.claims:
@@ -338,6 +478,44 @@ class KnowledgeBaseCritic:
         return material
 
 
+def supported_remainder(answer, report):
+    """Keep the reviewed sentence if it and one unsupported sentence are the entire draft."""
+    if not (
+        report.addresses_question
+        and report.is_complete
+        and report.preserves_supported_content
+        and len(report.claims) == 2
+        and all(
+            row.resolution == "supported_answer" for row in report.question_coverage
+        )
+    ):
+        return None
+    rejected = [
+        c
+        for c in report.claims
+        if c.kind == "profile_fact" and c.status == "unsupported"
+    ]
+    accurate = [
+        c
+        for c in report.claims
+        if c.kind == "profile_fact" and c.status == "accurate" and c.evidence_refs
+    ]
+    if len(accurate) != 1 or len(rejected) != 1:
+        return None
+    good, bad = accurate[0].claim, rejected[0].claim
+    # Only independent, verbatim sentences with no unassessed intervening text.
+    if good == bad or not all(
+        re.fullmatch(r"[^.!?\n]+[.]", text) for text in (good, bad)
+    ):
+        return None
+    if any(
+        re.fullmatch(re.escape(a) + r"\s+" + re.escape(b), answer)
+        for a, b in ((good, bad), (bad, good))
+    ):
+        return good
+    return None
+
+
 class ResponseReviser:
     """Edit a rejected draft; its output is never delivery authorization."""
 
@@ -355,14 +533,20 @@ class ResponseReviser:
             if not limit.topic
         }
         selectable = []
+        seen = set(policy_labels)
         for row in report.question_coverage:
             if row.resolution == "explicit_unknown":
                 if not 1 <= row.unknown_ref <= len(limits):
                     raise ValueError("Reviser received stale rendered-limit references")
                 if not limits[row.unknown_ref - 1].topic:
                     continue
-            if " ".join(row.requirement.split()).casefold() not in policy_labels:
-                selectable.append(row.requirement.strip())
+            try:
+                label = normalize_unknown_topic(row.requirement)
+            except ValueError:
+                continue
+            if label.casefold() not in seen:
+                selectable.append(label)
+                seen.add(label.casefold())
         requirements = tuple(selectable)
         result = self._model.invoke(
             format_data_prompt(

@@ -7,6 +7,32 @@ The commit includes the structured critic/reviser prerequisites because HEAD use
 the earlier combined verdict model. Historical ADR and project-suggestions drafts
 remain outside this change.
 
+## English grounding follow-up, v1.2.13
+
+The v1.2.12 canary passed. Its subsequent production smoke run exposed a false refusal in the recruiter follow-up about personal service operation. The chatbot retrieved a confirmed absence of experience and the model described it correctly. The deterministic verifier misread the phrasing and withheld the answer. [Production smoke run](https://github.com/bolablg/iBola-ChatBot/actions/runs/47021715792)
+
+A subsequent GitHub full eval also withheld two recruiter answers. The release adds exact, query-matched owner statements to the writer and reviewer context. For closed inventory questions, it copies complete, matching owner-confirmed rows and the retrieved non-use statement into a draft for the ordinary independent critic. It recognizes a redundant same-subject non-use clause and distinguishes a complete statement about missing budget evidence from an affirmative claim of authority. [Development eval on the preceding commit](https://github.com/bolablg/iBola-ChatBot/actions/runs/47028114717)
+
+The shared prompt now asks for the actor, action and scope of confirmed non-use. The checker recognizes both direct statements and statements attributed to retrieved records. It compares the supported and claimed predicates on the same text span and preserves qualifiers such as “in production.” The percentage guard also handles the English forms “percent” and “per cent,” so a source-backed approximation survives when the writer spells out the unit. The Gemini critic schema requires at least one claim and one coverage row, matching local validation. Regression tests cover unrelated tools, narrower evidence, percentage points and ranges. The policy no longer uses French query terms for these English paths.
+
+The editor only offers checklist topics that the answer schema can display. It retains the full checklist for independent review. When a two-sentence answer contains one unsupported sentence and one source-backed sentence, the editor can keep the exact supported sentence if it passes the local constraints. The critic must then approve the remaining answer against the original question and complete checklist. Drafts with internal instruction overlap enter the same revision loop before the final delivery filter.
+
+Article requests can retrieve a published bibliography entry by matching its complete title to a retrieved article record. The selected chunk retains its original source identity. If the bibliography lists conflicting destinations, the lookup abstains. The shared prompt separates an article title from its URL, and the visitor label schema rejects internal policy identifiers.
+
+Blank or duplicate critic checklist labels now fail structured validation early enough to use the existing bounded format retry. An invalid retry still withholds the answer.
+
+A further GitHub run withheld one management answer. A replay showed the distinction: the answer said the record did not establish department budget authority, but the critic summarized that as working without budget ownership. When the conflict occurs only in an otherwise approving reviewer’s explanation, a fresh assessment checks the exact answer against the original evidence and checklist within the three-call budget. Repeated conflicts still withhold the answer. The writer receives the source qualifier and the complete capability names. The editor must correct an unsupported non-use claim explicitly, so an answer cannot pass the sentence-removal shortcut by listing only other tools. [GitHub eval that exposed the review failure](https://github.com/bolablg/iBola-ChatBot/actions/runs/47036080580)
+
+Publication questions with a specific year also retrieve dated records from the published bibliography. A mention of the year in a title alone does not qualify a record.
+
+Final reviews receive one required verdict slot per item on the original checklist. Each verdict still comes from the independent critic. Additional topics and any active evidence limits undergo the same validation. An approved server-generated limit retains its original wording through revision and must pass the final check again. If the critic repeats a verdict in the additional topics, the validator counts an identical verdict once and rejects a contradictory one. When a draft says a person never used a tool and the selected comparison only documents shared concepts, the writer can quote that comparison and its explicit evidence limit. The critic then reviews the corrected answer.
+
+For broad skills questions, the writer can format the unique retrieved editorial capability list in its original order. Requests for a particular skill, an example or a comparison continue through general generation.
+
+A hosted evaluation exposed an additional false refusal. The budget verifier treated a reviewer citation such as “supported by evidence” as an assertion of budget authority. It now recognizes complete statements describing the limits of a record. A statement that assigns an amount, confirms authority or appends an affirmative claim still requires direct support. [Hosted budget regression](https://github.com/bolablg/iBola-ChatBot/actions/runs/47041713546)
+
+Full local CI passed with 2,371 Python tests and 50 archive tests. The independent review verified the corrected claim comparison. In the full Gemini run, 91 of 91 cases passed their factual checks and all 16 recruiter cases met their individual gates. Canonical fact accuracy was 100%. P95 answer latency was 6.299 seconds against the 8-second maximum. The run had 0 errors, 0 warnings and 0 judge errors. [Per-case results and baseline checksum](../eval/reports/english_grounding_v1_2_13.json)
+
 ## English-only candidate, December 2
 
 The router and query rewriter produce English search text. The writer and reviser answer in English, and the critic checks the language before approval. Welcome messages, off-topic replies, contact actions and fallbacks use fixed English copy. Existing clients can send the language preference field.

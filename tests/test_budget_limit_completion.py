@@ -60,7 +60,9 @@ def test_actual_draft_gets_all_three_documented_limits_before_verification():
 def test_exact_completed_answer_requires_independent_verification_within_budget(
     accepted,
 ):
-    expected, _ = preserve_requested_evidence(REPAIR, docs(), QUERY, "en")
+    shorter = "The retrieved evidence does not establish manager layers and direct-report counts."
+    original_boundary = "The retrieved evidence does not establish manager layers, direct-report counts and department budget authority."
+    expected = REPAIR.replace(" " + shorter, "") + "\n\n" + original_boundary
     llm = Mock()
     llm.with_structured_output.return_value.invoke.side_effect = review_sequence(
         [
