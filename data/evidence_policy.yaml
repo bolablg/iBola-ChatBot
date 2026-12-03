@@ -73,6 +73,8 @@ assertion_rules:
   local_negation: true
 - id: budget_authority_requires_direct_evidence
   description: A cost-reduction metric does not establish budget ownership or approval authority; each requires retrieved evidence of that responsibility.
+  # A complete statement about missing evidence has no affirmative authority claim.
+  negation_pattern: '(?ix)^\s*(?:(?:there\s+is|the\s+(?:record|source|evidence)\s+(?:shows|confirms|indicates))\s+(?:(?:a|the)\s+lack\s+of|insufficient|no)|(?:the\s+(?:record|source|evidence)\s+lacks))\s+(?:direct\s+)?evidence\s+(?:of|for)\s+(?:(?:his|personal|department|departmental|operating|investment|multi.year)\s+)*(?:budget\s+(?:ownership|authority|approval)|approval\s+authority)\s*$'
   answer_pattern: '(?i)(?:budget (?:authority|ownership|approval)|(?:department|operating|multi.year) budget|approval authority)'
   support_pattern: (?i)(?:owned|approved|held|was accountable for)\s+(?:\w+\s+){0,4}(?:department budget|operating
     budget|budget approval authority)

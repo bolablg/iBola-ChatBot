@@ -30,21 +30,21 @@ PROMPT_VERSIONS = {
     "condense": "1.4",
     "batch_grade": "2.4",
     "rewrite": "2.3",
-    "generate_professional": "3.51",
-    "generate_education": "3.27",
-    "generate_learning": "3.27",
-    "verify_grounding": "3.27",
-    "critic": "1.27",
-    "reviser": "1.22",
-    "structured_unknowns": "1.3",
+    "generate_professional": "3.52",
+    "generate_education": "3.28",
+    "generate_learning": "3.28",
+    "verify_grounding": "3.28",
+    "critic": "1.28",
+    "reviser": "1.23",
+    "structured_unknowns": "1.4",
     "answer_review_boundary": "1.8",
-    "profile_evidence_instruction": "1.11",
+    "profile_evidence_instruction": "1.12",
     "question_coverage": "1.3",
     "abstract_relation_examples": "1.2",
     "skills_answer_rule": "1.3",
     "skills_answer_examples": "1.2",
-    "repair_grounding": "2.22",
-    "public_reference_rule": "1.2",
+    "repair_grounding": "2.23",
+    "public_reference_rule": "1.3",
     "claim_scope_rule": "1.3",
     "upper_bound_clarification": "1.1",
     "skills_completeness_clarification": "1.0",
@@ -258,7 +258,9 @@ PUBLIC_REFERENCE_RULE = (
     "Use a complete URL only for the exact artifact the retrieved record "
     "identifies. Label its type: project page, article or repository. Never "
     "present a collection or project URL as an article/repository link or assert "
-    "hosting without explicit support. Record missing requested links as unknown."
+    "hosting without explicit support. Name documented articles. "
+    "Give a documented URL or say when only the URL is missing. "
+    "Use visitor wording for missing details and keep rule identifiers internal."
     "\n"
 )
 

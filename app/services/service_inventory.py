@@ -4,6 +4,11 @@ import re
 from pathlib import Path
 
 from app.graph.prompts import INVENTORY_FOLLOWUP_TEMPLATES
+from app.services.evidence_policy import (
+    confirmed_use_conflicts,
+    constraint_failures,
+    requested_non_use_statements,
+)
 
 _SOURCE = "21_production_service_inventory.txt"
 
@@ -44,6 +49,118 @@ def _provider(text):
     return "AWS" if aws else "GCP" if gcp else None
 
 
+def _confirmed_inventory(documents):
+    candidates = [
+        doc
+        for doc in documents
+        if Path(doc.metadata.get("source", "")).name == _SOURCE
+        and doc.metadata.get("section_header") == "PRODUCTION SERVICE INVENTORY"
+        and doc.metadata.get("evidence_type") == "candidate_confirmed"
+    ]
+    if not candidates or len({doc.page_content for doc in candidates}) != 1:
+        return None
+    document = candidates[0]
+    if next(i for i, candidate in enumerate(documents) if candidate is document) >= 10:
+        return None
+    return document
+
+
+def scoped_inventory_draft(question, documents):
+    """Quote complete inventory rows for a closed list plus a confirmed-use question."""
+    parts = [s.strip() for s in re.split(r"[?;]", question.rstrip(" ?.")) if s.strip()]
+    if len(parts) != 2 or not re.match(
+        r"(?i)^(?:which|what|list|name|identify)\b", parts[0]
+    ):
+        return None
+    enumeration, followup = parts
+    if not re.search(r"(?i)\bproduction\b", enumeration) or not re.search(
+        r"(?i)\b(?:services|technologies|tools)\b", enumeration
+    ):
+        return None
+    statements = list(requested_non_use_statements(documents, followup))
+    if len(statements) != 1:
+        return None
+    _, _, subject, absence = statements[0]
+    tool = re.escape(subject)
+    if not re.fullmatch(
+        rf"(?i)(?:in particular,?\s+)?(?:(?:is|was)\s+(?:his\s+)?{tool}\s+"
+        rf"(?:(?:architecture|production|delivery|use|experience|implementation)\s+){{1,3}}"
+        rf"(?:documented|confirmed)|(?:has|did)\s+(?:Bolaji|he)\s+"
+        rf"(?:(?:ever|personally)\s+)?(?:use|used|operate|operated)\s+{tool})",
+        followup,
+    ):
+        return None
+    inventory = _confirmed_inventory(documents)
+    if inventory is None or not _names(inventory, "Service inventory"):
+        return None
+    # Every word outside the enumeration grammar must select a retrieved heading.
+    grammar = set(
+        "which what list name identify the his has have did does bolaji he in production "
+        "services technologies tools and or personally directly designed operated used".split()
+    )
+    scopes = set()
+    for group in re.split(r"\b(?:and|or)\b|,", enumeration.casefold()):
+        words = set(re.findall(r"[\w/+.-]+", group))
+        scope = frozenset(words - grammar)
+        if scope:
+            scopes.add(scope)
+        elif words.intersection({"services", "tools", "technologies"}):
+            return None
+    if not scopes:
+        return None
+    rows, covered = [], set()
+    for row in re.finditer(r"^- ([^:\n]+): (.+)$", inventory.page_content, re.M):
+        label, body = row.groups()
+        heading = label.casefold().split(" at ")[0]
+        matched = {scope for scope in scopes if scope.issubset(heading.split())}
+        if not matched:
+            continue
+        if re.match(r"\n(?!- |\s*\n)\s*\S", inventory.page_content[row.end() :]):
+            return None
+        statement, marker, citation = body.partition(" Supporting record:")
+        if (
+            not marker
+            or not re.fullmatch(
+                r"(?:[\w-]+\.txt(?:, [\w -]+)?)(?:; [\w-]+\.txt(?:, [\w -]+)?)*\.",
+                citation.strip(),
+            )
+            or not statement.endswith(".")
+            or re.search(
+                r"\b(?:if|unless|hypothetical|would|might|whether)\b", statement, re.I
+            )
+            or not re.search(
+                r"\bBolaji personally (?:designed|operated|built|set up|deployed)\b",
+                statement,
+                re.I,
+            )
+        ):
+            return None
+        rows.append(f"{label}: {statement}")
+        covered.update(matched)
+    if covered != scopes or len(rows) > 8:
+        return None
+    for provider in ("AWS", "GCP"):
+        if frozenset([provider.casefold()]) not in scopes:
+            continue
+        provider_names = _names(inventory, provider + " services")
+        if not provider_names or not all(
+            any(
+                re.search(rf"(?<!\w){re.escape(name)}(?!\w)", row, re.I) for row in rows
+            )
+            for name in provider_names
+        ):
+            return None
+    if any(
+        subject in confirmed_use_conflicts(doc.page_content, documents)
+        for doc in documents
+    ):
+        return None
+    draft = "\n\n".join([*rows, absence.rstrip(".") + "."])
+    if len(draft) > 2400 or constraint_failures(draft, documents, question):
+        return None
+    return draft
+
+
 def inventory_followup(state, documents, language):
     for document in documents:
         document.metadata.pop("conversation_coverage", None)
@@ -74,23 +191,14 @@ def inventory_followup(state, documents, language):
     provider = _provider(question) or _provider(prior_user)
     if provider in {"mixed", "ambiguous"}:
         return None
-    candidates = [
-        doc
-        for doc in documents
-        if Path(doc.metadata.get("source", "")).name == _SOURCE
-        and doc.metadata.get("section_header") == "PRODUCTION SERVICE INVENTORY"
-        and doc.metadata.get("evidence_type") == "candidate_confirmed"
-    ]
-    if not candidates or len({doc.page_content for doc in candidates}) != 1:
-        return None
-    document = candidates[0]
-    if next(i for i, candidate in enumerate(documents) if candidate is document) >= 10:
+    document = _confirmed_inventory(documents)
+    if document is None:
         return None
     names = _names(document, "Service inventory")
     if not names or len(names) < 2:
         return None
     relevant = (
-        _names(candidates[0], provider + " services")
+        _names(document, provider + " services")
         if provider in {"AWS", "GCP"}
         else names
     )

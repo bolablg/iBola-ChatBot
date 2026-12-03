@@ -129,6 +129,31 @@ class CondensedQuery(BaseModel):
     )
 
 
+def normalize_unknown_topic(value: str) -> str:
+    """Validate and normalize one topic before it can appear in visitor copy."""
+    from app.services.evidence_policy import is_policy_rule_label
+
+    label = " ".join(unicodedata.normalize("NFC", value).split())
+    if (
+        not label
+        or len(label) > 180
+        or label.endswith(".")
+        or is_policy_rule_label(label)
+        or not any(char.isalpha() for char in label)
+        or any(
+            unicodedata.category(char)[0] == "C"
+            or not (
+                char.isalnum()
+                or unicodedata.category(char).startswith("M")
+                or char in " .,'’()/+#&-"
+            )
+            for char in value
+        )
+    ):
+        raise ValueError("Unknown details must be short plain-text topic labels")
+    return label
+
+
 class GeneratedAnswer(BaseModel):
     """Structured generation output."""
 
@@ -153,28 +178,7 @@ class GeneratedAnswer(BaseModel):
     @field_validator("unknown_details")
     @classmethod
     def validate_unknown_details(cls, values):
-        labels = []
-        for value in values:
-            label = " ".join(unicodedata.normalize("NFC", value).split())
-            if (
-                not label
-                or len(label) > 180
-                or label.endswith(".")
-                or not any(char.isalpha() for char in label)
-                or any(
-                    unicodedata.category(char)[0] == "C"
-                    or not (
-                        char.isalnum()
-                        or unicodedata.category(char).startswith("M")
-                        or char in " .,'’()/+#&-"
-                    )
-                    for char in value
-                )
-            ):
-                raise ValueError(
-                    "Unknown details must be short plain-text topic labels"
-                )
-            labels.append(label)
+        labels = [normalize_unknown_topic(value) for value in values]
         if len({label.casefold() for label in labels}) != len(labels):
             raise ValueError("Unknown topic labels must be distinct")
         return tuple(labels)
@@ -228,6 +232,14 @@ class CriticReport(BaseModel):
     claims: List[ClaimAssessment] = Field(min_length=1, max_length=48)
     question_coverage: List[QuestionCoverage] = Field(min_length=1, max_length=24)
     issues: List[str] = Field(max_length=MAX_CRITIC_ISSUES)
+
+    @field_validator("question_coverage")
+    @classmethod
+    def validate_coverage_labels(cls, rows):
+        labels = [row.requirement.strip() for row in rows]
+        if not all(labels) or len(labels) != len(set(labels)):
+            raise ValueError("Invalid or duplicate question requirements")
+        return rows
 
     @classmethod
     def provider_json_schema(cls):

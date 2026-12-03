@@ -24,6 +24,7 @@ from app.graph.state import (
     CriticReport,
     GeneratedAnswer,
     RenderedLimit,
+    normalize_unknown_topic,
 )
 
 
@@ -237,8 +238,6 @@ class KnowledgeBaseCritic:
             raise ValueError("Critic referenced evidence outside this review")
         # Names are exact after surrounding-whitespace removal, case sensitive.
         labels = [row.requirement.strip() for row in result.question_coverage]
-        if not all(labels) or len(labels) != len(set(labels)):
-            raise ValueError("Invalid or duplicate question requirements")
         if not set(requirements).issubset(labels):
             raise ValueError("Final critic dropped a requested requirement")
         for claim in result.claims:
@@ -338,6 +337,44 @@ class KnowledgeBaseCritic:
         return material
 
 
+def supported_remainder(answer, report):
+    """Keep the reviewed sentence if it and one unsupported sentence are the entire draft."""
+    if not (
+        report.addresses_question
+        and report.is_complete
+        and report.preserves_supported_content
+        and len(report.claims) == 2
+        and all(
+            row.resolution == "supported_answer" for row in report.question_coverage
+        )
+    ):
+        return None
+    rejected = [
+        c
+        for c in report.claims
+        if c.kind == "profile_fact" and c.status == "unsupported"
+    ]
+    accurate = [
+        c
+        for c in report.claims
+        if c.kind == "profile_fact" and c.status == "accurate" and c.evidence_refs
+    ]
+    if len(accurate) != 1 or len(rejected) != 1:
+        return None
+    good, bad = accurate[0].claim, rejected[0].claim
+    # Only independent, verbatim sentences with no unassessed intervening text.
+    if good == bad or not all(
+        re.fullmatch(r"[^.!?\n]+[.]", text) for text in (good, bad)
+    ):
+        return None
+    if any(
+        re.fullmatch(re.escape(a) + r"\s+" + re.escape(b), answer)
+        for a, b in ((good, bad), (bad, good))
+    ):
+        return good
+    return None
+
+
 class ResponseReviser:
     """Edit a rejected draft; its output is never delivery authorization."""
 
@@ -355,14 +392,20 @@ class ResponseReviser:
             if not limit.topic
         }
         selectable = []
+        seen = set(policy_labels)
         for row in report.question_coverage:
             if row.resolution == "explicit_unknown":
                 if not 1 <= row.unknown_ref <= len(limits):
                     raise ValueError("Reviser received stale rendered-limit references")
                 if not limits[row.unknown_ref - 1].topic:
                     continue
-            if " ".join(row.requirement.split()).casefold() not in policy_labels:
-                selectable.append(row.requirement.strip())
+            try:
+                label = normalize_unknown_topic(row.requirement)
+            except ValueError:
+                continue
+            if label.casefold() not in seen:
+                selectable.append(label)
+                seen.add(label.casefold())
         requirements = tuple(selectable)
         result = self._model.invoke(
             format_data_prompt(

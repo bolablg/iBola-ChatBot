@@ -756,7 +756,7 @@ class AgenticRAGService:
         """
         import re as _re
 
-        tokens = _re.findall(r"[a-zà-ÿ']+", message.lower())
+        tokens = _re.findall(r"(?:[^\W\d_]|')+", message.lower())
         if not tokens or len(tokens) > 12:
             return False
         if not ({"resume", "cv", "résumé"} & set(tokens)):

@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 import pytest
 from langchain_core.documents import Document
 
+from app.graph.answer_context import question_context
 from app.graph.nodes import verify_grounding_node
 from app.services.evidence_policy import (
     _normalize_non_use_reference,
@@ -199,3 +200,30 @@ def test_emphasis_does_not_change_the_subject_of_a_source_supported_denial(subje
     assert rule in constraint_failures(
         f"He has never used {subject} at all.", [narrower_source]
     )
+
+
+def test_writer_and_reviewer_receive_only_complete_requested_owner_statements():
+    def source(text, filename="20_owner_confirmed_production_scope.txt"):
+        return Document(page_content=text, metadata={"source": filename})
+
+    confirmation = "Bolaji has no Example Bus experience at all"
+    docs = [
+        source(f"If {confirmation}, ask him."),
+        source(f"{confirmation} in one project."),
+        source(f"{confirmation}?"),
+        source(f'"{confirmation}."'),
+        source(f"{confirmation}.", "unverified.txt"),
+        source(f"{confirmation}. Another sentence."),
+        source(f"{confirmation}."),
+        source("Bolaji has no Different Tool experience at all."),
+    ]
+    query = {"original_query": "Has he used Example Bus?"}
+    context = json.loads(question_context(query, docs))
+    [row] = context["coverage_rules"]
+    assert row["subject"] == "Example Bus"
+    assert row["supporting_text"] == [
+        {"evidence_ref": 6, "text": confirmation, "matched_text": confirmation}
+    ]
+    assert not json.loads(
+        question_context({"original_query": "Has he used Example Busway?"}, docs)
+    )["coverage_rules"]
