@@ -832,7 +832,7 @@ def test_critic_receives_separate_bindings_for_visitor_and_policy_boundaries():
 @pytest.mark.parametrize("approved", [True, False])
 def test_removing_a_complete_unsupported_sentence_requires_new_review(approved):
     supported = "The documented tool is SampleDesk."
-    unsupported = "Bolaji has never used AlternativeDesk."
+    unsupported = "Bolaji founded AlternativeDesk."
     draft = unsupported + " " + supported
     data = critic_report(is_grounded=False).model_dump()
     data["claims"][0]["claim"] = unsupported
@@ -961,3 +961,146 @@ def test_instruction_overlap_can_be_revised_before_delivery(repeat_echo):
     if not repeat_echo:
         assert result["answer"] == KNOWN_BODY
         assert reviewed_answer(invoke.call_args.args[0][-1].content) == KNOWN_BODY
+
+
+def test_removing_unsupported_nonuse_cannot_leave_only_an_unrelated_positive_fact():
+    bad = "Bolaji has not used OtherDesk in production."
+    good = "The documented tool is SampleDesk."
+    source = "This comparison does not establish OtherDesk production use. " + good
+    profile = critic_report(is_grounded=False).model_dump()
+    profile["claims"][0]["claim"] = bad
+    profile["claims"].append(
+        dict(profile["claims"][0], claim=good, status="accurate", evidence_refs=[1])
+    )
+    llm = Mock()
+    invoke = llm.with_structured_output.return_value.invoke
+    invoke.side_effect = [
+        CriticReport(**profile),
+        GeneratedAnswer(answer=source),
+        critic_report(),
+    ]
+    request = state(bad + " " + good)
+    request.update(
+        query="Has Bolaji used OtherDesk in production?",
+        context_documents=[Document(page_content=source)],
+    )
+    with patch("app.graph.nodes._get_llm", return_value=llm):
+        result = verify_grounding_node(request)
+    assert invoke.call_count == 3 and result["grounding_checked"]
+    assert result["answer"] == source
+
+
+@pytest.mark.parametrize(
+    "defect",
+    [
+        None,
+        "missing_slot",
+        "extra_slot",
+        "invented_identity",
+        "duplicate_label",
+        "legacy_array",
+    ],
+)
+def test_final_checklist_slots_preserve_each_verdict_and_validate_extras(defect):
+    labels = ("evidence for publication", "manager layers")
+    schema = _bound_critic_schema((), labels)
+    wire = schema.provider_json_schema()["properties"]["question_coverage"]
+    assert set(wire["required"]) == {"r1", "r2", "additional"}
+    data = critic_report().model_dump()
+    data["question_coverage"] = {
+        "r1": {"resolution": "supported_answer", "unknown_ref": 0},
+        "r2": {"resolution": "missing", "unknown_ref": 0},
+        "additional": [],
+    }
+    rows = data["question_coverage"]
+    if defect == "legacy_array":
+        data["question_coverage"] = [
+            {"requirement": label, "resolution": "supported_answer"} for label in labels
+        ]
+    elif defect == "missing_slot":
+        del rows["r1"]
+    elif defect == "extra_slot":
+        rows["r3"] = rows["r1"]
+    elif defect == "invented_identity":
+        rows["r1"]["requirement"] = "different topic"
+    elif defect == "duplicate_label":
+        rows["additional"].append(
+            {"requirement": labels[0], **rows["r1"], "resolution": "missing"}
+        )
+    if defect:
+        with pytest.raises(ValueError):
+            schema.decode_provider_json(json.dumps(data))
+    else:
+        report = schema.decode_provider_json(json.dumps(data))
+        assert [r.requirement for r in report.question_coverage] == list(labels)
+        assert report.question_coverage[1].resolution == "missing"
+        assert not KnowledgeBaseCritic.approves(report)
+
+
+def test_revised_prose_cannot_orphan_a_verified_policy_boundary():
+    original, label = policy_selection_report()
+    first = original.model_copy(
+        update={"is_grounded": False, "issues": ["repair required"]}
+    )
+    llm = Mock()
+    invoke = llm.with_structured_output.return_value.invoke
+    invoke.side_effect = [
+        first,
+        GeneratedAnswer(answer=KNOWN_BODY, unknown_requirement_refs=[1]),
+        original,
+    ]
+    request = state(KNOWN_BODY)
+    request["unknown_details"] = (TOPIC,)
+
+    def preserve(answer, documents, query, language, *, limit_sentences=None):
+        if not any(call.args for call in invoke.call_args_list):
+            limit_sentences.append(POLICY_SENTENCE)
+            return answer + " " + POLICY_SENTENCE, []
+        return answer, []
+
+    with (
+        patch("app.graph.nodes._get_llm", return_value=llm),
+        patch(
+            "app.services.evidence_policy.preserve_requested_evidence",
+            side_effect=preserve,
+        ),
+    ):
+        result = verify_grounding_node(request)
+    assert result["grounding_checked"]
+    assert result["answer"].count(POLICY_SENTENCE) == 1
+    final = invoke.call_args.args[0][-1].content
+    assert label in final and reviewed_answer(final) == result["answer"]
+
+
+def test_additional_row_can_echo_but_cannot_override_a_fixed_verdict():
+    slot = {"resolution": "explicit_unknown", "unknown_ref": 1}
+    schema = _bound_critic_schema((RenderedLimit("Exact statement.", TOPIC),), (TOPIC,))
+    data = critic_report().model_dump()
+    data["question_coverage"] = {
+        "r1": slot,
+        "additional": [{"requirement": TOPIC, **slot}],
+    }
+    rows = schema.decode_provider_json(json.dumps(data)).question_coverage
+    assert len(rows) == 1 and rows[0].unknown_ref == 1
+    data["question_coverage"]["additional"][0].update(
+        resolution="supported_answer", unknown_ref=0
+    )
+    with pytest.raises(ValueError, match="duplicate"):
+        schema.decode_provider_json(json.dumps(data))
+
+
+def test_coverage_limit_counts_distinct_requirements_after_exact_echoes():
+    labels = tuple(f"Question about topic {index}" for index in range(13))
+    schema = _bound_critic_schema((), labels)
+    slot = {"resolution": "supported_answer", "unknown_ref": 0}
+    data = critic_report().model_dump()
+    rows = {f"r{index}": slot for index in range(1, 14)}
+    rows["additional"] = [{"requirement": label, **slot} for label in labels]
+    data["question_coverage"] = rows
+    report = schema.decode_provider_json(json.dumps(data))
+    assert [row.requirement for row in report.question_coverage] == list(labels)
+    rows["additional"] = [
+        {"requirement": f"Additional topic {index}", **slot} for index in range(12)
+    ]
+    with pytest.raises(ValueError):
+        schema.decode_provider_json(json.dumps(data))

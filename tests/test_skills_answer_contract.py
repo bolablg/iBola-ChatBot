@@ -123,3 +123,44 @@ def test_revised_oracle_requires_capabilities_not_a_tool_inventory(case_id):
         "Python, SQL, BigQuery, Apache Airflow, Dataform and FastAPI.", row
     )[0]
     assert not check_facts("He has many professional skills.", row)[0]
+
+
+def test_broad_skills_draft_uses_all_curated_labels_in_order_only_for_broad_requests():
+    from langchain_core.documents import Document
+
+    from app.services.evidence_policy import capability_summary_draft
+
+    doc = Document(
+        page_content="Bolaji's core professional skills are service design; research and analysis; and training.",
+        metadata={
+            "source": "05_skills_and_tools.txt",
+            "section_header": "CAPABILITY SUMMARY IN ENGLISH:",
+            "required_facet": "professional_capability_summary",
+            "retain_requested_facet": True,
+        },
+    )
+    broad = "List his key skills."
+    assert capability_summary_draft([doc], broad).splitlines()[1:] == [
+        "- service design",
+        "- research and analysis",
+        "- training",
+    ]
+    assert (
+        capability_summary_draft([doc], "Which of his skills relate to logistics?")
+        is None
+    )
+    assert (
+        capability_summary_draft(
+            [
+                doc.model_copy(
+                    update={"metadata": {**doc.metadata, "source": "different.txt"}}
+                )
+            ],
+            broad,
+        )
+        is None
+    )
+    other = doc.model_copy(
+        update={"page_content": doc.page_content.replace("training", "mentoring")}
+    )
+    assert capability_summary_draft([doc, other], broad) is None

@@ -406,3 +406,38 @@ def test_bibliography_join_returns_the_unique_published_title_with_its_original_
         )
         is docs
     )
+
+
+def test_publication_year_uses_dated_bibliography_rows_and_preserves_ranked_sources():
+    from app.services.evidence_policy import article_reference_documents
+
+    meta = {"source": "90_website_canon_llms_full.txt", "section_header": "Articles"}
+    dated = Document(
+        page_content="- [Example title](https://example.org/first) · Mar 2024 · Journal",
+        metadata={**meta, "chunk_id": "published::1"},
+    )
+    title_only = Document(
+        page_content="- [Forecast for 2024](https://example.org/next) · Jan 2023 · Journal",
+        metadata={**meta, "chunk_id": "published::2"},
+    )
+    wrong = Document(
+        page_content=dated.page_content,
+        metadata={**meta, "section_header": "Credentials"},
+    )
+    search = Mock(documents=[wrong, title_only, dated])
+    docs = [Document(page_content="work history")]
+    chosen = article_reference_documents(
+        search, docs, "Which articles were published in 2024?"
+    )
+    assert chosen[0].metadata["chunk_id"] == "published::1" and chosen[1:] == docs
+    assert chosen[0].metadata["retrieval_method"] == "publication_date"
+    assert (
+        article_reference_documents(search, docs, "Where was he working in 2024?")
+        is docs
+    )
+    assert (
+        article_reference_documents(
+            search, docs, "Which articles were published in 2022?"
+        )
+        is docs
+    )

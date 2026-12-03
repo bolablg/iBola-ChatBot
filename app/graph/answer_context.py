@@ -277,7 +277,7 @@ def violation_context(identifiers, documents, *, answer="", query=""):
     return json.dumps(result, ensure_ascii=False)
 
 
-def review_claim_findings(report, documents, query):
+def review_claim_findings(report, documents, query, *, include_explanations=True):
     """Reject accurate reviewer assertions that contradict existing source rules.
 
     Coverage/omission rules do not apply to individual assessed claims. This
@@ -288,7 +288,9 @@ def review_claim_findings(report, documents, query):
         text
         for claim in report.claims
         if claim.kind == "profile_fact" and claim.status == "accurate"
-        for text in (claim.claim, claim.explanation)
+        for text in (
+            (claim.claim, claim.explanation) if include_explanations else (claim.claim,)
+        )
     )
     if not claims:
         return []

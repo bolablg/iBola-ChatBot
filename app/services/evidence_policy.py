@@ -657,6 +657,56 @@ def bound_record_limits(answer: str, language: str):
     )
 
 
+def _qualify_comparison_nonuse(answer, documents, query):
+    """Replace a standalone production non-use inference with an explicit retrieved comparison."""
+    if len(documents) != 1:
+        return answer
+    doc = documents[0]
+    if Path(
+        doc.metadata.get("source", "")
+    ).name != "05_skills_and_tools.txt" or not doc.metadata.get(
+        "section_header", ""
+    ).startswith(
+        "TOOL CATEGORY COMPARISONS"
+    ):
+        return answer
+
+    def names(value):
+        return {
+            part.strip().casefold()
+            for part in re.split(
+                r",\s*(?:(?:or|and)\s+)?|\s+(?:or|and)\s+", value, flags=re.I
+            )
+        }
+
+    def replace(match):
+        subjects = names(match["subjects"])
+        if not all(
+            term and re.search(r"(?<!\w)" + re.escape(term) + r"(?!\w)", query, re.I)
+            for term in subjects
+        ):
+            return match.group()
+        quotes = {
+            row["proof"]
+            for row in re.finditer(
+                r"(?im)^- (?P<proof>[^.!?\n]+\. This comparison does not establish "
+                r"(?P<subjects>[\w+# /,-]+?) production use(?: or proficiency)?\.)(?=\s|$)",
+                doc.page_content,
+            )
+            if subjects <= names(row["subjects"])
+        }
+        if len(quotes) != 1:
+            return match.group()
+        return match["space"] + quotes.pop()
+
+    return re.sub(
+        r"(?i)(?P<space>^|(?<=[.!?])\s+)(?:Bolaji|he) has (?:not|never) (?:personally |directly )?used "
+        r"(?P<subjects>[\w+# /,-]{1,120}?) in production\.(?=\s|$)",
+        replace,
+        answer,
+    )
+
+
 def preserve_requested_evidence(
     answer: str,
     documents: List[Document],
@@ -676,6 +726,7 @@ def preserve_requested_evidence(
     if not answer.strip():
         return answer, []
     if documents:
+        answer = _qualify_comparison_nonuse(answer, documents, query)
         answer = bound_record_limits(answer, language)
     lang = "en"
 
@@ -2158,15 +2209,52 @@ def user_answer_scope(state):
     return "\n".join(dict.fromkeys(filter(None, parts)))
 
 
+def _promote_publication(article, documents, method):
+    for index, doc in enumerate(documents):
+        if (
+            doc.metadata.get("source") == article.metadata.get("source")
+            and doc.metadata.get("chunk_id") == article.metadata.get("chunk_id")
+            and doc.page_content == article.page_content
+        ):
+            return [doc, *documents[:index], *documents[index + 1 :]]
+    article = copy.deepcopy(article)
+    article.metadata.update(
+        retrieval_method=method, retrieval_rank=1, retrieval_score=1.0
+    )
+    return [article, *documents]
+
+
 def article_reference_documents(search, documents, query):
-    """Join a retrieved article title to its unique, published bibliography entry."""
+    """Retrieve bibliography records by publication date or exact article title."""
     if not re.search(
-        r"(?i)\b(?:article|publication|write-up|link|repository)\b", query
+        r"(?i)\b(?:articles?|publications?|publish(?:ed|ing)?|papers?|write-up|link|repository)\b",
+        query,
     ):
         return documents
     corpus = getattr(search, "documents", None)
     if not isinstance(corpus, list):
         return documents
+    source_types = policy_data()["source_types"]
+    published = [
+        doc
+        for doc in corpus
+        if doc.metadata.get("section_header") in {"Articles", "Publications"}
+        and source_types.get(Path(doc.metadata.get("source", "")).name) == "published"
+    ]
+    years = set(re.findall(r"\b(?:19|20)\d{2}\b", query))
+    if len(years) == 1 and re.search(
+        r"(?i)\b(?:publish(?:ed|ing)?|publications?|articles?|papers?)\b", query
+    ):
+        year = years.pop()
+        dated = re.compile(
+            rf"^- [^\n]*? · (?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* )?{year}(?: · |$)",
+            re.I | re.M,
+        )
+        matches = [doc for doc in published if dated.search(doc.page_content)]
+        if matches:
+            for doc in reversed(matches):
+                documents = _promote_publication(doc, documents, "publication_date")
+            return documents
 
     def title_key(title):
         title = re.sub(r"\s*:\s+|\s+-\s+", " ", title.casefold())
@@ -2181,13 +2269,8 @@ def article_reference_documents(search, documents, query):
     if not titles:
         return documents
     candidates = {}
-    source_types = policy_data()["source_types"]
-    for doc in corpus:
-        if (
-            doc.metadata.get("section_header") != "Articles"
-            or source_types.get(Path(doc.metadata.get("source", "")).name)
-            != "published"
-        ):
+    for doc in published:
+        if doc.metadata.get("section_header") != "Articles":
             continue
         for title, url in re.findall(
             r"(?m)^- \[([^\]\n]+)\]\((https://[^()\s]+)\)", doc.page_content
@@ -2197,18 +2280,7 @@ def article_reference_documents(search, documents, query):
     if len(candidates) != 1:
         return documents
     article = next(iter(candidates.values()))
-    for index, doc in enumerate(documents):
-        if (
-            doc.metadata.get("source") == article.metadata.get("source")
-            and doc.metadata.get("chunk_id") == article.metadata.get("chunk_id")
-            and doc.page_content == article.page_content
-        ):
-            return [doc, *documents[:index], *documents[index + 1 :]]
-    article = copy.deepcopy(article)
-    article.metadata.update(
-        retrieval_method="exact_article_title", retrieval_rank=1, retrieval_score=1.0
-    )
-    return [article, *documents]
+    return _promote_publication(article, documents, "exact_article_title")
 
 
 def supplement_facets(
@@ -2316,6 +2388,28 @@ def retained_facet_indices(documents, query):
         ):
             result.add(i)
     return result
+
+
+def capability_summary_draft(documents, query):
+    """Format complete labels from the retrieved editorial summary for an unscoped skills request."""
+    facet_id = "professional_capability_summary"
+    if not any(doc.metadata.get("required_facet") == facet_id for doc in documents):
+        return None
+    rule = next(rule for rule in policy_data()["facets"] if rule["id"] == facet_id)
+    rows = {
+        match.groups()
+        for index in retained_facet_indices(documents, query)
+        if documents[index].metadata.get("required_facet") == facet_id
+        for match in re.finditer(rule["support_pattern"], documents[index].page_content)
+    }
+    if len(rows) != 1:
+        return None
+    intro, values = rows.pop()
+    labels = [label.strip() for label in values.split(";")]
+    labels[-1] = labels[-1].removeprefix("and ")
+    if not all(labels) or len(set(label.casefold() for label in labels)) != len(labels):
+        return None
+    return intro + ":\n" + "\n".join("- " + label for label in labels)
 
 
 def focused_case_context(documents, query):

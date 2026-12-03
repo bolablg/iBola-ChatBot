@@ -194,11 +194,19 @@ metric_constraints:
 facets:
 - id: main_professional_capabilities
   match_each_query_line: true
-  query_pattern: '(?is)\A\s*(?:what\s+(?:are|is)|which|describe|list|summarize|tell me about)\s+(?:(?:Bolaji(?:[\x27’]s)?|his|the|main|key|top|core|professional|technical)\s+){0,7}(?:skills?|competenc\w*|capabilit\w*)(?:\s+(?:and\s+competenc\w*))?\s*[?.!]*\s*\Z'
+  query_pattern: &broad_capability_query '(?is)\A\s*(?:what\s+(?:are|is)|which|describe|list|summarize|tell me about)\s+(?:(?:Bolaji(?:[\x27’]s)?|his|the|main|key|top|core|professional|technical)\s+){0,7}(?:skills?|competenc\w*|capabilit\w*)(?:\s+(?:and\s+competenc\w*))?\s*[?.!]*\s*\Z'
   terms: capabilities architecture pipelines warehouses automation applications
   sources: [05_skills_and_tools.txt]
   section_pattern: '^CORE SKILLS AND CAPABILITIES:$'
   support_pattern: 'professional expertise spans the following skills and competencies'
+  retain_for_query: true
+- id: professional_capability_summary
+  match_each_query_line: true
+  query_pattern: *broad_capability_query
+  terms: core professional skills capabilities
+  sources: [05_skills_and_tools.txt]
+  section_pattern: '^CAPABILITY SUMMARY IN ENGLISH:$'
+  support_pattern: '(?m)^(?P<intro>Bolaji[\x27’]s core professional skills are) (?P<labels>[^.;\n]+(?:; [^.;\n]+)+)\.(?=\s|$)'
   retain_for_query: true
 - id: metrics_reconciliation_access
   query_pattern: '(?is)(?=.*(?:metric|KPI|governance))(?=.*(?:reconcil|conflict|definition|reporting needs))(?=.*(?:access|permission|safeguard))'

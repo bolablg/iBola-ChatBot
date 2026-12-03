@@ -1,4 +1,4 @@
-from tests.review_fixtures import structured_sdk_response
+from tests.review_fixtures import in_requested_critic_format, structured_sdk_response
 
 """Dedicated verification routing without weakening source or provider-call gates."""
 
@@ -45,7 +45,9 @@ def test_actual_sdk_routes_verify_repair_and_final_verification(
 
     def generate_content(**kwargs):
         calls.append(kwargs)
-        return structured_sdk_response(replies.pop(0))
+        return in_requested_critic_format(
+            structured_sdk_response(replies.pop(0)), kwargs
+        )
 
     client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
     monkeypatch.setattr("google.genai.Client", lambda **kwargs: client)

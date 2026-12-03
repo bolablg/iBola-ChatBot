@@ -89,6 +89,34 @@ def structured_sdk_response(parsed):
     )
 
 
+def in_requested_critic_format(response, sdk_call):
+    """Encode scripted judgments in the exact wire shape requested by the adapter."""
+    schema = sdk_call["config"].response_json_schema or {}
+    if (
+        schema.get("properties", {}).get("question_coverage", {}).get("type")
+        != "object"
+    ):
+        return response
+    payload = json.loads(response.text)
+    body = "\n".join(part.text for turn in sdk_call["contents"] for part in turn.parts)
+    requirements = json.loads(
+        ElementTree.fromstring("<request>" + body + "</request>").findtext(
+            "requirements"
+        )
+    )
+    slots = {"additional": []}
+    for row in payload["question_coverage"]:
+        if row["requirement"] in requirements:
+            key = "r" + str(requirements.index(row["requirement"]) + 1)
+            slots[key] = {
+                "resolution": row["resolution"],
+                "unknown_ref": row.get("unknown_ref", 0),
+            }
+        else:
+            slots["additional"].append(row)
+    return structured_sdk_response({**payload, "question_coverage": slots})
+
+
 def reviewed_answer(request):
     """Read the exact decoded candidate submitted to the critic."""
     root = ElementTree.fromstring(f"<request>{request}</request>")

@@ -20,6 +20,7 @@ from scripts.run_eval import check_facts
 from tests.review_fixtures import (
     captured_critic_report,
     critic_report,
+    in_requested_critic_format,
     reviewed_answer,
     scripted_review,
     structured_sdk_response,
@@ -79,7 +80,7 @@ def sdk(monkeypatch, responses):
             item = item([HumanMessage(content=content)])
         elif isinstance(item, dict) and "is_grounded" in item and "claims" not in item:
             item = captured_critic_report(item)
-        return structured_sdk_response(item)
+        return in_requested_critic_format(structured_sdk_response(item), kwargs)
 
     generate = Mock(side_effect=respond)
     llm._client = SimpleNamespace(models=SimpleNamespace(generate_content=generate))

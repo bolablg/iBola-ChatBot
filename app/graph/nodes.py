@@ -374,7 +374,12 @@ class _StructuredOutput:
                 # actual JSON text with the strict local model, regardless of
                 # whether the SDK also supplies a parsed object.
                 if is_critic:
-                    return CriticReport.model_validate_json(response.text)
+                    decode = getattr(
+                        self._schema,
+                        "decode_provider_json",
+                        CriticReport.model_validate_json,
+                    )
+                    return decode(response.text)
 
                 # The Google GenAI SDK parses structured responses into the
                 # requested Pydantic model when it can. Prefer that result so
@@ -1234,6 +1239,7 @@ def generate_node(state: dict) -> dict:
     # waste tokens and invite hallucinated merges).
     from app.services.evidence_policy import (
         article_reference_documents,
+        capability_summary_draft,
         prepare_evidence,
         supplement_facets,
         user_answer_scope,
@@ -1346,7 +1352,12 @@ def generate_node(state: dict) -> dict:
         )
     unknown_details = ()
     try:
-        source_draft = status_answer or followup or inventory_draft
+        source_draft = (
+            status_answer
+            or followup
+            or inventory_draft
+            or capability_summary_draft(context_docs, original)
+        )
         result = (
             GeneratedAnswer(answer=source_draft, confidence=0.9)
             if source_draft is not None
@@ -1570,8 +1581,10 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
     from app.graph.answer_agents import (
         KnowledgeBaseCritic,
         ResponseReviser,
+        approved_policy_limits,
         collect_rendered_limits,
         render_unknown_details,
+        restore_policy_limits,
         supported_remainder,
     )
     from app.graph.numeric_grounding import preserve_percentage_qualifiers
@@ -1628,6 +1641,40 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
             rendered_limits=rendered_limits,
         )
         assessment_findings = review_claim_findings(report, docs, question)
+        if (
+            assessment_findings
+            and not violations
+            and critic.approves(report)
+            and (_grounding_provider_calls.get() or 0) >= 1
+            and not review_claim_findings(
+                report, docs, question, include_explanations=False
+            )
+        ):
+            # The contradiction was introduced by the reviewer, not by the
+            # assessed claims. Reassess the exact draft with its full checklist.
+            report = critic.review(
+                question=model_question,
+                answer=answer,
+                original_answer=answer,
+                requirements=tuple(
+                    row.requirement.strip() for row in report.question_coverage
+                ),
+                constraints=json.dumps(assessment_findings, ensure_ascii=False),
+                rendered_limits=rendered_limits,
+            )
+            steps.append(
+                ReasoningStep(
+                    node="critic",
+                    action="reassessed",
+                    detail="review explanation checked against the original evidence",
+                )
+            )
+            assessment_findings = review_claim_findings(report, docs, question)
+            if assessment_findings:
+                problems = [
+                    "critic_claim:" + finding["id"] for finding in assessment_findings
+                ]
+                return withheld()
         if critic.approves(report) and not violations and not assessment_findings:
             steps.append(
                 ReasoningStep(
@@ -1680,17 +1727,21 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
         steps.append(
             ReasoningStep(node="critic", action="rejected", detail="revision required")
         )
-        # Reserve enough room for both editing and independent final approval.
-        # Transport and parse retries have already spent this same counter.
-        if (_grounding_provider_calls.get() or 0) < 2:
-            return withheld()
         required_aspects = tuple(
             row.requirement.strip() for row in report.question_coverage
         )
         remainder = None if rendered_limits else supported_remainder(answer, report)
+        if remainder and "non_use_requires_explicit_negative_evidence" in violations:
+            # An account of other tools cannot resolve whether a named tool was used.
+            # Let the editor supply the requested evidence limit in that case.
+            remainder = None
         if remainder and not revision_failures(remainder):
+            if (_grounding_provider_calls.get() or 0) < 1:
+                return withheld()
             revision = GeneratedAnswer(answer=remainder)
         else:
+            if (_grounding_provider_calls.get() or 0) < 2:
+                return withheld()
             revision = ResponseReviser(_get_llm(temperature=0.0), context).revise(
                 question=model_question,
                 answer=answer,
@@ -1700,17 +1751,21 @@ def _verify_grounding_llm_node(state: dict, *, rendered_limits=()) -> dict:
                 rendered_limits=rendered_limits,
             )
         revised = _sanitize_answer(revision.answer)
-        if not revised and not revision.unknown_details:
-            return withheld(stage="reviser")
         revised, _ = preserve_percentage_qualifiers(revised, docs, language)
         revised, _ = preserve_project_identity(revised, docs, question, language)
         revised, revised_limits = render_unknown_details(
             revised, revision.unknown_details, language
         )
+        approved_limits = approved_policy_limits(report, rendered_limits)
+        if not revised and not approved_limits:
+            return withheld(stage="reviser")
         policy_limits: list[str] = []
         revised, _ = preserve_requested_evidence(
             revised, docs, question, language, limit_sentences=policy_limits
         )
+        revised = restore_policy_limits(revised, approved_limits, revised_limits)
+        policy_limits = [sentence for sentence in policy_limits if sentence in revised]
+        policy_limits.extend(limit.sentence for limit in approved_limits)
         final_failures = revision_failures(revised)
         steps.append(
             ReasoningStep(
