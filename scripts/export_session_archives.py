@@ -51,8 +51,10 @@ async def download(destination, *, conversation=None, transport=None):
             if page.get("outcome") != "ready":
                 raise ValueError("archive_listing_unavailable")
             identifiers.extend(
-                row["conversation_id"] for row in json.loads(page["listing"])
-                if row["revision"] == row["materialized_revision"] and not row.get("active", False)
+                row["conversation_id"]
+                for row in json.loads(page["listing"])
+                if row["revision"] == row["materialized_revision"]
+                and not row.get("active", False)
             )
             cursor = page.get("next_cursor")
             if not cursor:
