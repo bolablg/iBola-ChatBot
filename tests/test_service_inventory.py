@@ -646,3 +646,60 @@ def test_recursive_other_services_does_not_repeat_its_own_list(
     )
     assert proof["remaining_labels"] == []
     assert proof["inspected_prior_turns"] == len(history) - 1
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "As an architect and engineer, ",
+        "As a data engineer, ",
+        "As the lead architect, ",
+        "- AS AN ENGINEER, ",
+    ],
+)
+def test_live_role_preface_does_not_hide_already_listed_inventory(docs, prefix):
+    inventory = next(
+        d
+        for d in docs
+        if d.metadata.get("section_header") == "PRODUCTION SERVICE INVENTORY"
+    )
+    listed = next(
+        line.partition(": ")[2]
+        for line in inventory.page_content.splitlines()
+        if line.startswith("Service inventory:")
+    )
+    prior = (
+        prefix
+        + "Bolaji personally designed and operated the following production services: "
+        + listed
+    )
+    state = {"original_query": FOLLOWUP, "chat_history": [(QUESTION, prior)]}
+    assert (
+        inventory_followup(state, docs, "English")
+        == "The confirmed production-service inventory is already covered above."
+    )
+
+
+@pytest.mark.parametrize(
+    "prior",
+    [
+        "As a hypothetical engineer, Bolaji used BigQuery.",
+        "As an engineer, Bolaji never used BigQuery.",
+        "As an engineer, did Bolaji use BigQuery?",
+        'As an engineer, "Bolaji used BigQuery."',
+        "Assume that as an engineer, Bolaji used BigQuery.",
+        "As a writer, Bolaji used BigQuery.",
+        "As an engineer Bolaji used BigQuery.",
+        "As an engineer and architect and engineer, Bolaji used BigQuery.",
+        "As an     engineer, Bolaji used BigQuery.",
+    ],
+)
+def test_role_preface_does_not_turn_uncertain_mentions_into_coverage(docs, prior):
+    assert (
+        inventory_followup(
+            {"original_query": FOLLOWUP, "chat_history": [(QUESTION, prior)]},
+            docs,
+            "English",
+        )
+        is None
+    )
