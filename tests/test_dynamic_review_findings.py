@@ -51,6 +51,7 @@ def test_rejected_clauses_cannot_borrow_same_line_proof_for_another_subject(
         patch("app.graph.answer_context.policy_data", return_value=policy),
         patch("app.services.evidence_policy.policy_data", return_value=policy),
     ):
+        assert not constraint_failures(good, docs)
         failures = constraint_failures(good + " " + bad, docs)
         findings = json.loads(
             violation_context(failures, docs, answer=good + " " + bad)

@@ -234,8 +234,8 @@ class CriticReport(BaseModel):
         """Keep the provider grammar small; enforce all bounds on returned JSON.
 
         Counted nested arrays can exceed Gemini's grammar state limit. Only
-        size keywords are omitted on the wire. Types, required fields, enums
-        and forbidden extra fields stay in the grammar and local validation.
+        top-level nonempty arrays retain their minimum on the wire. Types,
+        required fields, enums and forbidden extra fields stay in the grammar.
         """
 
         def simplify(schema):
@@ -264,7 +264,11 @@ class CriticReport(BaseModel):
             CRITIC_UNKNOWN_REFERENCE_DESCRIPTION,
         )
 
-        schema = simplify(cls.model_json_schema())
+        local_schema = cls.model_json_schema()
+        schema = simplify(local_schema)
+        for name, prop in local_schema.get("properties", {}).items():
+            if prop.get("type") == "array" and prop.get("minItems") == 1:
+                schema["properties"][name]["minItems"] = 1
         label = (
             schema.get("$defs", {})
             .get("QuestionCoverage", {})

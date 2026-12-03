@@ -111,6 +111,9 @@ def test_named_absence_resolves_only_its_own_local_redundant_pronoun(nominal):
         "Whether Bolaji has an absence of experience with Kafka is unknown.",
         "Bolaji has an absence of experience with Spark.",
         "Bolaji has an absence of evidence about Kafka experience.",
+        "The records do not confirm an absence of Kafka experience.",
+        "The records confirm an absence of Kafka experience for another engineer.",
+        "The records confirm an absence of evidence about Kafka experience.",
         "Bolaji has an absence of Spark experience.",
         "If Bolaji has an absence of Kafka experience, ask him.",
         "Whether Bolaji has an absence of Kafka experience is unknown.",
@@ -133,3 +136,66 @@ def test_missing_documentation_does_not_become_owner_confirmed_non_use():
     affirmative = answer + " He operated Kafka in production."
     assert "Kafka" in confirmed_use_conflicts(affirmative, docs())
     assert constraint_failures(affirmative, docs(), RECORD["question"])
+
+
+@pytest.mark.parametrize(
+    ("subject", "absence"),
+    [
+        ("Kafka", "an explicit, owner-confirmed absence of any Kafka experience"),
+        ("Example Bus", "a confirmed lack of any experience with Example Bus"),
+    ],
+)
+def test_source_confirmed_absence_in_service_comparison(subject, absence):
+    source = Document(
+        page_content=f"Bolaji has no {subject} experience at all.",
+        metadata={"source": "20_owner_confirmed_production_scope.txt"},
+    )
+    prefix = f"He operated a separate service. {subject} architecture delivery is not documented, as "
+    answer = f"{prefix}he has {absence}."
+    assert experience_resolution_failures(answer, [source], [subject]) == []
+    assert not confirmed_use_conflicts(answer, [source])
+    assert confirmed_use_conflicts(
+        answer + f" He also operated {subject}.", [source]
+    ) == {subject}
+    assert experience_resolution_failures(f"He has {absence}.", [], [subject]) == [
+        subject
+    ]
+    assert not confirmed_use_conflicts(answer, [])
+
+
+@pytest.mark.parametrize("subject", ["Kafka", "Example Bus"])
+@pytest.mark.parametrize("attribution", ["The records confirm", "The KB confirms"])
+def test_retrieved_record_can_confirm_absence_and_a_separate_delivery_limit(
+    subject, attribution
+):
+    source = Document(
+        page_content=f"Bolaji has no {subject} experience at all.",
+        metadata={"source": "20_owner_confirmed_production_scope.txt"},
+    )
+    answer = (
+        f"{attribution} an explicit absence of {subject} experience "
+        f"with no {subject} architecture delivery documented."
+    )
+    assert experience_resolution_failures(answer, [source], [subject]) == []
+    assert not confirmed_use_conflicts(answer, [source])
+    assert experience_resolution_failures(answer, [], [subject]) == [subject]
+
+
+@pytest.mark.parametrize("subject", ["Kafka", "Example Bus"])
+def test_emphasis_does_not_change_the_subject_of_a_source_supported_denial(subject):
+    doc = Document(page_content=f"Bolaji has never used {subject}.")
+    rule = "non_use_requires_explicit_negative_evidence"
+    assert rule not in constraint_failures(
+        f"He has never used {subject} at all.", [doc]
+    )
+    assert rule in constraint_failures(
+        "He has never used a different tool at all.", [doc]
+    )
+    assert rule in constraint_failures(f"He has never used {subject} at all.", [])
+
+    narrower_source = Document(
+        page_content=f"Bolaji has never used {subject} in production."
+    )
+    assert rule in constraint_failures(
+        f"He has never used {subject} at all.", [narrower_source]
+    )

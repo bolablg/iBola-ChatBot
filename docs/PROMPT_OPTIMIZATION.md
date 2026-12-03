@@ -7,6 +7,14 @@ The commit includes the structured critic/reviser prerequisites because HEAD use
 the earlier combined verdict model. Historical ADR and project-suggestions drafts
 remain outside this change.
 
+## English grounding follow-up, v1.2.13
+
+The v1.2.12 canary passed. Its subsequent production smoke run exposed a false refusal in the recruiter follow-up about personal service operation. The chatbot retrieved a confirmed absence of experience and the model described it correctly. The deterministic verifier misread the phrasing and withheld the answer. [Production smoke run](https://github.com/bolablg/iBola-ChatBot/actions/runs/47021715792)
+
+The shared prompt now asks for the actor, action and scope of confirmed non-use. The checker recognizes both direct statements and statements attributed to retrieved records. It compares the supported and claimed predicates on the same text span and preserves qualifiers such as “in production.” The percentage guard also handles the English forms “percent” and “per cent,” so a source-backed approximation survives when the writer spells out the unit. The Gemini critic schema requires at least one claim and one coverage row, matching local validation. Regression tests cover unrelated tools, narrower evidence, percentage points and ranges. The policy no longer uses French query terms for these English paths.
+
+Full local CI passed with 2,313 Python tests and 50 archive tests. The independent review verified the corrected claim comparison. In the full Gemini run, 91 of 91 cases passed their factual checks and all 16 recruiter cases met their individual gates. Canonical fact accuracy was 100%. P95 answer latency was 6.400 seconds against the 8-second maximum. The run had 0 errors, 0 warnings and 0 judge errors. [Per-case results and baseline checksum](../eval/reports/english_grounding_v1_2_13.json)
+
 ## English-only candidate, December 2
 
 The router and query rewriter produce English search text. The writer and reviser answer in English, and the critic checks the language before approval. Welcome messages, off-topic replies, contact actions and fallbacks use fixed English copy. Existing clients can send the language preference field.

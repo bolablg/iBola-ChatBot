@@ -39,7 +39,10 @@ def metric(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize(
     "answer,language,expected",
-    [("8.5% of tasks were completed.", "English", "up to 8.5%")],
+    [
+        ("8.5% of tasks were completed.", "English", "up to 8.5%"),
+        ("8.5 per cent of tasks were completed.", "en", "up to 8.5%"),
+    ],
 )
 def test_restores_metric_bound_and_is_idempotent(metric, answer, language, expected):
     guarded, applied = preserve_percentage_qualifiers(answer, [metric], language)
@@ -190,6 +193,12 @@ _EN_ANSWER = (
     [
         (_EN_ANSWER, "en", "12%", "approximately 12%"),
         (
+            _EN_ANSWER.replace("12%", "12 percent"),
+            "en",
+            "12 percent",
+            "approximately 12 percent",
+        ),
+        (
             _EN_ANSWER.replace("12%", "**12%**"),
             "en",
             "**12%**",
@@ -228,6 +237,13 @@ def test_recommendation_share_keeps_approximation_in_place(
         _EN_ANSWER.replace("12%", "exactly 12%"),
         _EN_ANSWER.replace("12%", "12% or more"),
         _EN_ANSWER.replace("12%", "between 10 and 12%"),
+        _EN_ANSWER.replace("12%", "between 10 percent and 12 percent"),
+        _EN_ANSWER.replace("12%", "10 per cent to 12 per cent"),
+        _EN_ANSWER.replace("12%", "12 percent-15 percent"),
+        _EN_ANSWER.replace("12%", "12 percentage points"),
+        _EN_ANSWER.replace("12%", "12 percent points"),
+        _EN_ANSWER.replace("12%", "12 per cent points"),
+        _EN_ANSWER.replace("12%", "12 percentile"),
         _EN_ANSWER.replace("first month", "first year"),
         "Recommendations increased delivered orders by 12% in the first month.",
         "The observed recommendations caused 12% of delivered orders in the first month.",
