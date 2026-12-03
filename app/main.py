@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, validator
 
 from app.history_store import get_history, record_chat_turn
 from app.routes.feedback import router as feedback_router
+from app.routes.session_activity import router as session_activity_router
 from app.routes.streaming import router as streaming_router
 from app.services.archive_capture import CaptureCleanupMiddleware, capture_request
 from app.services.cache_service import cache_service
@@ -98,6 +99,7 @@ app.add_middleware(
 
 # Mount new API routes (streaming, feedback)
 app.include_router(streaming_router)
+app.include_router(session_activity_router)
 app.include_router(feedback_router)
 
 # Mount the static directory to serve frontend files

@@ -39,9 +39,8 @@ export async function respond(key: CryptoKey, id: Identity, status: number, data
     "X-Archive-Nonce": id.nonce, "X-Archive-Signature": mac,
   }});
 }
-export async function respondStream(key:CryptoKey,id:Identity,object:R2ObjectBody):Promise<Response> {
-  requireThat(object.checksums.sha256,"download_checksum_unavailable");
-  const hash=hex(object.checksums.sha256);
+export async function respondStream(key:CryptoKey,id:Identity,object:{body:ReadableStream;digest:string;size:number}):Promise<Response> {
+  const hash=object.digest;
   const signature=hex(await crypto.subtle.sign("HMAC",key,encoder.encode([
     RESPONSE_DOMAIN,id.version,id.signature,id.nonce,"200",hash,
   ].join("\n"))));

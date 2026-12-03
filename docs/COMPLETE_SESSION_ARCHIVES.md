@@ -28,19 +28,45 @@ Tracing and notification opt-out headers do not disable session archiving.
 Before generation, the redacted request is accepted into a durable SQLite event
 journal in the existing global capacity coordinator. Search results and node
 outputs are checkpointed before downstream consumption. The final answer is
-accepted and materialized in R2 before JSON delivery or the first SSE answer
-token. A cache entry without its retrieval snapshot is treated as a miss.
+accepted into the journal before JSON delivery or the first SSE answer token.
+JSON delivery and SSE completion also await their terminal journal receipts.
+A cache entry without its retrieval snapshot is treated as a miss.
+
+R2 is not called during an active chat. After five minutes without a new event
+or accepted UI activity, a durable alarm uploads the complete journal prefix to
+one session JSON. Normal completion uses one R2 PUT for the whole session.
+Recovery from an uncertain PUT may require a HEAD and an identical conditional
+replay. If new activity arrives, retries wait until the next idle deadline. R2 outages leave the journal and reservation intact for later recovery;
+they do not delay answers after journal admission succeeds.
+
+The UI closes the embedded widget after five minutes without a trusted typing,
+keyboard, click, wheel or touch interaction. A completed response starts a fresh
+five-minute window; bounded in-flight generation suspends closure. Background
+resume checks the actual deadline before allowing another message. Standalone
+chat ends with a restart button. Reopening a timed-out widget creates a fresh
+session ID. Browser tabs are not forcibly closed.
+
+Real interactions send a bounded activity update at most once per minute, with
+one trailing update when needed. The remaining idle duration preserves the
+last interaction time instead of adding a minute at receipt. No recurring
+keepalive runs during passive time. Lost activity requests can let the server
+archive earlier than the browser deadline, but do not lose journaled turns.
+Browser closure requires no final network request. If an API client resumes an
+older session ID, the same JSON is replaced after its next idle period.
 
 Each event has an immutable identity and digest. Exact retries return the same
 receipt; conflicting payloads, owners, sequence gaps and late generation results
 are rejected. The session JSON is streamed from the journal, serialized by the
-coordinator and conditionally replaced using the previous object's ETag. Alarms
+coordinator and conditionally replaced using the previous object's ETag.
+Projection I/O is separate from transactional event admission. Every upload pins
+its event ordinal, timestamp, digest, size and reservation, so concurrent new
+turns cannot change an in-flight JSON or lose their future reservation. Alarms
 replay durable work after interruptions and explicitly reschedule through
 outages. A lost receipt does not release reserved bytes or discard payloads.
 
-Storage admission or publication failures produce a retryable HTTP 503 (or an
-SSE error event if streaming has already started) rather than an unarchived
-answer. A process crash can leave a started turn
+Journal admission failures produce a retryable HTTP 503 (or an SSE error
+event if streaming has already started), rather than an answer without a durable
+checkpoint. A process crash can leave a started turn
 with its last completed checkpoint; it cannot recover work that never reached a
 durable checkpoint. The archive is for analysis and does not replace the serving
 conversation-history backend or implement visitor chat restoration.
@@ -68,7 +94,10 @@ python scripts/export_session_archives.py --download --gcp-project intelytix \
   --input local/private-session-archives --output local/session-analysis
 ```
 
-Use `--conversation <opaque-id>` to download one session. The input folder keeps
+The batch command skips active and not-yet-materialized sessions. An explicit
+`--conversation <opaque-id>` waits only briefly for publication and reports a
+pending archive if that session has not reached its idle deadline.
+Use `--conversation <opaque-id>` to download one completed session. The input folder keeps
 the original session JSON files. The output contains `turns.jsonl` with full turn
 records and `summary.json` with counts, incomplete/failed turns, latency
 percentiles, runtime grounding outcomes, cache usage, retrieved-source frequency
@@ -80,3 +109,12 @@ with owner-only permissions. Keep downloads and analysis outputs private.
 `ARCHIVE_IDENTITY_KEY` and `ARCHIVE_WORKER_VERSION` are supplied to Cloud Run from
 Secret Manager. The normal home-repository release workflow preserves this
 configuration. The older minimized v1 capture remains disabled.
+
+## Deployment compatibility
+
+The additive SQLite migration transfers each legacy pending reservation once.
+Do not roll the Worker back to the pre-migration implementation: it does not
+understand split pending and future reservations. App rollback can disable v2
+capture while preserving the migrated Worker and all stored journals. Deploy
+Worker fixes forward and update the pinned Worker version secret together with
+the next app revision.

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { ArchiveEnv, CAPACITY, MARGIN, MAX_ROWS, digest, hex, hexId, requireThat } from "./policy";
+import { ArchiveEnv, CAPACITY, Hold, MARGIN, MAX_ROWS, SESSION_IDLE_MS, digest, hex, hexId, requireThat } from "./policy";
 import { uniqueKeys } from "./record";
 
 export const MAX_EVENT_BYTES = 1_000_000;
@@ -7,11 +7,11 @@ export const SESSION_PREFIX = "ibola/archives/v2/sessions/";
 type Event = { schema_version: number; conversation_id: string; turn_id: string;
   event_id: string; index: number; kind: string; timestamp: string; payload: Record<string, unknown> };
 type Session = { conversation: string; revision: number; materialized: number; charge: number;
-  reserved: number; etag: string; pending: number; pending_digest: string; pending_size: number;
+  reserved: number; pending_reserved: number; pending_touched: number; retry_at: number; etag: string; pending: number; pending_digest: string; pending_size: number;
   touched: number; written: number };
 type Turn = { turn: string; sequence: number; status: string; request: string; result: string; delivery: string };
-export type SessionResult = { outcome: string; [key: string]: string | number | boolean | null | undefined };
-type Accounting = {
+export type SessionResult = { outcome: string; [key: string]: string | number | boolean | ReadableStream | null | undefined };
+export type Accounting = {
   reserve(bytes: number): void;
   acknowledge(reserved: number, difference: number): void;
   effect<T>(a: number, b: number, action: () => Promise<T>): Promise<T>;
@@ -64,6 +64,17 @@ export class SessionArchives {
       charge INTEGER NOT NULL DEFAULT 0,reserved INTEGER NOT NULL DEFAULT 0,etag TEXT NOT NULL DEFAULT '',
       pending INTEGER NOT NULL DEFAULT 0,pending_digest TEXT NOT NULL DEFAULT '',pending_size INTEGER NOT NULL DEFAULT 0,
       touched INTEGER NOT NULL,written INTEGER NOT NULL DEFAULT 0)`);
+    // One-time additive migration. Legacy jobs admitted no later events, so
+    // their reservation and timestamp belong entirely to the pinned job.
+    this.storage.transactionSync(() => {
+      const columns = new Set(this.storage.sql.exec<{name:string}>("PRAGMA table_info(session_v2)").toArray().map(row=>row.name));
+      if (!columns.has("pending_reserved")) {
+        this.storage.sql.exec("ALTER TABLE session_v2 ADD COLUMN pending_reserved INTEGER NOT NULL DEFAULT 0");
+        this.storage.sql.exec("ALTER TABLE session_v2 ADD COLUMN pending_touched INTEGER NOT NULL DEFAULT 0");
+        this.storage.sql.exec("UPDATE session_v2 SET pending_reserved=reserved,reserved=0,pending_touched=touched WHERE pending>0");
+      }
+      if (!columns.has("retry_at")) this.storage.sql.exec("ALTER TABLE session_v2 ADD COLUMN retry_at INTEGER NOT NULL DEFAULT 0");
+    });
     this.storage.sql.exec(`CREATE TABLE IF NOT EXISTS session_v2_turns (
       turn TEXT PRIMARY KEY,conversation TEXT NOT NULL,sequence INTEGER NOT NULL,status TEXT NOT NULL,
       request TEXT NOT NULL,result TEXT NOT NULL DEFAULT '',delivery TEXT NOT NULL DEFAULT '',
@@ -78,27 +89,37 @@ export class SessionArchives {
   private session(conversation: string): Session | undefined {
     return this.storage.sql.exec<Session>("SELECT * FROM session_v2 WHERE conversation=?", conversation).toArray()[0];
   }
-  private async schedule(): Promise<void> {
-    const current = await this.storage.getAlarm();
-    if (current === null || current > this.clock() + 1500) await this.storage.setAlarm(this.clock() + 1500);
+  private alarmSerial: Promise<void> = Promise.resolve();
+  async schedule(notBefore = this.clock() + 1000): Promise<void> {
+    const operation=this.alarmSerial.then(async()=>{
+      const row=this.storage.sql.exec<{due:number|null}>(`SELECT MIN(CASE WHEN pending>0 THEN MAX(retry_at,touched+?) ELSE touched+? END) due FROM session_v2 WHERE materialized<revision`,SESSION_IDLE_MS,SESSION_IDLE_MS).one();
+      if (row.due===null) return;
+      const due=Math.max(notBefore,row.due),current=await this.storage.getAlarm();
+      if (current===null || current>due) await this.storage.setAlarm(due);
+    });
+    this.alarmSerial=operation.then(()=>undefined,()=>undefined);await operation;
+  }
+  async touch(conversation:string,remaining:number): Promise<SessionResult> {
+    requireThat(Number.isSafeInteger(remaining) && remaining>0 && remaining<=SESSION_IDLE_MS,"invalid_idle_remaining");
+    const s=this.session(conversation);
+    if (!s) return {outcome:"absent"};
+    if (s.touched+SESSION_IDLE_MS<=this.clock()) return {outcome:"expired"};
+    // Activity carries only a bounded remaining duration, never browser timestamps.
+    this.storage.sql.exec("UPDATE session_v2 SET touched=MAX(touched,?) WHERE conversation=?",this.clock()-SESSION_IDLE_MS+remaining,conversation);
+    await this.schedule();await this.storage.sync();return {outcome:"accepted"};
   }
   async accept(body: ArrayBuffer, conversation: string, turn: string, event: string): Promise<SessionResult> {
     const value = validateEvent(body, conversation, turn, event), hash = await digest(body);
-    const old = this.storage.sql.exec<{digest: string; conversation: string; turn: string}>(
-      "SELECT digest,conversation,turn FROM session_v2_events WHERE event=?", event).toArray()[0];
+    const old = this.storage.sql.exec<{digest: string; conversation: string; turn: string; ordinal:number}>(
+      "SELECT digest,conversation,turn,ordinal FROM session_v2_events WHERE event=?", event).toArray()[0];
     if (old) {
       requireThat(old.digest === hash && old.conversation === conversation && old.turn === turn, "conflicting_event_identity");
       const s = this.session(conversation)!;
       await this.schedule();
-      return { outcome: "accepted", digest: hash, revision: s.revision, materialized_revision: s.materialized };
-    }
-    const s = this.session(conversation);
-    // Settle an uncertain replacement before admitting mutations of that session.
-    if (s?.pending) {
-      await this.flush(conversation);
-      if (this.session(conversation)!.pending) return { outcome: "held", reason: "materialization_pending" };
+      return { outcome: "accepted", digest: hash, revision: old.ordinal, materialized_revision: s.materialized };
     }
     const text = new TextDecoder().decode(body);
+    let ordinal = 0;
     this.storage.transactionSync(() => {
       const count = this.storage.sql.exec<{n: number}>("SELECT COUNT(*) n FROM session_v2_events").one().n;
       requireThat(count < MAX_ROWS && this.storage.sql.databaseSize < 480_000_000, "session_journal_capacity");
@@ -125,9 +146,9 @@ export class SessionArchives {
       // Reserve the entire next replacement, including the previous version,
       // before acknowledging any payload. No capacity refund on uncertainty.
       const growth = body.byteLength * 3 + 4096;
-      const reservation = (current.reserved || current.charge) + growth;
+      const reservation = (current.reserved || (current.pending ? current.pending_size + MARGIN : current.charge)) + growth;
       this.account.reserve(reservation - current.reserved);
-      const revision = current.revision + 1;
+      const revision = current.revision + 1; ordinal = revision;
       this.storage.sql.exec("INSERT INTO session_v2_events VALUES(?,?,?,?,?,?,?,?)",
         event, conversation, turn, revision, value.index, value.kind, hash, text);
       this.storage.sql.exec("UPDATE session_v2 SET revision=?,reserved=?,touched=? WHERE conversation=?",
@@ -141,20 +162,26 @@ export class SessionArchives {
     });
     await this.schedule(); await this.storage.sync();
     const current = this.session(conversation)!;
-    return { outcome: "accepted", digest: hash, revision: current.revision, materialized_revision: current.materialized };
+    return { outcome: "accepted", digest: hash, revision: ordinal, materialized_revision: current.materialized };
   }
   private *parts(s: Session): Generator<string> {
-    yield `{"schema_version":2,"redaction_version":2,"conversation_id":${JSON.stringify(s.conversation)},"revision":${s.revision},"updated_at":${JSON.stringify(new Date(s.touched).toISOString())},"turns":[`;
+    const revision=s.pending || s.revision, touched=s.pending ? s.pending_touched : s.touched;
+    yield `{"schema_version":2,"redaction_version":2,"conversation_id":${JSON.stringify(s.conversation)},"revision":${revision},"updated_at":${JSON.stringify(new Date(touched).toISOString())},"turns":[`;
     let first = true;
-    for (const t of this.storage.sql.exec<Turn>("SELECT * FROM session_v2_turns WHERE conversation=? ORDER BY sequence", s.conversation)) {
+    for (const t of this.storage.sql.exec<Turn>(`SELECT t.* FROM session_v2_turns t WHERE conversation=?
+      AND EXISTS(SELECT 1 FROM session_v2_events e WHERE e.turn=t.turn AND e.kind='request' AND e.ordinal<=?) ORDER BY sequence`, s.conversation,revision)) {
       if (!first) yield ","; first = false;
       const request = JSON.parse(t.request) as Record<string, unknown>;
-      const result = t.result ? JSON.parse(t.result) as Record<string, unknown> : null;
-      yield JSON.stringify({turn_id:t.turn,sequence:t.sequence,status:t.status,question:request.question,
-        answer:result?.answer ?? null,request,response:result,delivery:t.delivery ? JSON.parse(t.delivery) : {observation:"unknown"}}).slice(0,-1);
+      const terminal=this.storage.sql.exec<{body:string;kind:string}>("SELECT body,kind FROM session_v2_events WHERE turn=? AND ordinal<=? AND kind IN('result','failure') ORDER BY ordinal DESC LIMIT 1",t.turn,revision).toArray()[0];
+      const result=terminal ? (JSON.parse(terminal.body) as Event).payload : null;
+      const execution=result?.execution_metadata as Record<string,unknown>|undefined;
+      const status=!terminal ? "started" : terminal.kind==="failure" || ["error","timeout"].includes(String(execution?.initial_agent_type??result?.agent_type)) ? "failed" : "completed";
+      const delivery=this.storage.sql.exec<{body:string}>("SELECT body FROM session_v2_events WHERE turn=? AND ordinal<=? AND kind='delivery' ORDER BY ordinal DESC LIMIT 1",t.turn,revision).toArray()[0];
+      yield JSON.stringify({turn_id:t.turn,sequence:t.sequence,status,question:request.question,
+        answer:result?.answer ?? null,request,response:result,delivery:delivery ? (JSON.parse(delivery.body) as Event).payload : {observation:"unknown"}}).slice(0,-1);
       yield ',"events":[';
       let firstEvent = true;
-      for (const e of this.storage.sql.exec<{body: string}>("SELECT body FROM session_v2_events WHERE turn=? ORDER BY event_index", t.turn)) {
+      for (const e of this.storage.sql.exec<{body: string}>("SELECT body FROM session_v2_events WHERE turn=? AND ordinal<=? ORDER BY event_index", t.turn,revision)) {
         if (!firstEvent) yield ","; firstEvent = false; yield e.body;
       }
       yield "]}";
@@ -167,9 +194,9 @@ export class SessionArchives {
       object.checksums.sha256 && hex(object.checksums.sha256)===s.pending_digest && object.storageClass==="Standard", "session_receipt_mismatch");
     this.storage.transactionSync(() => {
       const current = this.session(s.conversation)!;
-      requireThat(current.revision === s.pending && current.pending === s.pending, "session_revision_changed");
-      this.account.acknowledge(current.reserved, s.pending_size + MARGIN - current.charge);
-      this.storage.sql.exec(`UPDATE session_v2 SET materialized=pending,charge=?,reserved=0,etag=?,pending=0,
+      requireThat(current.pending === s.pending && current.pending_digest === s.pending_digest, "session_revision_changed");
+      this.account.acknowledge(current.pending_reserved, s.pending_size + MARGIN - current.charge);
+      this.storage.sql.exec(`UPDATE session_v2 SET materialized=pending,charge=?,pending_reserved=0,pending_touched=0,retry_at=0,etag=?,pending=0,
         pending_digest='',pending_size=0,written=? WHERE conversation=?`,s.pending_size+MARGIN,object.etag,this.clock(),s.conversation);
     });
   }
@@ -177,30 +204,41 @@ export class SessionArchives {
     let s = this.session(conversation);
     if (!s) return {outcome:"absent"};
     if (s.materialized === s.revision && !s.pending) return {outcome:"materialized",revision:s.revision,materialized_revision:s.materialized};
+    if (this.clock() < s.touched + SESSION_IDLE_MS) {await this.schedule();return {outcome:"accepted",reason:"session_active",revision:s.revision,materialized_revision:s.materialized};}
     if (this.clock() < s.written + 1100) {await this.schedule();return {outcome:"accepted",revision:s.revision,materialized_revision:s.materialized};}
     const key = SESSION_PREFIX + conversation + ".json";
     if (s.pending) {
-      const observed = await this.account.effect(0,1,() => this.env.BLOBS.head(key));
+      this.storage.sql.exec("UPDATE session_v2 SET retry_at=? WHERE conversation=?",this.clock()+15_000,conversation);
+      const observed = await this.account.effect(0,1,() => {
+        requireThat(this.session(conversation)!.touched+SESSION_IDLE_MS<=this.clock(),"session_active");
+        return this.env.BLOBS.head(key);
+      });
       if (observed?.customMetadata?.digest === s.pending_digest && observed.customMetadata?.revision === String(s.pending)) {
-        this.acknowledge(s,observed);await this.storage.sync();return this.flush(conversation);
+        this.acknowledge(s,observed);await this.schedule();await this.storage.sync();
+        const current=this.session(conversation)!;return {outcome:current.materialized===current.revision?"materialized":"accepted",revision:current.revision,materialized_revision:current.materialized};
       }
       requireThat((observed?.etag ?? "") === s.etag, "session_object_changed_externally");
     } else {
       const hash = createHash("sha256");let size = 0;
       for (const part of this.parts(s)) {const bytes=encoder.encode(part);size+=bytes.byteLength;hash.update(bytes);}
       requireThat(size+MARGIN <= s.reserved,"session_reservation_insufficient");
-      this.storage.sql.exec("UPDATE session_v2 SET pending=revision,pending_digest=?,pending_size=? WHERE conversation=?",hash.digest("hex"),size,conversation);
+      this.storage.sql.exec("UPDATE session_v2 SET pending=revision,pending_digest=?,pending_size=?,pending_touched=touched,pending_reserved=reserved,reserved=0,retry_at=? WHERE conversation=?",hash.digest("hex"),size,this.clock()+15_000,conversation);
       await this.storage.sync();s=this.session(conversation)!;
     }
     const pending = s;
     // A stale retry is fenced by the exact previous ETag. The replayable body
     // and digest are durable, so lost receipts cannot produce stale overwrites.
     const body = new FixedLengthStream(pending.pending_size);
-    const writing = this.account.effect(1,0,() => this.env.BLOBS.put(key,body.readable,{
+    let deferred=false;
+    const writing = this.account.effect(1,0,() => {
+      if (this.session(conversation)!.touched+SESSION_IDLE_MS>this.clock()) {
+        deferred=true;throw new Hold("session_active");
+      }
+      return this.env.BLOBS.put(key,body.readable,{
       onlyIf: pending.etag ? {etagMatches:pending.etag} : {etagDoesNotMatch:"*"},
       sha256:pending.pending_digest,storageClass:"Standard",httpMetadata:{contentType:"application/json",cacheControl:"no-store"},
       customMetadata:{conversation,digest:pending.pending_digest,revision:String(pending.pending)},
-    }));
+    });});
     const writer = body.writable.getWriter();
     // A provider failure before consuming the stream must also unblock its writer.
     const stopped = writing.then(() => {throw new Error("upload_ended");});
@@ -213,12 +251,13 @@ export class SessionArchives {
     } catch {void writer.abort().catch(() => undefined);await writing.catch(() => undefined);}
     await this.schedule();await this.storage.sync();
     const current=this.session(conversation)!;
-    return {outcome:current.materialized===current.revision?"materialized":"accepted",revision:current.revision,materialized_revision:current.materialized};
+    return {outcome:current.materialized===current.revision?"materialized":"accepted",reason:deferred?"session_active":undefined,revision:current.revision,materialized_revision:current.materialized};
   }
   async recover(): Promise<void> {
-    const dirty=this.storage.sql.exec<{conversation:string}>("SELECT conversation FROM session_v2 WHERE materialized<revision ORDER BY touched LIMIT 4").toArray();
-    for (const row of dirty) {try {await this.flush(row.conversation);} catch { /* Retain data and reservations for the next alarm. */ }}
-    if (dirty.length) await this.storage.setAlarm(this.clock()+15_000);
+    const dirty=this.storage.sql.exec<{conversation:string}>(`SELECT conversation FROM session_v2
+      WHERE materialized<revision AND touched+?<=? AND (pending=0 OR retry_at<=?) ORDER BY touched LIMIT 1`,SESSION_IDLE_MS,this.clock(),this.clock()).toArray();
+    for (const row of dirty) {try {await this.flush(row.conversation);} catch { /* Preserve uncertain work and reservations. */ }}
+    await this.schedule();
   }
   health(): SessionResult {
     const counts=this.storage.sql.exec<{sessions:number;pending:number;events:number}>(`SELECT COUNT(*) sessions,
@@ -227,25 +266,40 @@ export class SessionArchives {
     return {outcome:"ready",...counts,capacity_bytes:CAPACITY,journal_bytes:this.storage.sql.databaseSize};
   }
   async read(conversation: string): Promise<SessionResult> {
+    const active=this.session(conversation);
+    if (active && active.touched+SESSION_IDLE_MS>this.clock()) return {outcome:"accepted",reason:"session_active"};
     const state=await this.flush(conversation);
     if (state.outcome!=="materialized") return state;
     const s=this.session(conversation)!;
-    const object=await this.account.effect(0,1,()=>this.env.BLOBS.get(SESSION_PREFIX+conversation+".json"));
-    requireThat(object && object.size<=20_000_000 && object.etag===s.etag && object.customMetadata?.revision===String(s.revision),"session_read_unavailable");
+    const object=await this.account.effect(0,1,async()=>{
+      if (this.session(conversation)!.touched+SESSION_IDLE_MS>this.clock()) return null;
+      return this.env.BLOBS.get(SESSION_PREFIX+conversation+".json");
+    });
+    if (!object) return {outcome:"accepted",reason:"session_active"};
+    requireThat(object.size<=20_000_000 && object.etag===s.etag && object.customMetadata?.revision===String(s.materialized),"session_read_unavailable");
     return {outcome:"materialized",document:await object.text(),revision:s.revision};
   }
-  async downloadGrant(conversation: string): Promise<SessionResult> {
+  async download(conversation: string): Promise<SessionResult> {
+    const active=this.session(conversation);
+    if (active && active.touched+SESSION_IDLE_MS>this.clock()) return {outcome:"accepted",reason:"session_active"};
     const state=await this.flush(conversation);
     if (state.outcome!=="materialized") return state;
     const s=this.session(conversation)!;
-    // Charge the gateway's single conditional GET before issuing its grant.
-    // An interrupted gateway is conservatively charged, never refunded.
-    await this.account.effect(0,1,async()=>undefined);
-    return {outcome:"materialized",key:SESSION_PREFIX+conversation+".json",etag:s.etag,size:s.charge-MARGIN,revision:s.materialized};
+    // Spend and synchronize first, then recheck activity immediately before GET.
+    // No await may separate the last activity check from R2 dispatch.
+    const object=await this.account.effect(0,1,async()=>{
+      if (this.session(conversation)!.touched+SESSION_IDLE_MS>this.clock()) return null;
+      return this.env.BLOBS.get(SESSION_PREFIX+conversation+".json",{onlyIf:{etagMatches:s.etag}});
+    });
+    if (!object) return {outcome:"accepted",reason:"session_active"};
+    requireThat("body" in object && object.body instanceof ReadableStream && object.etag===s.etag && object.size===s.charge-MARGIN &&
+      object.customMetadata?.conversation===conversation && object.customMetadata?.revision===String(s.materialized) &&
+      object.checksums.sha256,"session_read_unavailable");
+    return {outcome:"materialized",stream:object.body,digest:hex(object.checksums.sha256),size:object.size,revision:s.materialized};
   }
   list(after: string): SessionResult {
     if (after) hexId(after);
     const rows=this.storage.sql.exec<Session>("SELECT * FROM session_v2 WHERE conversation>? ORDER BY conversation LIMIT 51",after).toArray();
-    return {outcome:"ready",listing:JSON.stringify(rows.slice(0,50).map(s=>({conversation_id:s.conversation,revision:s.revision,materialized_revision:s.materialized,object_key:SESSION_PREFIX+s.conversation+".json"}))),next_cursor:rows.length>50?rows[49].conversation:null};
+    return {outcome:"ready",listing:JSON.stringify(rows.slice(0,50).map(s=>({conversation_id:s.conversation,revision:s.revision,materialized_revision:s.materialized,active:s.touched+SESSION_IDLE_MS>this.clock(),idle_deadline:s.touched+SESSION_IDLE_MS,object_key:SESSION_PREFIX+s.conversation+".json"}))),next_cursor:rows.length>50?rows[49].conversation:null};
   }
 }

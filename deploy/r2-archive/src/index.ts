@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { Identity, respond, respondStream, signingKey, verifyRequest } from "./auth";
-import { ArchiveLedger, type Call, type Result } from "./ledger";
+import { ArchiveLedger, LOCAL_SESSION_ACTIONS, type Call, type Result } from "./ledger";
 import { ArchiveEnv, Hold, MAX_TURN, checkConfig, digest, integer, requireThat } from "./policy";
 import { MAX_EVENT_BYTES } from "./sessions";
 
@@ -22,18 +22,20 @@ export class CapacityCoordinator extends DurableObject<ArchiveEnv> {
     ctx.blockConcurrencyWhile(async () => this.ledger.initialize());
   }
   async handle(call: Call): Promise<Result> {
-    const operation=this.serial.then(async () => {
+    const execute=async () => {
       try { return await this.ledger.handle(call); }
       catch(error) { return call.action.startsWith("session_") && error instanceof Hold ?
         {outcome:"held",reason:error.code} : { outcome:"uncertain" }; }
-    });
+    };
+    if (LOCAL_SESSION_ACTIONS.has(call.action)) return execute();
+    const operation=this.serial.then(execute);
     this.serial=operation.then(()=>undefined,()=>undefined);
     return operation;
   }
   async alarm(): Promise<void> {
     const operation=this.serial.then(async()=>{
       try {await this.ledger.recoverSessions();}
-      catch {await this.ctx.storage.setAlarm(Date.now()+60_000);}
+      catch {await this.ledger.scheduleSessionRecovery();}
     });
     this.serial=operation.then(()=>undefined,()=>undefined);
     await operation;
@@ -83,7 +85,7 @@ export default {
     const bootstrap=url.pathname==="/v1/archive-bootstrap" && request.method==="POST";
     const health=url.pathname==="/v1/archive-health" && request.method==="GET";
     const eventRoute=/^\/v2\/archive\/events\/([a-f0-9]{64})\/([a-f0-9]{32})\/([a-f0-9]{32})(\/status)?$/.exec(url.pathname);
-    const sessionRoute=/^\/v2\/archive\/sessions\/([a-f0-9]{64})(\/(?:flush|download))?$/.exec(url.pathname);
+    const sessionRoute=/^\/v2\/archive\/sessions\/([a-f0-9]{64})(\/(?:flush|download|activity))?$/.exec(url.pathname);
     const ownerList=url.pathname==="/v2/archive/sessions" && request.method==="POST";
     const ownerHealth=url.pathname==="/v2/archive/health" && request.method==="GET";
     const ownerRead=!!sessionRoute && !sessionRoute[2] && request.method==="GET";
@@ -93,6 +95,7 @@ export default {
     else if (ownerDownload) action="session_download";
     else if (ownerHealth) action="session_health";
     else if (ownerRead) action="session_read";
+    else if (sessionRoute?.[2]==="/activity" && request.method==="POST") action="session_touch";
     else if (sessionRoute?.[2]==="/flush" && request.method==="POST") action="session_flush";
     else if (eventRoute?.[4] && request.method==="GET") action="session_event_status";
     else if (eventRoute && !eventRoute[4] && request.method==="PUT") action="session_event";
@@ -120,9 +123,9 @@ export default {
     } catch {return closed();}
     try {
       requireThat(!request.headers.has("Content-Encoding"),"unsupported_encoding");
-      if (["put","session_event","session_list"].includes(action)) requireThat(request.headers.get("Content-Type")==="application/json","unsupported_content_type");
+      if (["put","session_event","session_touch","session_list"].includes(action)) requireThat(request.headers.get("Content-Type")==="application/json","unsupported_content_type");
       const body=await readBody(request,integer(identity.deadline),action.startsWith("session_")?MAX_EVENT_BYTES:MAX_TURN);
-      requireThat(await digest(body)===identity.bodyHash && (["put","session_event","session_list"].includes(action) || !body.byteLength),"body_mismatch");
+      requireThat(await digest(body)===identity.bodyHash && (["put","session_event","session_touch","session_list"].includes(action) || !body.byteLength),"body_mismatch");
       const left=integer(identity.deadline)-Date.now();
       requireThat(left>0,"deadline_expired");
       const actor=env.CAPACITY.getByName("bucket-capacity-v1",{retry:{maxRetries:0,timeoutMs:Math.min(5000,left)}});
@@ -130,12 +133,10 @@ export default {
         deadline:integer(identity.deadline),conversation:eventRoute?.[1]??sessionRoute?.[1]??route?.[1],
         turn:eventRoute?.[2]??route?.[2],event:eventRoute?.[3],body});
       if (ownerDownload && result.outcome==="materialized") {
-        const object=await env.BLOBS.get(String(result.key),{onlyIf:{etagMatches:String(result.etag)}});
-        if (object && "body" in object && object.etag===result.etag && object.size===result.size &&
-          object.customMetadata?.conversation===sessionRoute![1] && object.customMetadata?.revision===String(result.revision)) return respondStream(key,identity,object);
-        return respond(key,identity,503,{outcome:"held",reason:"snapshot_changed"});
+        requireThat(result.stream instanceof ReadableStream && typeof result.digest==="string" && typeof result.size==="number","download_stream_unavailable");
+        return respondStream(key,identity,{body:result.stream,digest:result.digest,size:result.size});
       }
-      return respond(key,identity,["uncertain","held"].includes(result.outcome)?503:200,result);
+      return respond(key,identity,(["uncertain","held"].includes(result.outcome) || (ownerDownload && result.outcome!=="materialized"))?503:200,result);
     } catch {return respond(key,identity,503,{outcome:"uncertain"});}
   },
 };

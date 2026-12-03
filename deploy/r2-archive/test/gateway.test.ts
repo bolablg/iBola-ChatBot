@@ -1,4 +1,4 @@
-import { env as nativeEnv, reset } from "cloudflare:test";
+import { env as nativeEnv, reset, runInDurableObject } from "cloudflare:test";
 import { beforeEach,describe,expect,it } from "vitest";
 import gateway from "../src/index";
 import { Identity,respond,signRequest,signingKey,verifyRequest } from "../src/auth";
@@ -66,6 +66,7 @@ describe("private authenticated archive gateway",()=>{
       timestamp:"2026-12-03T20:00:00Z",payload:{question:"A fictional question?",endpoint:"/ask-agentic"}};
     const write=await request(`/v2/archive/events/${conversation}/${turn}/${event}`,"PUT",bytes(JSON.stringify(value)));
     expect((await gateway.fetch(write.request,env)).status).toBe(200);
+    await runInDurableObject(env.CAPACITY.getByName("bucket-capacity-v1"),(_i,state)=>state.storage.sql.exec("UPDATE session_v2 SET touched=0"));
     const download=await request(`/v2/archive/sessions/${conversation}/download`,"GET",new ArrayBuffer(0),"owner");
     const response=await gateway.fetch(download.request,env);expect(response.status).toBe(200);
     const raw=await response.arrayBuffer(),hash=await digest(raw);

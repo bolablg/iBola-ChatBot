@@ -162,7 +162,12 @@ class CaptureCleanupMiddleware:
             if scope.get("type") == "http":
                 session_capture = scope.pop("ibola.complete_session_archive", None)
                 if session_capture is not None:
-                    await session_capture.finish_stream(completed=False)
+                    from app.services.session_archive import ArchiveUnavailable
+
+                    try:
+                        await session_capture.finish_stream(completed=False)
+                    except ArchiveUnavailable:
+                        logger.error("archive_stream_terminal_receipt_unavailable")
                 capture = scope.pop(_SCOPE_KEY, None)
                 if capture is not None:
                     await capture.finish_stream(completed=False)

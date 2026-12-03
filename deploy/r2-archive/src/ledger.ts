@@ -7,12 +7,13 @@ import { validateTurn } from "./record";
 import { SessionArchives } from "./sessions";
 
 export type Action = "bootstrap" | "health" | "begin" | "abort" | "put" | "status" |
-  "session_event" | "session_event_status" | "session_flush" | "session_read" | "session_list" | "session_health" | "session_download";
+  "session_event" | "session_touch" | "session_event_status" | "session_flush" | "session_read" | "session_list" | "session_health" | "session_download";
 export interface Call {
   action: Action; version: string; nonce: string; deadline: number;
   conversation?: string; turn?: string; event?: string; body?: ArrayBuffer;
 }
-export type Result = { outcome: string; digest?: string; [key: string]: string | number | boolean | null | undefined };
+export const LOCAL_SESSION_ACTIONS: ReadonlySet<Action> = new Set(["session_event","session_touch","session_event_status","session_health","session_list"]);
+export type Result = { outcome: string; digest?: string; [key: string]: string | number | boolean | ReadableStream | null | undefined };
 type Meta = { epoch: string; ready: number; cursor: string | null; floor: number; occupied: number; reserved: number; clock: number };
 type Operation = { turn: string; conversation: string; phase: string; digest: string; size: number; charge: number; created: number };
 type Conversation = { conversation: string; phase: string; touched: number };
@@ -292,9 +293,9 @@ export class ArchiveLedger {
     } catch { return { outcome: "uncertain" }; }
     await this.storage.sync(); return this.summary(this.owner(call));
   }
-  /** Caller serializes across awaits with blockConcurrencyWhile. */
+  /** Only effectful operations share the projection queue. Local admission is transactional. */
   async handle(call: Call): Promise<Result> {
-    this.effects=0; this.admit(call); await this.storage.sync();
+    if (!LOCAL_SESSION_ACTIONS.has(call.action)) this.effects=0; this.admit(call); await this.storage.sync();
     if (call.action === "bootstrap") return this.bootstrap(call);
     const meta = this.meta();
     if (call.action === "health") return { outcome: meta.ready ? "ready" : "bootstrapping", protected_bytes:meta.floor,occupied_bytes:meta.occupied,reserved_bytes:meta.reserved,capacity_bytes:CAPACITY };
@@ -307,14 +308,20 @@ export class ArchiveLedger {
         return this.sessions.list(value.after);
       }
       hexId(call.conversation!);
+      if (call.action==="session_touch") {
+        const value=JSON.parse(new TextDecoder().decode(call.body)) as {remaining_ms:number};
+        requireThat(Object.keys(value).length===1,"invalid_idle_activity");
+        return this.sessions.touch(call.conversation!,value.remaining_ms);
+      }
       if (call.action==="session_flush") return this.sessions.flush(call.conversation!);
       if (call.action==="session_read") return this.sessions.read(call.conversation!);
-      if (call.action==="session_download") return this.sessions.downloadGrant(call.conversation!);
+      if (call.action==="session_download") return this.sessions.download(call.conversation!);
       hexId(call.turn!,32);hexId(call.event!,32);
       if (call.action==="session_event_status") {
-        const row=this.storage.sql.exec<{digest:string;conversation:string;turn:string}>("SELECT digest,conversation,turn FROM session_v2_events WHERE event=?",call.event!).toArray()[0];
+        const row=this.storage.sql.exec<{digest:string;conversation:string;turn:string;ordinal:number}>("SELECT digest,conversation,turn,ordinal FROM session_v2_events WHERE event=?",call.event!).toArray()[0];
         requireThat(!row || (row.conversation===call.conversation && row.turn===call.turn),"event_owner_mismatch");
-        return row?{outcome:"accepted",digest:row.digest}:{outcome:"absent"};
+        await this.storage.sync();
+        return row?{outcome:"accepted",digest:row.digest,revision:row.ordinal}:{outcome:"absent"};
       }
       return this.sessions.accept(call.body!,call.conversation!,call.turn!,call.event!);
     }
@@ -338,6 +345,7 @@ export class ArchiveLedger {
     }
     await this.storage.sync(); return result;
   }
+  async scheduleSessionRecovery(): Promise<void> {await this.sessions.schedule(this.clock()+60_000);}
   async recoverSessions(): Promise<void> {
     this.effects=0;
     checkConfig(this.env,this.env.CF_VERSION_METADATA.id,this.clock());
