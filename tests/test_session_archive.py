@@ -138,6 +138,7 @@ def test_all_endpoints_have_one_request_result_and_complete_retrieval(
     assert "Complete fictional chunk." not in response.text
     assert len({event["turn_id"] for event in writer.events}) == 1
     assert [event["index"] for event in writer.events] == list(range(4))
+    assert writer.flushes == []
 
 
 def test_admission_failure_prevents_generation(test_client, writer, model):
@@ -150,12 +151,17 @@ def test_admission_failure_prevents_generation(test_client, writer, model):
 
 
 @pytest.mark.parametrize("path", ["/ask-agentic", "/ask", "/chat"])
-def test_publication_failure_never_returns_a_successful_json_answer(
+def test_terminal_journal_failure_never_returns_a_successful_json_answer(
     test_client, writer, model, path
 ):
-    writer.flush = AsyncMock(
-        side_effect=ArchiveUnavailable("fictional publication failure")
-    )
+    original = writer.event
+
+    async def fail_terminal(record):
+        if record["kind"] == "delivery":
+            raise ArchiveUnavailable("fictional journal failure")
+        return await original(record)
+
+    writer.event = fail_terminal
     response = test_client.post(
         path, json={"session_id": "x", "user_input": "Question?"}
     )
@@ -238,7 +244,7 @@ async def test_persists_before_first_answer_token_and_records_interruptions(writ
     token = await anext(stream)
     assert "event: token" in token
     assert any(event["kind"] == "result" for event in writer.events)
-    assert writer.flushes
+    assert writer.flushes == []
     await stream.aclose()
     assert writer.events[-1]["payload"]["observation"] == "stream_interrupted"
     assert (
@@ -398,6 +404,7 @@ async def test_populated_owner_listing_and_atomic_downloads(tmp_path):
                         "conversation_id": value,
                         "object_key": "ibola/archives/v2/sessions/" + value + ".json",
                         "revision": 1,
+                        "materialized_revision": 1,
                     }
                     for value in identifiers
                 ]
@@ -737,3 +744,88 @@ def test_streamed_analysis_accepts_large_sessions_and_rejects_partial_json(tmp_p
     with pytest.raises(ValueError):
         analyze(source, tmp_path / "invalid")
     assert not (tmp_path / "invalid/turns.jsonl").exists()
+
+
+@pytest.mark.parametrize("outcome", ["accepted", "absent", "expired"])
+def test_activity_relay_is_bounded_private_and_does_not_publish(
+    test_client, writer, monkeypatch, outcome
+):
+    from app.routes import session_activity
+
+    monkeypatch.setattr(
+        session_activity, "get_archive_settings", lambda: writer.settings
+    )
+    monkeypatch.setattr(session_activity, "SessionTransport", lambda *_: writer)
+    writer.request = AsyncMock(return_value={"outcome": outcome})
+    response = test_client.post(
+        "/session/activity",
+        json={"session_id": "web-opaque", "remaining_ms": 240000},
+        headers={"Origin": "https://www.bolablg.com"},
+    )
+    assert response.status_code == 204
+    assert response.content == b""
+    args = writer.request.call_args.args
+    assert args[0] == "POST" and args[1].endswith("/activity")
+    assert "web-opaque" not in args[1]
+    assert json.loads(args[2]) == {"remaining_ms": 240000}
+    assert writer.events == [] and writer.flushes == []
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"session_id": "x", "remaining_ms": 300001},
+        {"session_id": "x", "remaining_ms": "300000"},
+        {"session_id": "../x", "remaining_ms": 300000},
+        {"session_id": "x", "remaining_ms": 300000, "extra": "forbidden"},
+    ],
+)
+def test_activity_rejects_invalid_input(test_client, writer, body):
+    response = test_client.post(
+        "/session/activity",
+        json=body,
+        headers={"Origin": "https://chat.bolablg.com"},
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    "origin", ["https://evilbolablg.com", "null", "http://[invalid"]
+)
+def test_activity_rejects_untrusted_origins(test_client, writer, origin):
+    response = test_client.post(
+        "/session/activity",
+        json={"session_id": "x", "remaining_ms": 300000},
+        headers={"Origin": origin},
+    )
+    assert response.status_code == 403
+
+
+def test_activity_rejects_oversized_body(test_client, writer):
+    response = test_client.post(
+        "/session/activity",
+        content=b"x" * 513,
+        headers={
+            "Origin": "https://chat.bolablg.com",
+            "Content-Type": "application/json",
+        },
+    )
+    assert response.status_code == 413
+
+
+def test_sse_done_requires_durable_delivery_receipt(test_client, writer, model):
+    original = writer.event
+
+    async def fail_delivery(record):
+        if record["kind"] == "delivery":
+            raise ArchiveUnavailable("fictional terminal rejection")
+        return await original(record)
+
+    writer.event = fail_delivery
+    response = test_client.post(
+        "/ask-agentic",
+        json={"session_id": "x", "user_input": "Question?", "stream": True},
+    )
+    assert "event: error" in response.text
+    assert "event: done" not in response.text
+    assert writer.flushes == []

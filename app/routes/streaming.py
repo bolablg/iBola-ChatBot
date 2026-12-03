@@ -334,6 +334,11 @@ async def _stream_agentic_content(
 
     record_chat_turn(session_id, user_input, result)
 
+    if capture is not None and getattr(capture, "requires_snapshot", False):
+        # Journal terminal delivery before advertising successful SSE completion.
+        # R2 publication happens independently after session inactivity.
+        await capture.finish_stream(completed=True)
+
     # Final event with metadata. trace_id lets the client attach feedback to
     # this exact turn (Codex #1: SSE must surface it too).
     yield _sse_event(

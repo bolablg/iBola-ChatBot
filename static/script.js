@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const modalClose = document.getElementById('modal-close');
 
     // --- State ---
-    const sessionId = `web-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const sessionId = `web-${crypto.randomUUID()}`;
     const isEmbedMode = document.documentElement.classList.contains('minimal');
     let chatEnded = false;
     let msgIndex = 0;
@@ -526,6 +526,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     const endChat = () => {
+        if (chatEnded) return;
         chatEnded = true;
         chatApp.classList.add('chat-ended');
         userInput.disabled = true;
@@ -534,6 +535,100 @@ document.addEventListener('DOMContentLoaded', () => {
         trackEvent('chat_ended', { session_id: sessionId });
         maybeShowCsat();
     };
+
+    // --- Session inactivity ---
+    const SESSION_IDLE_MS = 5 * 60 * 1000;
+    const ACTIVITY_INTERVAL_MS = 60 * 1000;
+    let idleDeadline = Date.now() + SESSION_IDLE_MS;
+    let idleTimer = null;
+    let activityTimer = null;
+    let lastActivitySent = Date.now();
+    let pendingActivity = false;
+    let idleClosed = false;
+
+    const parentOrigin = (() => {
+        try {
+            const url = new URL(document.referrer);
+            const host = url.hostname;
+            if ((url.protocol === 'https:' && (host === 'bolablg.com' || host.endsWith('.bolablg.com'))) ||
+                (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(host))) return url.origin;
+        } catch (_) { /* A standalone page has no parent origin. */ }
+        return null;
+    })();
+
+    const closeIdleChat = () => {
+        if (idleClosed) return;
+        idleClosed = true;
+        clearTimeout(idleTimer);
+        clearTimeout(activityTimer);
+        pendingActivity = false;
+        endChat();
+        addMessage('Chat closed after 5 minutes of inactivity.', 'bot', { noFeedback: true });
+        const restart = document.createElement('button');
+        restart.type = 'button';
+        restart.className = 'action-btn';
+        restart.textContent = 'Start a new chat';
+        restart.addEventListener('click', () => window.location.reload());
+        chatMessages.insertBefore(restart, typingIndicator);
+        if (isEmbedMode && parentOrigin) {
+            window.parent.postMessage({ type: 'ibola:session-idle' }, parentOrigin);
+        }
+    };
+
+    const checkSessionIdle = () => {
+        if (idleClosed) return true;
+        if (!requestInFlight && Date.now() >= idleDeadline) closeIdleChat();
+        return idleClosed;
+    };
+
+    const armIdleTimer = () => {
+        clearTimeout(idleTimer);
+        if (!idleClosed && !requestInFlight) {
+            idleTimer = setTimeout(checkSessionIdle, Math.max(0, idleDeadline - Date.now()));
+        }
+    };
+
+    const sendPendingActivity = async () => {
+        activityTimer = null;
+        if (!pendingActivity || !hasUserSent || requestInFlight || checkSessionIdle()) return;
+        pendingActivity = false;
+        lastActivitySent = Date.now();
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+            await fetch('/session/activity', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ session_id: sessionId, remaining_ms: Math.max(1, idleDeadline - Date.now()) }),
+                signal: controller.signal,
+            });
+        } catch (_) { /* Closure and server expiry do not depend on this request. */ }
+        finally { clearTimeout(timeout); }
+    };
+
+    const noteSessionActivity = (event) => {
+        if (!event.isTrusted || checkSessionIdle()) return;
+        idleDeadline = Date.now() + SESSION_IDLE_MS;
+        armIdleTimer();
+        if (!hasUserSent || requestInFlight || chatEnded) return;
+        pendingActivity = true;
+        if (activityTimer === null) {
+            const delay = Math.max(0, lastActivitySent + ACTIVITY_INTERVAL_MS - Date.now());
+            activityTimer = setTimeout(sendPendingActivity, delay);
+        }
+    };
+
+    // Wheel and touch gestures count, programmatic scrollToBottom does not.
+    for (const name of ['input', 'keydown', 'pointerdown', 'wheel', 'touchmove']) {
+        chatApp.addEventListener(name, noteSessionActivity, { passive: true });
+    }
+    document.addEventListener('visibilitychange', checkSessionIdle);
+    window.addEventListener('pageshow', checkSessionIdle);
+    window.addEventListener('focus', checkSessionIdle);
+    window.addEventListener('message', (event) => {
+        if (event.source === window.parent && event.origin === parentOrigin && event.data?.type === 'ibola:panel-opened') checkSessionIdle();
+    });
+    armIdleTimer();
 
     // --- Textarea Auto-Grow ---
     userInput.addEventListener('input', () => {
@@ -552,8 +647,15 @@ document.addEventListener('DOMContentLoaded', () => {
     chatForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const text = userInput.value.trim();
-        if (!text || chatEnded || requestInFlight) return;
+        if (checkSessionIdle() || !text || chatEnded || requestInFlight) return;
         requestInFlight = true;
+        clearTimeout(idleTimer);
+        clearTimeout(activityTimer);
+        activityTimer = null;
+        pendingActivity = false;
+        const controller = new AbortController();
+        const requestTimeout = setTimeout(() => controller.abort(), 90000);
+        let responseCompleted = false;
         sendBtn.disabled = true;
 
         addMessage(text, 'user', { plain: true });
@@ -570,6 +672,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const res = await fetch('/ask-agentic', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
+                signal: controller.signal,
                 body: JSON.stringify({
                     user_input: text,
                     session_id: sessionId,
@@ -582,6 +685,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (res.ok) {
                 const data = await res.json();
+                if (idleClosed) return;
+                responseCompleted = true;
                 // Retain the rated turn's trace_id so feedback attaches to it
                 const answerContent = data.answer ? await typeMessage(data.answer, 'bot', { traceId: data.trace_id }) : null;
                 if (data.actions && data.actions.length > 0) addActionButtons(data.actions, answerContent);
@@ -600,7 +705,14 @@ document.addEventListener('DOMContentLoaded', () => {
             addMessage('Connection error. Please check your internet and try again.', 'bot', { noFeedback: true });
             trackEvent('bot_error', { error: 'network' });
         } finally {
+            clearTimeout(requestTimeout);
             requestInFlight = false;
+            if (responseCompleted) {
+                idleDeadline = Date.now() + SESSION_IDLE_MS;
+                lastActivitySent = Date.now();
+            }
+            checkSessionIdle();
+            armIdleTimer();
             sendBtn.disabled = chatEnded;
         }
     });
