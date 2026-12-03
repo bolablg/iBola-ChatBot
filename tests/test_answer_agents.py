@@ -242,6 +242,13 @@ def test_real_sdk_serializes_json_schema_and_validates_critic_text(bound_count):
     local = CriticReport.model_json_schema()
     wire = config["responseJsonSchema"]
     assert wire["required"] == local["required"]
+    for field in ("claims", "question_coverage"):
+        assert (
+            wire["properties"][field]["minItems"]
+            == local["properties"][field]["minItems"]
+            == 1
+        )
+    assert "minItems" not in wire["properties"]["issues"]
     assert wire["properties"]["claims"].get("maxItems") is None
     assert local["properties"]["claims"]["maxItems"] == 48
     for branch in wire["$defs"]["ClaimAssessment"]["anyOf"]:

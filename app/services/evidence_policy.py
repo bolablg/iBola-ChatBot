@@ -60,7 +60,7 @@ def prepare_evidence(documents: List[Document], query: str = "") -> List[Documen
             and not (kind == "interpretation" and mapping_requested)
             and not re.search(
                 (
-                    r"(?i)\b(?:narrative|positioning|philosophy|philosophie"
+                    r"(?i)\b(?:narrative|positioning|philosophy"
                     + (
                         r"|transferable|equivalent|equivalence"
                         if kind == "interpretation"
@@ -359,10 +359,11 @@ def confirmed_non_use(documents):
 def _nominal_absence_pattern(subject):
     """One exact-tool nominal absence grammar shared by experience checks."""
     tool = re.escape(subject)
+    modifier = r"(?:explicit|confirmed|owner[ -]confirmed)"
     return (
-        rf"(?:an?\s+)?(?:(?:explicit|confirmed|owner[ -]confirmed)\s+){{0,2}}"
+        rf"(?:an?\s+)?(?:{modifier}(?:(?:,\s*|\s+){modifier})?\s+)?"
         rf"(?:non[ -]use\s+of\s+{tool}|"
-        rf"(?:absence|lack)\s+(?:of\s+)?"
+        rf"(?:absence|lack)\s+(?:of\s+)?(?:any\s+)?"
         rf"(?:{tool}\s+experience|experience\s+(?:with|in)\s+{tool}))"
     )
 
@@ -370,7 +371,7 @@ def _nominal_absence_pattern(subject):
 def experience_resolution_failures(answer, documents, subjects):
     """Require a confirmed absence when proven, otherwise an evidence limit."""
     confirmed = {s.casefold() for s in confirmed_non_use(documents)}
-    comparison = _normalize_non_use_reference(answer, documents)
+    clauses = _claim_clauses(_fold(_normalize_non_use_reference(answer, documents)))
     missing = []
     for subject in subjects:
         if subject.casefold() not in confirmed:
@@ -384,9 +385,11 @@ def experience_resolution_failures(answer, documents, subjects):
             rf"(?:never|not)\s+(?:used|worked with)\s+{tool}"
         )
         nominal = re.compile(
-            r"(?i)\b(?:Bolaji|he)\s+(?:has|had)\s+"
+            r"(?i)(?:\b(?:Bolaji|he)\s+(?:has|had)|"
+            r"^\s*(?:the\s+)?(?:records?|sources?|documentation|evidence|knowledge base|KB)\s+confirms?)\s+"
             + _nominal_absence_pattern(subject)
-            + rf"(?:\s+with\s+no\s+{tool}\s+(?:use|usage)(?:\s+at\s+all)?)?\s*$"
+            + rf"(?:\s+with\s+no\s+{tool}\s+(?:(?:use|usage)(?:\s+at\s+all)?|"
+            rf"(?:architecture\s+)?delivery\s+documented))?\s*$"
         )
         if not any(
             not _UNCERTAIN.search(clause)
@@ -400,9 +403,7 @@ def experience_resolution_failures(answer, documents, subjects):
                     )
                 )
             )
-            for clause in _claim_clauses(
-                _fold(_normalize_non_use_reference(answer, documents))
-            )
+            for clause in clauses
         ):
             missing.append(subject)
     return missing
@@ -424,7 +425,7 @@ def confirmed_use_conflicts(answer, documents):
             clauses = [
                 part
                 for clause in _claim_clauses(check_text)
-                for part in re.split(r"(?i)\b(?:while|whereas|tandis que)\b", clause)
+                for part in re.split(r"(?i)\b(?:while|whereas)\b", clause)
             ]
             for clause in clauses:
                 for match in re.finditer(pattern, clause):
@@ -1314,13 +1315,18 @@ def constraint_failures(
                     for m in matches
                 )
             elif rule.get("match_subject"):
-                # A negative statement about one tool cannot prove non-use of another.
+                # A terminal intensifier does not change the tool or the scope
+                # of a negative claim. Compare both sides on the same terms.
+                def non_use_statement(statement):
+                    plain = re.sub(r"\s+at\s+all\s*$", "", statement, flags=re.I)
+                    plain = re.sub(r"^has\s+(?=never\s)", "", plain, flags=re.I)
+                    return " ".join(plain.casefold().split())
+
+                supported_statements = {
+                    non_use_statement(match.group()) for match in support_matches
+                }
                 proven = all(
-                    any(
-                        set(re.findall(r"\w+", match.group().casefold()))
-                        <= set(re.findall(r"\w+", supported.casefold()))
-                        for supported in support
-                    )
+                    non_use_statement(match.group()) in supported_statements
                     for match in matches
                 )
             elif rule.get("subject_pattern") and rule.get("qualifier_pattern"):
@@ -1870,7 +1876,7 @@ def _request_scope_failures(answer, documents, query):
             part
             for clause in _claim_clauses(_fold(answer))
             for part in re.split(
-                r"(?i)\b(?:while|whereas|alongside|tandis que)\b|,?\s+which\s+(?:proves|confirms|demonstrates|indicates|means|implies|constitutes)\b",
+                r"(?i)\b(?:while|whereas|alongside)\b|,?\s+which\s+(?:proves|confirms|demonstrates|indicates|means|implies|constitutes)\b",
                 clause,
             )
         ]

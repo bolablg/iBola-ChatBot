@@ -192,7 +192,7 @@ metric_constraints:
 facets:
 - id: main_professional_capabilities
   match_each_query_line: true
-  query_pattern: '(?is)\A\s*(?:what\s+(?:are|is)|which|describe|list|summarize|tell me about)\s+(?:(?:Bolaji(?:[\x27’]s)?|his|the|main|key|top|core|professional|technical|techniques)\s+){0,7}(?:skills?|competenc\w*|capabilit\w*)(?:\s+(?:techniques))?(?:\s+(?:and\s+competenc\w*))?\s*[?.!]*\s*\Z'
+  query_pattern: '(?is)\A\s*(?:what\s+(?:are|is)|which|describe|list|summarize|tell me about)\s+(?:(?:Bolaji(?:[\x27’]s)?|his|the|main|key|top|core|professional|technical)\s+){0,7}(?:skills?|competenc\w*|capabilit\w*)(?:\s+(?:and\s+competenc\w*))?\s*[?.!]*\s*\Z'
   terms: capabilities architecture pipelines warehouses automation applications
   sources: [05_skills_and_tools.txt]
   section_pattern: '^CORE SKILLS AND CAPABILITIES:$'
@@ -297,7 +297,7 @@ facets:
   support_pattern: 'metrics before dashboards; architecture is the budget; adoption is the deliverable'
   retain_for_query: true
 - id: confirmed_team_stages
-  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limites|boundaries)\b'
+  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limits|boundaries)\b'
   terms: first data hire initial team grew Global Data Analyst
   sources: [19_owner_confirmed_scope.txt]
   section_pattern: '^GOZEM TEAM GROWTH AND ROLE PERIODS$'
@@ -925,7 +925,7 @@ required_details:
   description: Preserve the initial team reaching its documented size separately from the later expansion; do not omit that requested stage or infer a zero baseline.
   sources: [19_owner_confirmed_scope.txt, 11_leadership_style.txt]
   support_pattern: 'initial team grew to 4'
-  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limites|boundaries)\b'
+  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limits|boundaries)\b'
   answer_pattern: '(?i)(?:initial|Global Data Analyst).{0,100}to\s+(?:4)|to\s+(?:4).{0,100}(?:initial|Global Data Analyst)'
   restore_quotes:
     en:
@@ -949,7 +949,7 @@ required_details:
   description: Preserve the retrieved first-hire year and initial team growth to a size without inferring a zero baseline.
   sources: [19_owner_confirmed_scope.txt]
   support_pattern: 'first data hire in 2019'
-  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limites|boundaries)\b'
+  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limits|boundaries)\b'
   answer_pattern: '(?i)(?:first data hire|first.{0,15}data (?:recruit|employee)).{0,50}2019|2019.{0,50}(?:first data hire)'
   restore_quotes:
     en:
@@ -961,7 +961,7 @@ required_details:
   description: Preserve the retrieved later growth endpoints and their Head of Data period instead of attaching the full growth to the latest role.
   sources: [19_owner_confirmed_scope.txt]
   support_pattern: 'grew from 4 to 14\+ during his Head of Data period \(October 2022 - March 2025\)'
-  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limites|boundaries)\b'
+  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limits|boundaries)\b'
   answer_pattern: '(?i)(?:4).{0,45}(?:14).{0,150}2022.{0,60}2025|2022.{0,60}2025.{0,150}(?:4).{0,45}(?:14)'
   restore_quotes:
     en:
@@ -974,7 +974,7 @@ required_details:
   description: Retain the documented operating-market count and headquarters-only distinction. Headquarters does not establish an employee work location or another operating market.
   sources: [19_owner_confirmed_scope.txt]
   support_pattern: 'Singapore was company headquarters only'
-  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limites|boundaries)\b'
+  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limits|boundaries)\b'
   answer_pattern: '(?is)(?=.*(?:five|5).{0,45}(?:African|operating))(?=.*(?:Singapore).{0,65}(?:headquarters))'
   restore_quotes:
     en:
@@ -1185,7 +1185,7 @@ editorial_constraints:
   description: Give the confirmed growth stages directly without echoing the superseded interval, even to deny it. State the remaining headcount documentation limit without repeating that interval.
   sources: [19_owner_confirmed_scope.txt]
   support_pattern: 'initial team grew to 4'
-  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limites|boundaries)\b'
+  query_pattern: '(?i)(?:growth).{0,180}(?:countries)|(?:team).{0,100}\b(?:dates|limits|boundaries)\b'
   answer_pattern: '(?i)(?:from )(?:zero|0).{0,12}(?:14)'
 
 role_project_relations:
