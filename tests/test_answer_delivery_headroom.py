@@ -1,4 +1,4 @@
-from tests.review_fixtures import structured_sdk_response
+from tests.review_fixtures import in_requested_critic_format, structured_sdk_response
 
 """Real truncation envelopes with explicitly synthetic SDK recovery controls."""
 
@@ -33,7 +33,10 @@ def fake_llm(responses, configured=750):
     llm._max_output_tokens = configured
     llm._thinking_budget = None
     llm._thinking_level = "low"
-    generate = Mock(side_effect=responses)
+    pending = iter(responses)
+    generate = Mock(
+        side_effect=lambda **kw: in_requested_critic_format(next(pending), kw)
+    )
     llm._client = SimpleNamespace(models=SimpleNamespace(generate_content=generate))
     return llm, generate
 

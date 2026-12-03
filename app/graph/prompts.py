@@ -30,20 +30,20 @@ PROMPT_VERSIONS = {
     "condense": "1.4",
     "batch_grade": "2.4",
     "rewrite": "2.3",
-    "generate_professional": "3.52",
-    "generate_education": "3.28",
-    "generate_learning": "3.28",
-    "verify_grounding": "3.28",
-    "critic": "1.28",
-    "reviser": "1.23",
+    "generate_professional": "3.53",
+    "generate_education": "3.29",
+    "generate_learning": "3.29",
+    "verify_grounding": "3.30",
+    "critic": "1.30",
+    "reviser": "1.24",
     "structured_unknowns": "1.4",
-    "answer_review_boundary": "1.8",
-    "profile_evidence_instruction": "1.12",
-    "question_coverage": "1.3",
+    "answer_review_boundary": "1.9",
+    "profile_evidence_instruction": "1.13",
+    "question_coverage": "1.4",
     "abstract_relation_examples": "1.2",
-    "skills_answer_rule": "1.3",
+    "skills_answer_rule": "1.4",
     "skills_answer_examples": "1.2",
-    "repair_grounding": "2.23",
+    "repair_grounding": "2.24",
     "public_reference_rule": "1.3",
     "claim_scope_rule": "1.3",
     "upper_bound_clarification": "1.1",
@@ -64,7 +64,7 @@ PROMPT_VERSIONS = {
     "notification_suppressed": "1.1",
     "data_boundary": "1.0",
     "critic_coverage_label": "1.1",
-    "critic_claim_status": "1.1",
+    "critic_claim_status": "1.2",
     "critic_unknown_reference": "1.0",
 }
 
@@ -241,7 +241,7 @@ ANSWER_REVIEW_BOUNDARY = (
     "Read XML escapes as text. KB Q&A supplies evidence; conversation supplies intent.\n"
     "latest_request controls scope. reference_question and conversation_coverage resolve "
     "references and repetition. coverage_rules flag omissions. Supporting-text hints "
-    "locate passages. Preserve explicit qualifications over broad shorthand in answers "
+    "locate passages. Copy scoped objects with their source qualifiers in answers "
     "and repairs.\n"
 )
 
@@ -265,7 +265,7 @@ PUBLIC_REFERENCE_RULE = (
 )
 
 SKILLS_ANSWER_RULE = (
-    "Broad skills summaries list every retrieved core capability in editorial "
+    "Broad skills summaries list complete retrieved capability names in editorial "
     "order, using brief bullets. Scoped requests keep their scope. Add unlisted "
     "capabilities only when a follow-up requests additional or remaining skills. "
     "Technologies support capabilities, "
@@ -471,13 +471,19 @@ CRITIC_CLAIM_STATUS_DESCRIPTION = (
     "Use accurate for an evidence_limit only when the selected sources warrant "
     "its documentation boundary. For evidence_limit, use inaccurate when selected sources answer "
     "the bound topic, even if the app registered its identity. "
-    "Missing evidence is not proof of non-use. "
+    "In explanations, keep the source qualifiers. Missing evidence proves neither "
+    "non-use nor absence of a responsibility. "
     "Use not_applicable only for nonfactual claims."
 )
 
 CRITIC_UNKNOWN_REFERENCE_DESCRIPTION = (
     "0 for every profile_fact and nonfactual claim. For evidence_limit, copy "
     "exactly one rendered-limit unknown_ref. Never group limits or profile facts."
+)
+
+FINAL_COVERAGE_SLOTS_DESCRIPTION = (
+    "Assess every supplied requirement in order: r1 is the first, r2 the second. "
+    "Choose each verdict independently. Use additional for other requested topics or rendered limits."
 )
 
 QUESTION_COVERAGE_INSTRUCTION = (
@@ -541,7 +547,7 @@ _REVISER_INSTRUCTION = (
     "3. Put revised prose in answer. For each checklist detail still unverified, "
     "return its numeric requirement_ref in unknown_requirement_refs. Leave "
     "unknown_details empty. Only numbered visitor requirements are selectable; "
-    "server-managed policy rows remain for final review. The app renders selected limits; omit them from "
+    "the server restores verified policy sentences for final review. Omit them and selected limits from "
     "prose. Return confidence without adding facts.\n"
     "</rules>\n"
 )
@@ -642,6 +648,7 @@ REGISTERED_RECORD_LIMIT_TEMPLATES = {
 
 INTERNAL_SYSTEM_INSTRUCTIONS = [
     CRITIC_COVERAGE_LABEL_DESCRIPTION,
+    FINAL_COVERAGE_SLOTS_DESCRIPTION,
     CRITIC_CLAIM_STATUS_DESCRIPTION,
     CRITIC_UNKNOWN_REFERENCE_DESCRIPTION,
     GUARDRAIL_PROMPT,

@@ -227,3 +227,39 @@ def test_writer_and_reviewer_receive_only_complete_requested_owner_statements():
     assert not json.loads(
         question_context({"original_query": "Has he used Example Busway?"}, docs)
     )["coverage_rules"]
+
+
+def test_unsupported_production_nonuse_requires_exact_requested_tools_and_source_scope():
+    from langchain_core.documents import Document
+
+    from app.services.evidence_policy import _qualify_comparison_nonuse
+
+    proof = "Cedar and Birch share modeling concepts. This comparison does not establish Cedar, Fir, or Elm production use or proficiency."
+    doc = Document(
+        page_content="- " + proof + " His documented tools are Birch and Ash.",
+        metadata={
+            "source": "05_skills_and_tools.txt",
+            "section_header": "TOOL CATEGORY COMPARISONS (transferable concepts):",
+        },
+    )
+    bad = "Bolaji has not used Cedar or Fir in production."
+    other = " His documented tools are Birch and Ash."
+    question = "Did he use Cedar or Fir in production?"
+    assert _qualify_comparison_nonuse(bad + other, [doc], question) == proof + other
+    for answer, records, ask in [
+        (bad, [doc], "Cedar?"),
+        (bad, [doc, Document(page_content="He used Fir in production.")], question),
+        (bad.replace("Fir", "Pine"), [doc], question + " Pine?"),
+        ("If " + bad, [doc], question),
+        (
+            bad,
+            [
+                doc.model_copy(
+                    update={"metadata": {**doc.metadata, "source": "other.txt"}}
+                )
+            ],
+            question,
+        ),
+        (proof + other, [doc], question),
+    ]:
+        assert _qualify_comparison_nonuse(answer, records, ask) == answer
