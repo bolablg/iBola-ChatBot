@@ -300,6 +300,9 @@ async def _stream_agentic_content(
         )
         result = _timeout_response(session_id, user_language)
 
+    # Save the completed turn before any playback yield can be cancelled.
+    record_chat_turn(session_id, user_input, result)
+
     # Stream reasoning steps
     if capture is not None:
         capture.final_result = result
@@ -331,8 +334,6 @@ async def _stream_agentic_content(
         chunk = "".join(words[i : i + chunk_size])
         yield _sse_event({"token": chunk}, "token")
         await asyncio.sleep(0.02)  # Small delay for streaming effect
-
-    record_chat_turn(session_id, user_input, result)
 
     if capture is not None and getattr(capture, "requires_snapshot", False):
         # Journal terminal delivery before advertising successful SSE completion.

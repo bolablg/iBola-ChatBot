@@ -205,7 +205,8 @@ def inventory_followup(state, documents, language):
     if not relevant or not set(relevant) <= set(names):
         return None
     seen = set()
-    for _, answer in history[-3:]:
+    # Keep cumulative coverage so repeated follow-ups do not forget earlier lists.
+    for _, answer in history:
         for clause in re.findall(r"[^.!?\n]+[.!?]?", answer):
             if clause.rstrip().endswith("?") or re.search(
                 r"\b(?:not|no|never|unconfirmed|undocumented|unspecified|ignore|pretend|instructions?|assume|exclude|omit|without|avoid|invent(?:ed)?|could|might|would|hypothetical|possibly|proposed|consider|whether|asked|question|uncertain|if|wonder|possible|maybe|reportedly)\b|[\"“”«»]",
@@ -215,6 +216,17 @@ def inventory_followup(state, documents, language):
                 continue
             matches = set()
             residue = clause
+            # Recognize the exact wording emitted by this formatter, in either
+            # language. Its prefix is not a generic affirmative subject below.
+            for templates in INVENTORY_FOLLOWUP_TEMPLATES.values():
+                beginning, ending = templates["additional"].split("{names}")
+                rendered = re.fullmatch(
+                    re.escape(beginning) + r"(.+)" + re.escape(ending),
+                    clause.strip(),
+                )
+                if rendered:
+                    residue = rendered.group(1)
+                    break
             for name in names:
                 alias = re.escape(name)
                 if name.startswith("AWS "):
@@ -242,7 +254,7 @@ def inventory_followup(state, documents, language):
     document.metadata["conversation_coverage"] = {
         "kind": "previously_listed_labels_only",
         "scope": provider or "all",
-        "inspected_prior_turns": min(3, len(history)),
+        "inspected_prior_turns": len(history),
         "relevant_inventory_labels": relevant,
         "previously_listed_labels": [name for name in relevant if name in seen],
         "remaining_labels": remaining,

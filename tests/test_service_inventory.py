@@ -616,3 +616,33 @@ def test_mixed_inventory_draft_follows_retrieved_categories_and_exact_negative()
     inventory.page_content = rows
     absence.page_content = "Bolaji has no Example Bus experience at all?"
     assert scoped_inventory_draft(question, docs) is None
+
+
+@pytest.mark.parametrize(
+    "language,question",
+    [("English", "What other services?"), ("English", "Which additional services?")],
+)
+def test_recursive_other_services_does_not_repeat_its_own_list(
+    docs, language, question
+):
+    from app.graph.prompts import INVENTORY_FOLLOWUP_TEMPLATES
+
+    history = [(QUESTION, "Pub/Sub and Dataflow.")]
+    state = {"original_query": question, "chat_history": history}
+    first = inventory_followup(state, docs, language)
+    assert first and "BigQuery" in first
+    history.append((question, first))
+    lang = "fr" if language == "French" else "en"
+    for _ in range(6):
+        answer = inventory_followup(state, docs, language)
+        assert answer == INVENTORY_FOLLOWUP_TEMPLATES[lang]["covered"].format(
+            scope="des services de production" if lang == "fr" else "production-service"
+        )
+        history.append((question, answer))
+    proof = next(
+        d.metadata["conversation_coverage"]
+        for d in docs
+        if "conversation_coverage" in d.metadata
+    )
+    assert proof["remaining_labels"] == []
+    assert proof["inspected_prior_turns"] == len(history) - 1

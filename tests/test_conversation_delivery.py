@@ -296,3 +296,35 @@ def test_cache_hits_drop_old_trace_with_or_without_optout(
     )
     assert response.json()["trace_id"] is None
     conversation_service.process_query.assert_not_called()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retryable", [False, True])
+async def test_sse_disconnect_after_final_token_does_not_lose_or_duplicate_history(
+    conversation_service, retryable
+):
+    from app.history_store import get_history
+    from app.routes.streaming import _stream_agentic
+
+    answer = "BigQuery and Apache Airflow."
+    conversation_service.process_query.return_value = {
+        "answer": answer,
+        "_retryable": retryable,
+    }
+    stream = _stream_agentic(
+        conversation_service, "Which services?", [], "disconnected", "en", {}
+    )
+    fragments = []
+    try:
+        async for event in stream:
+            lines = event.splitlines()
+            if lines[0] == "event: token":
+                fragments.append(json.loads(lines[1].removeprefix("data: "))["token"])
+                if "".join(fragments) == answer:
+                    break
+    finally:
+        await stream.aclose()
+    assert "".join(fragments) == answer
+    assert get_history("disconnected") == (
+        [] if retryable else [("Which services?", answer)]
+    )

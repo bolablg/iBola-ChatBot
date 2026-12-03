@@ -1144,7 +1144,7 @@ _LEAK_PHRASES = [
     (r"^\s*[,.]\s*", ""),  # strip leading comma/period after substitution
     (r"\s+([,.!?])", r"\1"),  # remove space before punctuation
     (r"\s+,\s*", ", "),  # normalize comma spacing
-    (r"\s{2,}", " "),  # collapse double spaces
+    (r"[^\S\n]{2,}", " "),  # preserve Markdown blocks
 ]
 
 
