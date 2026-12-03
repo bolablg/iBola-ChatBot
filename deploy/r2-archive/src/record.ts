@@ -35,7 +35,7 @@ function minimized(value: string): boolean {
   }
   return !/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(value);
 }
-function uniqueKeys(text: string): void {
+export function uniqueKeys(text: string): void {
   const stack: { object: boolean; key: boolean; names: Set<string> }[]=[];
   for (const token of text.match(/"(?:[^"\\]|\\[\s\S])*"|[{}\[\],:]/g) ?? []) {
     if (token==="{" || token==="[") stack.push({object:token==="{",key:true,names:new Set()});

@@ -26,6 +26,11 @@ from langchain_chroma import Chroma
 from langchain_core.documents import Document
 
 import config
+from app.services.archive_observer import (
+    assert_archive_healthy,
+    observed_search,
+    recorded_retrieval,
+)
 from utils.embedder import (
     CONTRACT_FILENAME,
     embedding_fingerprint,
@@ -135,6 +140,7 @@ class BM25Index:
         self.is_built = True
         logger.info("BM25 index built with %d documents", len(documents))
 
+    @observed_search
     def search(self, query: str, top_k: int = 10) -> List[Tuple[Document, float]]:
         if not self.is_built or self.bm25 is None:
             return []
@@ -255,6 +261,7 @@ class CrossEncoderReranker:
         except Exception as exc:
             logger.warning("Reranker init failed: %s", exc)
 
+    @observed_search
     def rerank(
         self,
         query: str,
@@ -359,6 +366,7 @@ class HybridSearchService:
         except Exception as exc:
             logger.warning("BM25 build error: %s", exc)
 
+    @observed_search
     def _keyword_fallback(
         self, query: str, top_k: int = 8
     ) -> List[Tuple[Document, float]]:
@@ -380,6 +388,7 @@ class HybridSearchService:
 
     # ------------------------------------------------------------------
 
+    @observed_search
     def search(
         self,
         query: str,
@@ -442,10 +451,13 @@ class HybridSearchService:
             vector_docs: List[Document] = []
             if self.vectorstore and query.strip():
                 try:
-                    vector_docs = self.vectorstore.max_marginal_relevance_search(
+                    vector_docs = recorded_retrieval(
+                        "vector_mmr",
+                        lambda: self.vectorstore.max_marginal_relevance_search(
+                            query, k=top_k, fetch_k=max(top_k, settings.vector_fetch_k)
+                        ),
                         query,
-                        k=top_k,
-                        fetch_k=max(top_k, settings.vector_fetch_k),
+                        {"k": top_k, "fetch_k": max(top_k, settings.vector_fetch_k)},
                     )
                     ranked_lists.append(
                         [(doc, 1.0 / (i + 1)) for i, doc in enumerate(vector_docs)]
@@ -504,9 +516,17 @@ class HybridSearchService:
 
         except Exception as exc:
             logger.error("Hybrid search error: %s", exc)
+            assert_archive_healthy()
             try:
                 if self.vectorstore:
-                    return self.vectorstore.similarity_search(query, k=min(top_k, 3))
+                    return recorded_retrieval(
+                        "vector_similarity_fallback",
+                        lambda: self.vectorstore.similarity_search(
+                            query, k=min(top_k, 3)
+                        ),
+                        query,
+                        {"k": min(top_k, 3)},
+                    )
             except Exception:
                 pass
             return [

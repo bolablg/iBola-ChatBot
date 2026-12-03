@@ -8,6 +8,7 @@ export default defineConfig({
     miniflare: { bindings: {
       AUTH_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
       ADMIN_KEY: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+      OWNER_KEY: btoa(String.fromCharCode(...Array(32).fill(2))),
       ARCHIVE_EPOCH: "a".repeat(64),
       ACCOUNT_GUARD: "workers-free-exclusive-r2-standard",
       ACCOUNT_GUARD_UNTIL: new Date(Date.now()+34*86_400_000).toISOString(),

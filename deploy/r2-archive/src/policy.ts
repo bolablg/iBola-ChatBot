@@ -47,10 +47,15 @@ export interface ArchiveEnv {
   ARCHIVE_EPOCH: string;
   ACCOUNT_GUARD: string;
   ACCOUNT_GUARD_UNTIL: string;
+  SESSION_ARCHIVE_MODE?: string;
 }
 export function checkConfig(env: ArchiveEnv, version: string, now: number): void {
   requireThat(versionId(env.CF_VERSION_METADATA?.id) === versionId(version), "version_mismatch");
   hexId(env.ARCHIVE_EPOCH);
+  if (env.SESSION_ARCHIVE_MODE === "complete-v2") {
+    requireThat(env.ACCOUNT_GUARD === "workers-free-exclusive-r2-standard", "unverified_account_guard");
+    return;
+  }
   const until = Date.parse(env.ACCOUNT_GUARD_UNTIL);
   requireThat(env.ACCOUNT_GUARD === "workers-free-exclusive-r2-standard" &&
     Number.isFinite(until) && until > now && until <= now + 35 * DAY, "unverified_account_guard");

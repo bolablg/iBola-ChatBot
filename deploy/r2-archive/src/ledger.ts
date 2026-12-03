@@ -4,13 +4,15 @@ import {
   checkConfig, digest, hex, hexId, objectKey, requireThat,
 } from "./policy";
 import { validateTurn } from "./record";
+import { SessionArchives } from "./sessions";
 
-export type Action = "bootstrap" | "health" | "begin" | "abort" | "put" | "status";
+export type Action = "bootstrap" | "health" | "begin" | "abort" | "put" | "status" |
+  "session_event" | "session_event_status" | "session_flush" | "session_read" | "session_list" | "session_health" | "session_download";
 export interface Call {
   action: Action; version: string; nonce: string; deadline: number;
-  conversation?: string; turn?: string; body?: ArrayBuffer;
+  conversation?: string; turn?: string; event?: string; body?: ArrayBuffer;
 }
-export type Result = { outcome: string; digest?: string; [key: string]: string | number | undefined };
+export type Result = { outcome: string; digest?: string; [key: string]: string | number | boolean | null | undefined };
 type Meta = { epoch: string; ready: number; cursor: string | null; floor: number; occupied: number; reserved: number; clock: number };
 type Operation = { turn: string; conversation: string; phase: string; digest: string; size: number; charge: number; created: number };
 type Conversation = { conversation: string; phase: string; touched: number };
@@ -20,12 +22,27 @@ type LegacyQuota = { occupied: number; reserved: number; start: number; end: num
  * Old serving-state tables are preserved; no legacy object is ever deleted. */
 export class ArchiveLedger {
   private effects = 0;
+  private sessions: SessionArchives;
   constructor(private readonly storage: DurableObjectStorage,
     private readonly env: ArchiveEnv, private readonly clock = Date.now,
     private readonly limit = CAPACITY) {
     requireThat(Number.isSafeInteger(limit) && limit > 0 && limit <= CAPACITY, "invalid_capacity_limit");
+    this.sessions = new SessionArchives(storage,env,{
+      reserve: bytes => {
+        const meta=this.meta();
+        requireThat(meta.floor+meta.occupied+meta.reserved+bytes<=this.limit,"bucket_capacity_exhausted");
+        this.storage.sql.exec("UPDATE archive_meta SET reserved=reserved+? WHERE singleton=1",bytes);
+      },
+      acknowledge: (reserved,difference) => this.storage.sql.exec(
+        "UPDATE archive_meta SET reserved=reserved-?,occupied=occupied+? WHERE singleton=1",reserved,difference),
+      effect: async (a,b,operation) => {
+        requireThat(++this.effects<=MAX_EFFECTS,"effect_budget");
+        this.storage.transactionSync(()=>this.spend(a,b));await this.storage.sync();return operation();
+      },
+    },clock);
   }
   initialize(): void {
+    this.sessions.initialize();
     this.storage.sql.exec(`CREATE TABLE IF NOT EXISTS archive_meta (
       singleton INTEGER PRIMARY KEY CHECK(singleton=1), epoch TEXT NOT NULL,
       ready INTEGER NOT NULL CHECK(ready IN(0,1)), cursor TEXT,
@@ -281,6 +298,26 @@ export class ArchiveLedger {
     if (call.action === "bootstrap") return this.bootstrap(call);
     const meta = this.meta();
     if (call.action === "health") return { outcome: meta.ready ? "ready" : "bootstrapping", protected_bytes:meta.floor,occupied_bytes:meta.occupied,reserved_bytes:meta.reserved,capacity_bytes:CAPACITY };
+    if (call.action.startsWith("session_")) {
+      requireThat(meta.ready===1,"bootstrap_required");
+      if (call.action==="session_health") return {...this.sessions.health(),occupied_bytes:meta.occupied,reserved_bytes:meta.reserved,protected_bytes:meta.floor};
+      if (call.action==="session_list") {
+        const value=JSON.parse(new TextDecoder().decode(call.body)) as {after?:string};
+        requireThat(typeof value.after==="string" && Object.keys(value).length===1,"invalid_session_cursor");
+        return this.sessions.list(value.after);
+      }
+      hexId(call.conversation!);
+      if (call.action==="session_flush") return this.sessions.flush(call.conversation!);
+      if (call.action==="session_read") return this.sessions.read(call.conversation!);
+      if (call.action==="session_download") return this.sessions.downloadGrant(call.conversation!);
+      hexId(call.turn!,32);hexId(call.event!,32);
+      if (call.action==="session_event_status") {
+        const row=this.storage.sql.exec<{digest:string;conversation:string;turn:string}>("SELECT digest,conversation,turn FROM session_v2_events WHERE event=?",call.event!).toArray()[0];
+        requireThat(!row || (row.conversation===call.conversation && row.turn===call.turn),"event_owner_mismatch");
+        return row?{outcome:"accepted",digest:row.digest}:{outcome:"absent"};
+      }
+      return this.sessions.accept(call.body!,call.conversation!,call.turn!,call.event!);
+    }
     requireThat(meta.ready === 1, "bootstrap_required"); hexId(call.conversation!);hexId(call.turn!,32);
     let result: Result;
     switch (call.action) {
@@ -300,5 +337,10 @@ export class ArchiveLedger {
       default: throw new Hold("invalid_action");
     }
     await this.storage.sync(); return result;
+  }
+  async recoverSessions(): Promise<void> {
+    this.effects=0;
+    checkConfig(this.env,this.env.CF_VERSION_METADATA.id,this.clock());
+    if (this.meta().ready) await this.sessions.recover();
   }
 }
