@@ -77,6 +77,30 @@ def preserve_primary_language(
     return (answer.rstrip() + " " + note).strip(), True
 
 
+def _degree_mention_key(text: str) -> str:
+    """Compare credential wording without adding facts or translating answers."""
+    text = "".join(
+        c
+        for c in unicodedata.normalize("NFKD", text.casefold())
+        if not unicodedata.combining(c)
+    ).replace("’", "'")
+    text = re.sub(r"\bm\.?sc\.?\b\.?|\bm\.?s\.?\b\.?", "master", text)
+    text = re.sub(r"\bb\.?sc\.?\b\.?|\bb\.?s\.?\b\.?", "bachelor", text)
+    text = re.sub(r"\b(master|bachelor)(?:'s| of science)?\b", r"\1", text)
+    text = re.sub(r"\b(?:degree|diplome)\b|[*_]", "", text)
+    text = re.sub(r"\b(master|bachelor)\s*\(\s*\1\s*\)", r"\1", text)
+    text = re.sub(r"\b(master|bachelor)\s*\(([^()]+)\)", r"\1 in \2", text)
+    text = re.sub(r"\b(?:en|de)\b", "in", text)
+    for pattern, replacement in (
+        (r"\blicence\b", "bachelor"),
+        (r"\bstatistiques?\b", "statistics"),
+        (r"\beconometrie\b", "econometrics"),
+        (r"\bet\b|&", "and"),
+    ):
+        text = re.sub(pattern, replacement, text)
+    return " ".join(text.split())
+
+
 def preserve_requested_degrees(
     answer: str, documents: List[Document], query: str, reply_language: str
 ) -> Tuple[str, bool]:
@@ -140,10 +164,13 @@ def preserve_requested_degrees(
         selected = matching[:1]
     else:
         selected = matching
+    mentioned = _degree_mention_key(answer)
     missing = [
         degree
         for degree in selected
-        if not re.search(re.escape(degree), answer, re.IGNORECASE)
+        if not re.search(
+            r"\b" + re.escape(_degree_mention_key(degree)) + r"\b", mentioned
+        )
     ]
     if not missing:
         return answer, False

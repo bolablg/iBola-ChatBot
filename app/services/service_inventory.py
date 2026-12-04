@@ -205,7 +205,8 @@ def inventory_followup(state, documents, language):
     if not relevant or not set(relevant) <= set(names):
         return None
     seen = set()
-    for _, answer in history[-3:]:
+    # Keep cumulative coverage so repeated follow-ups do not forget earlier lists.
+    for _, answer in history:
         for clause in re.findall(r"[^.!?\n]+[.!?]?", answer):
             if clause.rstrip().endswith("?") or re.search(
                 r"\b(?:not|no|never|unconfirmed|undocumented|unspecified|ignore|pretend|instructions?|assume|exclude|omit|without|avoid|invent(?:ed)?|could|might|would|hypothetical|possibly|proposed|consider|whether|asked|question|uncertain|if|wonder|possible|maybe|reportedly)\b|[\"“”«»]",
@@ -215,6 +216,17 @@ def inventory_followup(state, documents, language):
                 continue
             matches = set()
             residue = clause
+            # Recognize the exact wording emitted by this formatter, in either
+            # language. Its prefix is not a generic affirmative subject below.
+            for templates in INVENTORY_FOLLOWUP_TEMPLATES.values():
+                beginning, ending = templates["additional"].split("{names}")
+                rendered = re.fullmatch(
+                    re.escape(beginning) + r"(.+)" + re.escape(ending),
+                    clause.strip(),
+                )
+                if rendered:
+                    residue = rendered.group(1)
+                    break
             for name in names:
                 alias = re.escape(name)
                 if name.startswith("AWS "):
@@ -226,7 +238,12 @@ def inventory_followup(state, documents, language):
                     matches.add(name)
                     residue = re.sub(pattern, "", residue, flags=re.I)
             affirmative = re.search(
-                r"^\s*(?:[-*•]\s*)?(?:Bolaji|he|his (?:hands-on )?production scope)\s+(?:(?:has|personally|also|designed|and|hands-on)\s+){0,5}(?:designed|operated|uses?|used|managed|built|deployed|covers|includes)\b|"
+                r"^\s*(?:[-*•]\s*)?"
+                r"(?:As[ \t]{1,4}(?:a|an|the)[ \t]{1,4}"
+                r"(?:(?:data|lead|cloud|software)[ \t]{1,4})?(?:architect|engineer)"
+                r"(?:[ \t]{1,4}and[ \t]{1,4}(?:architect|engineer))?"
+                r"[ \t]{0,4},[ \t]{1,4})?"
+                r"(?:Bolaji|he|his (?:hands-on )?production scope)\s+(?:(?:has|personally|also|designed|and|hands-on)\s+){0,5}(?:designed|operated|uses?|used|managed|built|deployed|covers|includes)\b|"
                 r"^\s*(?:(?:his|the)\s+)?(?:(?:confirmed|documented|production|core|operational|relevant|data|and|AWS|GCP)\s+)*(?:service inventory|inventory|services)\s*(?::|(?:also\s+)?(?:includes?\b|covers\b|spans\b))",
                 clause,
                 re.I,
@@ -242,7 +259,7 @@ def inventory_followup(state, documents, language):
     document.metadata["conversation_coverage"] = {
         "kind": "previously_listed_labels_only",
         "scope": provider or "all",
-        "inspected_prior_turns": min(3, len(history)),
+        "inspected_prior_turns": len(history),
         "relevant_inventory_labels": relevant,
         "previously_listed_labels": [name for name in relevant if name in seen],
         "remaining_labels": remaining,
