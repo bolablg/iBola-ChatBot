@@ -61,6 +61,9 @@ export class ArchiveLedger {
     this.storage.sql.exec(`CREATE TABLE IF NOT EXISTS archive_conversations (
       conversation TEXT PRIMARY KEY, phase TEXT NOT NULL CHECK(phase IN('active','deleting','evicted')), touched INTEGER NOT NULL)`);
     this.storage.sql.exec(`CREATE TABLE IF NOT EXISTS archive_nonces (nonce TEXT PRIMARY KEY, received INTEGER NOT NULL)`);
+    // Nonce retention runs on every authenticated request. Keep expiry cleanup
+    // on a range index instead of scanning the complete replay table.
+    this.storage.sql.exec("CREATE INDEX IF NOT EXISTS archive_nonce_received ON archive_nonces(received)");
     this.storage.sql.exec(`CREATE TABLE IF NOT EXISTS archive_daily (day INTEGER PRIMARY KEY, calls INTEGER NOT NULL CHECK(calls>=0))`);
     // This is the existing rolling cost ledger, not an independently reset one.
     this.storage.sql.exec(`CREATE TABLE IF NOT EXISTS api_usage (
