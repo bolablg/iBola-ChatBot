@@ -377,3 +377,44 @@ def test_degree_abbreviations_both_levels_and_unsupported_level():
         "en",
     )
     assert not changed and doctoral == "The credentials are available."
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Bolaji holds an MSc in Statistics.",
+        "Bolaji holds an M.Sc. in Statistics.",
+        "Bolaji holds a Master of Science (MSc) in Statistics.",
+        "Bolaji holds an MSc (Statistics).",
+        "Bolaji holds a master's degree in statistics.",
+        "Bolaji est titulaire d’un master en statistique.",
+        "Bolaji holds a **Master of Science in Statistics**.",
+    ],
+)
+def test_equivalent_degree_names_are_not_appended_again(answer):
+    document = Document(
+        page_content="MASTER OF SCIENCE IN STATISTICS - University\nCredential status: completed."
+    )
+    result, changed = preserve_requested_degrees(
+        answer, [document], "What master's degree does he hold?", "en"
+    )
+    assert (result, changed) == (answer, False)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "He holds an MSc in mathematics.",
+        "He studied statistics.",
+        "He holds a bachelor's degree in statistics.",
+    ],
+)
+def test_degree_alias_matching_requires_the_same_level_and_subject(answer):
+    document = Document(
+        page_content="MASTER OF SCIENCE IN STATISTICS - University\nCredential status: completed."
+    )
+    result, changed = preserve_requested_degrees(
+        answer, [document], "What master's degree does he hold?", "en"
+    )
+    assert changed
+    assert "Master Of Science In Statistics" in result
