@@ -1,7 +1,7 @@
 import {env,reset,runInDurableObject,abortAllDurableObjects} from "cloudflare:test";
 import {beforeEach,describe,expect,it} from "vitest";
 import {VERSION} from "./fixture-worker";
-import {CAPACITY,MARGIN,SESSION_IDLE_MS} from "../src/policy";
+import {CAPACITY,MARGIN,MAX_ROWS,SESSION_IDLE_MS} from "../src/policy";
 import {SESSION_PREFIX,validateEvent} from "../src/sessions";
 import type {Call} from "../src/ledger";
 
@@ -30,6 +30,68 @@ async function document(conversation:string) {
 }
 describe("complete session JSON archives",()=>{
   beforeEach(async()=>{await reset();});
+  it("counts only committed new events across concurrent admissions, retries and restarts",async()=>{
+    const stub=actor(),conversation=opaque(),a=event(conversation,id(),0),b=event(conversation,id(),0);
+    await call(stub,"bootstrap");expect((await call(stub,"session_health")).events).toBe(0);
+    expect((await Promise.all([submit(stub,a),submit(stub,b)])).every(result=>result.outcome==="accepted")).toBe(true);
+    expect((await call(stub,"session_health")).events).toBe(2);
+    const retry=await submit(stub,a);expect(retry.outcome).toBe("accepted");
+    expect((await submit(stub,a)).revision).toBe(retry.revision);
+    expect((await submit(stub,{...a,payload:{question:"changed",endpoint:"/chat"}})).outcome).toBe("held");
+    expect((await submit(stub,event(conversation,a.turn_id,2,"search",{}))).outcome).toBe("held");
+    await runInDurableObject(stub,(_i,state)=>{
+      expect(()=>state.storage.transactionSync(()=>{
+        state.storage.sql.exec(`INSERT INTO session_v2_events
+          SELECT ?,conversation,turn,ordinal+100,event_index+100,kind,digest,body
+          FROM session_v2_events WHERE event=?`,id(),a.event_id);
+        throw new Error("rollback_fixture");
+      })).toThrow("rollback_fixture");
+    });
+    await stub.reopenLedger();expect((await call(stub,"session_health")).events).toBe(2);
+    await submit(stub,event(conversation,a.turn_id,1,"search",{}));
+    expect((await call(stub,"session_health")).events).toBe(3);
+  });
+  it("rearms a missing alarm on an exact event retry",async()=>{
+    const stub=actor(),conversation=opaque(),first=event(conversation,id(),0);await call(stub,"bootstrap");
+    await submit(stub,first);
+    await runInDurableObject(stub,(_i,state)=>state.storage.deleteAlarm());
+    expect(await runInDurableObject(stub,(_i,state)=>state.storage.getAlarm())).toBeNull();
+    expect((await submit(stub,first)).outcome).toBe("accepted");
+    expect(await runInDurableObject(stub,(_i,state)=>state.storage.getAlarm())).not.toBeNull();
+  });
+  it("backfills an existing journal once and keeps legacy SQL writes counted",async()=>{
+    const stub=actor(),conversation=opaque(),first=event(conversation,id(),0);
+    await call(stub,"bootstrap");await submit(stub,first);
+    await submit(stub,event(conversation,first.turn_id,1,"search",{}));
+    await runInDurableObject(stub,(_i,state)=>{
+      state.storage.sql.exec("DROP TRIGGER session_v2_events_insert_count");
+      state.storage.sql.exec("DROP TRIGGER session_v2_events_delete_count");
+      state.storage.sql.exec("DROP TABLE session_v2_stats");
+    });
+    await stub.reopenLedger();await stub.reopenLedger();
+    expect((await call(stub,"session_health")).events).toBe(2);
+    expect((await submit(stub,first)).revision).toBe(1);
+    await runInDurableObject(stub,(_i,state)=>{
+      const copied=id();
+      state.storage.sql.exec(`INSERT INTO session_v2_events
+        SELECT ?,conversation,turn,ordinal+100,event_index+100,kind,digest,body
+        FROM session_v2_events WHERE event=?`,copied,first.event_id);
+      expect(state.storage.sql.exec<{events:number}>("SELECT events FROM session_v2_stats WHERE singleton=1").one().events).toBe(3);
+      state.storage.sql.exec("DELETE FROM session_v2_events WHERE event=?",copied);
+    });
+    await submit(stub,event(conversation,first.turn_id,2,"search",{}));
+    expect((await call(stub,"session_health")).events).toBe(3);
+  });
+  it("uses the durable count at journal capacity and still accepts exact retries",async()=>{
+    const stub=actor(),conversation=opaque(),first=event(conversation,id(),0);await call(stub,"bootstrap");
+    await runInDurableObject(stub,(_i,state)=>state.storage.sql.exec("UPDATE session_v2_stats SET events=? WHERE singleton=1",MAX_ROWS-1));
+    await stub.reopenLedger();
+    expect((await submit(stub,first)).outcome).toBe("accepted");
+    expect((await call(stub,"session_health")).events).toBe(MAX_ROWS);
+    expect((await submit(stub,event(conversation,first.turn_id,1,"search",{}))).outcome).toBe("held");
+    const retry=await submit(stub,first);expect(retry.outcome).toBe("accepted");expect(retry.revision).toBe(1);
+    expect((await call(stub,"session_health")).events).toBe(MAX_ROWS);
+  });
   it("materializes complete questions, answers, full retrieval and nested metadata into ONE file",async()=>{
     const stub=actor(),conversation=opaque(),turn=id();await call(stub,"bootstrap");
     const request=event(conversation,turn,0);

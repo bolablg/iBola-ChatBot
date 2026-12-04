@@ -83,21 +83,50 @@ export class SessionArchives {
       event TEXT PRIMARY KEY,conversation TEXT NOT NULL,turn TEXT NOT NULL,ordinal INTEGER NOT NULL,
       event_index INTEGER NOT NULL,kind TEXT NOT NULL,digest TEXT NOT NULL,body TEXT NOT NULL,
       UNIQUE(conversation,ordinal),UNIQUE(turn,event_index))`);
+    this.storage.transactionSync(() => {
+      this.storage.sql.exec(`CREATE TABLE IF NOT EXISTS session_v2_stats (
+        singleton INTEGER PRIMARY KEY CHECK(singleton=1),events INTEGER NOT NULL CHECK(events>=0))`);
+      // Count existing journals only once. Triggers keep the count transactional,
+      // including when a previous worker version writes after a rollback.
+      if (!this.storage.sql.exec("SELECT events FROM session_v2_stats WHERE singleton=1").toArray().length) {
+        this.storage.sql.exec("INSERT INTO session_v2_stats SELECT 1,COUNT(*) FROM session_v2_events");
+      }
+      this.storage.sql.exec(`CREATE TRIGGER IF NOT EXISTS session_v2_events_insert_count
+        AFTER INSERT ON session_v2_events BEGIN
+          UPDATE session_v2_stats SET events=events+1 WHERE singleton=1;
+        END`);
+      this.storage.sql.exec(`CREATE TRIGGER IF NOT EXISTS session_v2_events_delete_count
+        AFTER DELETE ON session_v2_events BEGIN
+          UPDATE session_v2_stats SET events=events-1 WHERE singleton=1;
+        END`);
+    });
     this.storage.sql.exec("CREATE INDEX IF NOT EXISTS session_v2_dirty ON session_v2(materialized,revision,touched)");
     this.storage.sql.exec("CREATE INDEX IF NOT EXISTS session_v2_event_turn ON session_v2_events(turn,event_index)");
   }
   private session(conversation: string): Session | undefined {
     return this.storage.sql.exec<Session>("SELECT * FROM session_v2 WHERE conversation=?", conversation).toArray()[0];
   }
+  private eventCount(): number {
+    return this.storage.sql.exec<{events:number}>("SELECT events FROM session_v2_stats WHERE singleton=1").one().events;
+  }
   private alarmSerial: Promise<void> = Promise.resolve();
-  async schedule(notBefore = this.clock() + 1000): Promise<void> {
+  async schedule(notBefore?: number): Promise<void> {
     const operation=this.alarmSerial.then(async()=>{
-      const row=this.storage.sql.exec<{due:number|null}>(`SELECT MIN(CASE WHEN pending>0 THEN MAX(retry_at,touched+?) ELSE touched+? END) due FROM session_v2 WHERE materialized<revision`,SESSION_IDLE_MS,SESSION_IDLE_MS).one();
-      if (row.due===null) return;
-      const due=Math.max(notBefore,row.due),current=await this.storage.getAlarm();
+      let due=notBefore;
+      if (due===undefined) {
+        const row=this.storage.sql.exec<{due:number|null}>(`SELECT MIN(CASE WHEN pending>0 THEN MAX(retry_at,touched+?) ELSE touched+? END) due FROM session_v2 WHERE materialized<revision`,SESSION_IDLE_MS,SESSION_IDLE_MS).one();
+        if (row.due===null) return;
+        due=Math.max(this.clock()+1000,row.due);
+      }
+      const current=await this.storage.getAlarm();
       if (current===null || current>due) await this.storage.setAlarm(due);
     });
     this.alarmSerial=operation.then(()=>undefined,()=>undefined);await operation;
+  }
+  private async scheduleSession(s: Session | undefined): Promise<void> {
+    if (!s || (s.materialized === s.revision && !s.pending)) return;
+    const due=s.pending ? Math.max(s.retry_at,s.touched+SESSION_IDLE_MS) : s.touched+SESSION_IDLE_MS;
+    await this.schedule(due);
   }
   async touch(conversation:string,remaining:number): Promise<SessionResult> {
     requireThat(Number.isSafeInteger(remaining) && remaining>0 && remaining<=SESSION_IDLE_MS,"invalid_idle_remaining");
@@ -105,8 +134,9 @@ export class SessionArchives {
     if (!s) return {outcome:"absent"};
     if (s.touched+SESSION_IDLE_MS<=this.clock()) return {outcome:"expired"};
     // Activity carries only a bounded remaining duration, never browser timestamps.
-    this.storage.sql.exec("UPDATE session_v2 SET touched=MAX(touched,?) WHERE conversation=?",this.clock()-SESSION_IDLE_MS+remaining,conversation);
-    await this.schedule();await this.storage.sync();return {outcome:"accepted"};
+    const touched=Math.max(s.touched,this.clock()-SESSION_IDLE_MS+remaining);
+    this.storage.sql.exec("UPDATE session_v2 SET touched=? WHERE conversation=?",touched,conversation);
+    await this.schedule(touched+SESSION_IDLE_MS);await this.storage.sync();return {outcome:"accepted"};
   }
   async accept(body: ArrayBuffer, conversation: string, turn: string, event: string): Promise<SessionResult> {
     const value = validateEvent(body, conversation, turn, event), hash = await digest(body);
@@ -115,13 +145,16 @@ export class SessionArchives {
     if (old) {
       requireThat(old.digest === hash && old.conversation === conversation && old.turn === turn, "conflicting_event_identity");
       const s = this.session(conversation)!;
-      await this.schedule();
+      // An earlier admission may have committed before its alarm was set, or
+      // a provider may have dropped the alarm. An exact retry is a cheap,
+      // per-session opportunity to repair that durable recovery path.
+      await this.scheduleSession(s);
       return { outcome: "accepted", digest: hash, revision: old.ordinal, materialized_revision: s.materialized };
     }
     const text = new TextDecoder().decode(body);
     let ordinal = 0;
     this.storage.transactionSync(() => {
-      const count = this.storage.sql.exec<{n: number}>("SELECT COUNT(*) n FROM session_v2_events").one().n;
+      const count = this.eventCount();
       requireThat(count < MAX_ROWS && this.storage.sql.databaseSize < 480_000_000, "session_journal_capacity");
       let current = this.session(conversation);
       if (!current) {
@@ -160,8 +193,8 @@ export class SessionArchives {
       }
       if (value.kind === "delivery") this.storage.sql.exec("UPDATE session_v2_turns SET delivery=? WHERE turn=?", JSON.stringify(value.payload), turn);
     });
-    await this.schedule(); await this.storage.sync();
     const current = this.session(conversation)!;
+    await this.scheduleSession(current); await this.storage.sync();
     return { outcome: "accepted", digest: hash, revision: ordinal, materialized_revision: current.materialized };
   }
   private *parts(s: Session): Generator<string> {
@@ -204,8 +237,8 @@ export class SessionArchives {
     let s = this.session(conversation);
     if (!s) return {outcome:"absent"};
     if (s.materialized === s.revision && !s.pending) return {outcome:"materialized",revision:s.revision,materialized_revision:s.materialized};
-    if (this.clock() < s.touched + SESSION_IDLE_MS) {await this.schedule();return {outcome:"accepted",reason:"session_active",revision:s.revision,materialized_revision:s.materialized};}
-    if (this.clock() < s.written + 1100) {await this.schedule();return {outcome:"accepted",revision:s.revision,materialized_revision:s.materialized};}
+    if (this.clock() < s.touched + SESSION_IDLE_MS) {await this.scheduleSession(s);return {outcome:"accepted",reason:"session_active",revision:s.revision,materialized_revision:s.materialized};}
+    if (this.clock() < s.written + 1100) {await this.schedule(s.written+1100);return {outcome:"accepted",revision:s.revision,materialized_revision:s.materialized};}
     const key = SESSION_PREFIX + conversation + ".json";
     if (s.pending) {
       this.storage.sql.exec("UPDATE session_v2 SET retry_at=? WHERE conversation=?",this.clock()+15_000,conversation);
@@ -214,8 +247,9 @@ export class SessionArchives {
         return this.env.BLOBS.head(key);
       });
       if (observed?.customMetadata?.digest === s.pending_digest && observed.customMetadata?.revision === String(s.pending)) {
-        this.acknowledge(s,observed);await this.schedule();await this.storage.sync();
-        const current=this.session(conversation)!;return {outcome:current.materialized===current.revision?"materialized":"accepted",revision:current.revision,materialized_revision:current.materialized};
+        this.acknowledge(s,observed);await this.storage.sync();
+        const current=this.session(conversation)!;await this.scheduleSession(current);
+        return {outcome:current.materialized===current.revision?"materialized":"accepted",revision:current.revision,materialized_revision:current.materialized};
       }
       requireThat((observed?.etag ?? "") === s.etag, "session_object_changed_externally");
     } else {
@@ -249,8 +283,8 @@ export class SessionArchives {
       const object = await writing;
       if (object) this.acknowledge(pending,object);
     } catch {void writer.abort().catch(() => undefined);await writing.catch(() => undefined);}
-    await this.schedule();await this.storage.sync();
     const current=this.session(conversation)!;
+    await this.scheduleSession(current);await this.storage.sync();
     return {outcome:current.materialized===current.revision?"materialized":"accepted",reason:deferred?"session_active":undefined,revision:current.revision,materialized_revision:current.materialized};
   }
   async recover(): Promise<void> {
@@ -260,10 +294,9 @@ export class SessionArchives {
     await this.schedule();
   }
   health(): SessionResult {
-    const counts=this.storage.sql.exec<{sessions:number;pending:number;events:number}>(`SELECT COUNT(*) sessions,
-      COALESCE(SUM(CASE WHEN materialized<revision THEN 1 ELSE 0 END),0) pending,
-      (SELECT COUNT(*) FROM session_v2_events) events FROM session_v2`).one();
-    return {outcome:"ready",...counts,capacity_bytes:CAPACITY,journal_bytes:this.storage.sql.databaseSize};
+    const counts=this.storage.sql.exec<{sessions:number;pending:number}>(`SELECT COUNT(*) sessions,
+      COALESCE(SUM(CASE WHEN materialized<revision THEN 1 ELSE 0 END),0) pending FROM session_v2`).one();
+    return {outcome:"ready",...counts,events:this.eventCount(),capacity_bytes:CAPACITY,journal_bytes:this.storage.sql.databaseSize};
   }
   async read(conversation: string): Promise<SessionResult> {
     const active=this.session(conversation);
