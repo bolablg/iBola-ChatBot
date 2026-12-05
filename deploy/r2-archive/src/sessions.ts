@@ -58,7 +58,25 @@ export function validateEvent(body: ArrayBuffer, conversation: string, turn: str
 export class SessionArchives {
   constructor(private storage: DurableObjectStorage, private env: ArchiveEnv,
     private account: Accounting, private clock = Date.now) {}
+  private schemaReady(): boolean {
+    const objects = new Set(this.storage.sql.exec<{name:string}>(
+      `SELECT name FROM sqlite_master WHERE name IN (
+        'session_v2','session_v2_turns','session_v2_events','session_v2_stats',
+        'session_v2_events_insert_count','session_v2_events_delete_count',
+        'session_v2_dirty','session_v2_event_turn')`).toArray().map(row=>row.name));
+    if (!["session_v2","session_v2_turns","session_v2_events","session_v2_stats",
+      "session_v2_events_insert_count","session_v2_events_delete_count",
+      "session_v2_dirty","session_v2_event_turn"].every(name=>objects.has(name))) return false;
+    const columns = new Set(this.storage.sql.exec<{name:string}>(
+      "PRAGMA table_info(session_v2)").toArray().map(row=>row.name));
+    if (!["pending_reserved","pending_touched","retry_at"].every(name=>columns.has(name))) return false;
+    return !!this.storage.sql.exec("SELECT 1 FROM session_v2_stats WHERE singleton=1").toArray()[0];
+  }
   initialize(): void {
+    // Durable Object constructors can run repeatedly. Once the complete schema
+    // is present, keep startup read-only so SQLite DDL does not consume the
+    // Durable Objects free-tier row-write allowance.
+    if (this.schemaReady()) return;
     this.storage.sql.exec(`CREATE TABLE IF NOT EXISTS session_v2 (
       conversation TEXT PRIMARY KEY,revision INTEGER NOT NULL DEFAULT 0,materialized INTEGER NOT NULL DEFAULT 0,
       charge INTEGER NOT NULL DEFAULT 0,reserved INTEGER NOT NULL DEFAULT 0,etag TEXT NOT NULL DEFAULT '',

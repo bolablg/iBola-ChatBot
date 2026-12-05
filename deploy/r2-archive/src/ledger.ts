@@ -44,6 +44,14 @@ export class ArchiveLedger {
   }
   initialize(): void {
     this.sessions.initialize();
+    const objects = new Set(this.storage.sql.exec<{name:string}>(
+      `SELECT name FROM sqlite_master WHERE name IN (
+        'archive_meta','archive_inventory','archive_operations','archive_operation_owner',
+        'archive_conversations','archive_nonces','archive_nonce_received','archive_daily','api_usage')`
+    ).toArray().map(row=>row.name));
+    if (["archive_meta","archive_inventory","archive_operations","archive_operation_owner",
+      "archive_conversations","archive_nonces","archive_nonce_received","archive_daily","api_usage"]
+      .every(name=>objects.has(name))) return;
     this.storage.sql.exec(`CREATE TABLE IF NOT EXISTS archive_meta (
       singleton INTEGER PRIMARY KEY CHECK(singleton=1), epoch TEXT NOT NULL,
       ready INTEGER NOT NULL CHECK(ready IN(0,1)), cursor TEXT,
