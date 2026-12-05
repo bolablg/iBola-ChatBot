@@ -671,17 +671,17 @@ jobs:
           echo "Canary URL: $CANARY_URL"
           # Warm the canary first: min-instances=0 means the first request
           # cold-starts (model + index load, ~35s) and would blow the latency
-          # gate on an otherwise-healthy revision. Warm, wait, then measure.
+          # gate on an otherwise-healthy revision. One completed request is
+          # enough; multiple warmups consume the same client rate-limit budget
+          # as the measured questions.
           echo "Warming canary..."
-          for i in 1 2 3; do
-            curl -s -o /dev/null -m 90 "$CANARY_URL/health" || true
-            curl -s -o /dev/null -m 90 -X POST "$CANARY_URL/ask-agentic" \
-              -H 'Content-Type: application/json' \
-          -H 'X-Ibola-No-Trace: 1' \
-          -H 'X-Ibola-No-Notifications: 1' \
-              -d '{"user_input":"What is Bolaji latest role?","session_id":"warmup","user_language":"en"}' || true
-          done
-          python scripts/run_eval.py --tags smoke recruiter_regression --base-url "$CANARY_URL" --concurrency 2 --http-min-start-interval 2.5 --report-path local/eval_reports/canary.json
+          curl -s -o /dev/null -m 90 "$CANARY_URL/health" || true
+          curl -s -o /dev/null -m 180 -X POST "$CANARY_URL/ask-agentic" \
+            -H 'Content-Type: application/json' \
+            -H 'X-Ibola-No-Trace: 1' \
+            -H 'X-Ibola-No-Notifications: 1' \
+            -d '{"user_input":"What is Bolaji latest role?","session_id":"warmup","user_language":"en"}' || true
+          python scripts/run_eval.py --tags smoke recruiter_regression --base-url "$CANARY_URL" --concurrency 1 --http-min-start-interval 4.0 --report-path local/eval_reports/canary.json
           python scripts/eval_gate.py --report local/eval_reports/canary.json --strict --baseline eval/accepted_baseline_smoke.json
 
       - name: Upload canary eval report

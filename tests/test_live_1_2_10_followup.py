@@ -424,8 +424,11 @@ def test_canary_and_weekly_workflows_gate_paced_real_recruiter_histories_before_
             step.get("run", "") for step in workflow["jobs"][job]["steps"]
         )
         assert "--tags smoke recruiter_regression" in commands
-        assert "--concurrency 2 --http-min-start-interval 2.5" in commands
         assert "--baseline eval/accepted_baseline_smoke.json" in commands
+        if job == "deploy":
+            assert "--concurrency 1 --http-min-start-interval 4.0" in commands
+        else:
+            assert "--concurrency 2 --http-min-start-interval 2.5" in commands
     steps = workflow["jobs"]["deploy"]["steps"]
     assert next(i for i, x in enumerate(steps) if x.get("id") == "canary_gate") < next(
         i for i, x in enumerate(steps) if x.get("id") == "promotion"
