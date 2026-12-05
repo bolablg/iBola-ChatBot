@@ -244,7 +244,7 @@ def inventory_followup(state, documents, language):
                 r"(?:[ \t]{1,4}and[ \t]{1,4}(?:architect|engineer))?"
                 r"[ \t]{0,4},[ \t]{1,4})?"
                 r"(?:Bolaji|he|his (?:hands-on )?production scope)\s+(?:(?:has|personally|also|designed|and|hands-on)\s+){0,5}(?:designed|operated|uses?|used|managed|built|deployed|covers|includes)\b|"
-                r"^\s*(?:(?:his|the)\s+)?(?:(?:confirmed|documented|production|core|operational|relevant|data|and|AWS|GCP)\s+)*(?:service inventory|inventory|services)\s*(?::|(?:also\s+)?(?:includes?\b|covers\b|spans\b))",
+                r"^\s*(?:[-*•]\s*)?(?:(?:his|the|these|those|listed)\s+)?(?:(?:confirmed|documented|production|core|operational|relevant|data|and|AWS|GCP)\s+)*(?:service inventory|inventory|services)\s*(?::|(?:also\s+)?(?:includes?\b(?!\s+(?:neither|no|none|not)\b)|covers\b|spans\b))",
                 clause,
                 re.I,
             )

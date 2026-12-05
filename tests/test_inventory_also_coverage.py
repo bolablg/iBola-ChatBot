@@ -57,6 +57,47 @@ def test_actual_two_turn_followup_recognizes_all_fourteen_previously_listed_labe
 @pytest.mark.parametrize(
     "prefix",
     [
+        "These services include",
+        "- These services include",
+        "* Those services include",
+        "• Listed services include",
+        "The documented production service inventory includes",
+    ],
+)
+def test_common_inventory_list_intros_are_counted_as_affirmative_coverage(prefix):
+    s = state()
+    question, prior = s["chat_history"][0]
+    s["chat_history"] = [
+        (
+            question,
+            prior.replace("His production service inventory also includes", prefix),
+        )
+    ]
+    answer = inventory_followup(s, s["context_documents"], "en")
+    assert answer == INVENTORY_FOLLOWUP_TEMPLATES["en"]["covered"].format(
+        scope="production-service"
+    )
+
+
+def test_negated_inventory_list_is_not_counted_as_affirmative_coverage():
+    s = state()
+    question, prior = s["chat_history"][0]
+    s["chat_history"] = [
+        (
+            question,
+            prior.replace(
+                "His production service inventory also includes",
+                "These services include neither",
+            ),
+        )
+    ]
+    answer = inventory_followup(s, s["context_documents"], "en")
+    assert answer.startswith("Additional documented production services")
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
         "His production service inventory does not include",
         "If his production service inventory also includes",
         '"His production service inventory also includes',
