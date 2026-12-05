@@ -272,6 +272,17 @@ def test_record_limit_never_cancels_an_explicit_gozem_s3_claim():
     )
 
 
+def test_s3_role_scope_cannot_be_inherited_from_a_neighboring_service():
+    answer = (
+        "As Head of Data at Gozem, Bolaji personally designed and operated Pub/Sub "
+        "and Dataflow in production for the MongoDB CDC pipeline. During this role, "
+        "he also personally designed and operated AWS S3 in production."
+    )
+    assert "s3_role_attribution_requires_direct_evidence" in constraint_failures(
+        answer, docs(AWS), AWS["question"]
+    )
+
+
 @pytest.mark.parametrize("code", [500, 502, 504])
 def test_provider_status_errors_receive_only_the_existing_one_retry(code):
     error = RuntimeError("Provider failure")
