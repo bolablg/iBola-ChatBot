@@ -627,13 +627,14 @@ jobs:
           fi
           ARCHIVE_ARGS=""
           if [ "${{ github.repository }}" = "bolablg/iBola-ChatBot" ]; then
-            for ARCHIVE_SECRET in ibola-archive-ingest-key ibola-archive-identity-key ibola-archive-worker-version; do
-              gcloud secrets describe "$ARCHIVE_SECRET" >/dev/null
-            done
-            ARCHIVE_ARGS="--set-env-vars=ARCHIVE_SESSION_ENABLED=true,ARCHIVE_ENABLED=false \
-              --set-secrets=ARCHIVE_AUTH_KEY=ibola-archive-ingest-key:latest \
-              --set-secrets=ARCHIVE_IDENTITY_KEY=ibola-archive-identity-key:latest \
-              --set-secrets=ARCHIVE_WORKER_VERSION=ibola-archive-worker-version:latest"
+            # Cloud Run writes one generation-checked JSON object per session
+            # directly to GCS. Keep the Worker secrets available for rollback,
+            # but do not send production traffic through the SQLite journal.
+            ARCHIVE_GCS_BUCKET="ibola-sessions"
+            gcloud secrets describe ibola-archive-identity-key >/dev/null
+            gcloud storage buckets describe "gs://${ARCHIVE_GCS_BUCKET}" >/dev/null
+            ARCHIVE_ARGS="--set-env-vars=ARCHIVE_SESSION_ENABLED=true,ARCHIVE_ENABLED=false,ARCHIVE_STORAGE_BACKEND=gcs,ARCHIVE_BUCKET=${ARCHIVE_GCS_BUCKET},ARCHIVE_PREFIX=ibola/archives/v3/sessions,ARCHIVE_PROJECT_ID=${GCP_PROJECT},ARCHIVE_CREDENTIALS_PATH=/secrets/gcp-sa-key.json \
+              --set-secrets=ARCHIVE_IDENTITY_KEY=ibola-archive-identity-key:latest"
           fi
           gcloud run deploy ibola-chatbot \
             --image "gcr.io/${GCP_PROJECT}/ibola-chatbot" \

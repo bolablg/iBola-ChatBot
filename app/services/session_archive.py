@@ -439,9 +439,14 @@ class SessionCapture:
             identity_key, b"ibola/session/v2\x00" + session_id.encode(), hashlib.sha256
         ).hexdigest()
         self.turn = uuid4().hex
-        self.transport = SessionTransport(
-            _key(settings.auth_key), settings.worker_version
-        )
+        if getattr(settings, "storage_backend", "worker") == "gcs":
+            from app.services.gcs_session_archive import GcsSessionTransport
+
+            self.transport = GcsSessionTransport(settings, self.conversation)
+        else:
+            self.transport = SessionTransport(
+                _key(settings.auth_key), settings.worker_version
+            )
         self.loop = asyncio.get_running_loop()
         self.index, self.detached, self.closed = 0, False, False
         self.final_result = None
