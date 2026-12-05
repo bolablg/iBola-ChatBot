@@ -492,20 +492,33 @@ class HTTPTarget:
         self._next_post_at = 0.0
 
     def _post(self, question, session_id, lang):
+        import httpx
+
         with self._post_lock:
             if self.min_start_interval:
                 time.sleep(max(0.0, self._next_post_at - time.monotonic()))
                 self._next_post_at = time.monotonic() + self.min_start_interval
         started = time.monotonic()
-        resp = self.client.post(
-            f"{self.base_url}/ask-agentic",
-            headers=EVAL_HTTP_HEADERS,
-            json={
-                "user_input": question,
-                "session_id": session_id,
-                "user_language": lang,
-            },
-        )
+        payload = {
+            "user_input": question,
+            "session_id": session_id,
+            "user_language": lang,
+        }
+        for attempt in range(3):
+            try:
+                resp = self.client.post(
+                    f"{self.base_url}/ask-agentic",
+                    headers=EVAL_HTTP_HEADERS,
+                    json=payload,
+                )
+            except httpx.TransportError:
+                if attempt == 2:
+                    raise
+                time.sleep(2**attempt)
+                continue
+            if resp.status_code not in {502, 503, 504} or attempt == 2:
+                break
+            time.sleep(2**attempt)
         resp.raise_for_status()
         result = resp.json()
         return {**result, "_eval_http_latency_s": time.monotonic() - started}

@@ -233,6 +233,31 @@ def test_failed_prefix_remains_visible_even_when_final_answer_is_grounded():
     assert [f.code for f in failures] == ["prefix_grounding_failed"]
 
 
+def test_http_target_retries_transient_cloud_run_errors():
+    import threading
+
+    import httpx
+
+    target = HTTPTarget.__new__(HTTPTarget)
+    target.base_url = "https://example.test"
+    target.min_start_interval = 0.0
+    target._post_lock = threading.Lock()
+    target._next_post_at = 0.0
+    retry = Mock()
+    retry.status_code = 503
+    ok = httpx.Response(
+        200,
+        json={"answer": "ok"},
+        request=httpx.Request("POST", "https://example.test/ask-agentic"),
+    )
+    target.client = Mock()
+    target.client.post.side_effect = [retry, ok]
+    with patch("scripts.run_eval.time.sleep"):
+        result = target._post("Question", "session", "en")
+    assert result["answer"] == "ok"
+    assert target.client.post.call_count == 2
+
+
 @pytest.mark.parametrize(
     "qualification",
     [
