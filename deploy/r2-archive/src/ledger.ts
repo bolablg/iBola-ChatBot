@@ -43,6 +43,10 @@ export class ArchiveLedger {
     },clock);
   }
   initialize(): void {
+    // The production singleton was initialized by the migration deployment.
+    // A marker lets hibernating constructors avoid any SQL startup work, which
+    // is important on the Free plan where each DDL/index write is metered.
+    if (this.env.ARCHIVE_SCHEMA_INITIALIZED === "2") return;
     this.sessions.initialize();
     const objects = new Set(this.storage.sql.exec<{name:string}>(
       `SELECT name FROM sqlite_master WHERE name IN (

@@ -45,6 +45,7 @@
     "ACCOUNT_GUARD_UNTIL": "UNVERIFIED",
     "ACCOUNT_GUARD": "workers-free-exclusive-r2-standard",
     "SESSION_ARCHIVE_MODE": "complete-v2",
+    "ARCHIVE_SCHEMA_INITIALIZED": "2",
     "NAMESPACE": "ibola-snapshot-v1",
     "BACKEND_ID": "b7634eac953b12695a15838797814c20d61c05875b02bfe2e0e1303d8f63fca7"
   },
