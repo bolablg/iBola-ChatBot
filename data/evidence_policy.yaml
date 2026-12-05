@@ -1270,6 +1270,17 @@ role_project_relations:
   support_same_clause: true
   other_actor_pattern: '(?i)\b(?:colleague|another engineer|another person|another employee)\b'
   conditional_prefix_pattern: '(?i)^\s*(?:if|unless|suppose|assuming|hypothetically)\b'
+- <<: *project_role_scope
+  id: s3_role_attribution_requires_direct_evidence
+  description: Confirmed personal S3 production operation does not establish an employer, project or role period. A nearby role title or another service cannot date the bucket responsibility. Keep S3 operation separate unless the same evidence clause directly binds it to the claimed role.
+  project_pattern: '(?i)\b(?:AWS\s+)?S3\b'
+  claim_sentence_scope: false
+  after_project_role_pattern: '(?i)\s+(?:bucket\s+)?(?:in\s+production\s+)?(?:for\s+(?:the\s+)?(?:Gozem\s+)?Data Hub\s+)?(?:as(?: a| the)?|during(?: his| the)?(?: role as)?)\s+'
+  support_relation_pattern: '(?i)\b(?:Bolaji|he)\s+(?:(?:has|had|personally|directly)\s+){0,3}(?:set\s+up|designed|operated|built|implemented)(?:\s+and\s+(?:designed|operated|built|implemented))?\s+(?:an?\s+)?(?:AWS\s+)?S3(?:\s+bucket)?\s+in\s+production\b'
+  support_anchor_pattern: '(?i)\b(?:AWS\s+)?S3\b'
+  support_same_clause: true
+  other_actor_pattern: '(?i)\b(?:colleague|another engineer|another person|another employee)\b'
+  conditional_prefix_pattern: '(?i)^\s*(?:if|unless|suppose|assuming|hypothetically)\b'
 
 relationship_constraints:
 - id: fraud_metrics_exclude_ml_attribution
