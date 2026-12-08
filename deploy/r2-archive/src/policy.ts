@@ -49,6 +49,7 @@ export interface ArchiveEnv {
   ACCOUNT_GUARD: string;
   ACCOUNT_GUARD_UNTIL: string;
   SESSION_ARCHIVE_MODE?: string;
+  ARCHIVE_SCHEMA_INITIALIZED?: string;
 }
 export function checkConfig(env: ArchiveEnv, version: string, now: number): void {
   requireThat(versionId(env.CF_VERSION_METADATA?.id) === versionId(version), "version_mismatch");

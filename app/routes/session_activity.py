@@ -1,4 +1,4 @@
-"""Bounded UI activity relay to the durable journal, without R2 operations."""
+"""Bounded UI activity relay to the durable session archive."""
 
 import hashlib
 import hmac
@@ -57,12 +57,19 @@ async def session_activity(request: Request):
         b"ibola/session/v2\x00" + value.session_id.encode(),
         hashlib.sha256,
     ).hexdigest()
-    transport = SessionTransport(_key(settings.auth_key), settings.worker_version)
-    reply = await transport.request(
-        "POST",
-        f"/v2/archive/sessions/{conversation}/activity",
-        json.dumps({"remaining_ms": value.remaining_ms}).encode(),
-    )
+    if getattr(settings, "storage_backend", "worker") == "gcs":
+        from app.services.gcs_session_archive import GcsSessionTransport
+
+        reply = await GcsSessionTransport(settings, conversation).touch(
+            value.remaining_ms
+        )
+    else:
+        transport = SessionTransport(_key(settings.auth_key), settings.worker_version)
+        reply = await transport.request(
+            "POST",
+            f"/v2/archive/sessions/{conversation}/activity",
+            json.dumps({"remaining_ms": value.remaining_ms}).encode(),
+        )
     if reply.get("outcome") not in {"accepted", "absent", "expired"}:
         raise HTTPException(503, "Chat activity storage unavailable")
     # Do not expose whether a session exists to a public caller.

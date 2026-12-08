@@ -336,7 +336,7 @@ async def test_cache_replay_preserves_the_supported_metadata_nesting_depth(write
     assert writer.events[0]["payload"]["data"] == nested
 
 
-def test_home_release_keeps_archive_credentials_in_secret_manager():
+def test_home_release_uses_gcs_archive_configuration():
     from pathlib import Path
 
     workflow = (
@@ -344,11 +344,13 @@ def test_home_release_keeps_archive_credentials_in_secret_manager():
     ).read_text()
     for value in [
         "ARCHIVE_SESSION_ENABLED=true",
-        "ARCHIVE_AUTH_KEY=ibola-archive-ingest-key:latest",
+        "ARCHIVE_STORAGE_BACKEND=gcs",
+        "ARCHIVE_PREFIX=ibola/archives/v3/sessions",
+        "ARCHIVE_CREDENTIALS_PATH=/secrets/gcp-sa-key.json",
         "ARCHIVE_IDENTITY_KEY=ibola-archive-identity-key:latest",
-        "ARCHIVE_WORKER_VERSION=ibola-archive-worker-version:latest",
     ]:
         assert value in workflow
+    assert 'ARCHIVE_GCS_BUCKET="ibola-sessions"' in workflow
     assert "ARCHIVE_OWNER_KEY=" not in workflow
 
 

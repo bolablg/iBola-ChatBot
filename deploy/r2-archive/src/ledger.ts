@@ -42,7 +42,11 @@ export class ArchiveLedger {
       },
     },clock);
   }
-  initialize(): void {
+  initialize(force = false): void {
+    // The production singleton was initialized by the migration deployment.
+    // A marker lets hibernating constructors avoid any SQL startup work, which
+    // is important on the Free plan where each DDL/index write is metered.
+    if (!force && this.env.ARCHIVE_SCHEMA_INITIALIZED === "2") return;
     this.sessions.initialize();
     const objects = new Set(this.storage.sql.exec<{name:string}>(
       `SELECT name FROM sqlite_master WHERE name IN (
@@ -304,8 +308,20 @@ export class ArchiveLedger {
     } catch { return { outcome: "uncertain" }; }
     await this.storage.sync(); return this.summary(this.owner(call));
   }
+  private missingSchema(error: unknown): boolean {
+    return this.env.ARCHIVE_SCHEMA_INITIALIZED === "2" && error instanceof Error &&
+      /no such table:/.test(error.message);
+  }
   /** Only effectful operations share the projection queue. Local admission is transactional. */
   async handle(call: Call): Promise<Result> {
+    try { return await this.handleOnce(call); }
+    catch (error) {
+      if (!this.missingSchema(error)) throw error;
+      this.initialize(true);
+      return this.handleOnce(call);
+    }
+  }
+  private async handleOnce(call: Call): Promise<Result> {
     if (!LOCAL_SESSION_ACTIONS.has(call.action)) this.effects=0; this.admit(call); await this.storage.sync();
     if (call.action === "bootstrap") return this.bootstrap(call);
     const meta = this.meta();
