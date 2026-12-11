@@ -230,6 +230,15 @@ Designed and supervised fraud monitoring that combined rule-based screening, ano
 Set up an ongoing process to document newly discovered fraud schemes and operational risks and use them to update monitoring. Added data quality checks, governed metric definitions, and documented reporting logic to support reliable reporting and compliance readiness as the business grew.
 Tools: BigQuery · Dataform · Apache Airflow · Webhooks · Google Cloud Storage
 
+#### Vehicle financing stock monitoring
+
+Result: Established a shared daily view of vehicle stock and financing contract status across five countries, supporting replenishment planning with dealerships.
+Problem: As the vehicle financing business grew to thousands of vehicles across five countries, teams needed automated stock monitoring. They needed a shared view of vehicles acquired, sold, returned, and still available, alongside financing contract status, to plan replenishment by country and vehicle type.
+Solution: Worked with stakeholders to define the measures needed to monitor vehicle stock and financing contracts. The team built daily batch pipelines from MongoDB using Stitch, modeled the data in Dataform, and delivered Looker Studio dashboards.
+
+The reporting tracked acquired, sold, and returned vehicles; sold, returned, terminated, and fully paid contracts; and available stock by country for cars, motorcycles, and tricycles. Teams used this shared source to assess stock availability and plan vehicle reorders from dealerships. Added Google Chat alerts via webhooks to notify teams when conditions required attention.
+Tools: MongoDB · Stitch · Dataform · Looker Studio · Google Chat · Webhooks
+
 #### Data-driven incentive optimization for delivery operations
 
 Result: Automated incentive management for delivery operations, improving marketplace coverage, payment processing, and dispute resolution workflows.
@@ -352,9 +361,9 @@ Tools: Dataform · BigQuery · JavaScript
 
 ### iBola · 2025
 
-Built iBola, an AI assistant that transforms my professional journey into a searchable knowledge base and interactive experience.
+Built iBola, an AI assistant that turns my professional journey into a searchable knowledge base and interactive Q&A experience.
 Project page: https://www.bolablg.com/projects/ibola/
-Result: Delivered a portfolio chatbot with automated evaluation and regression testing to continuously monitor answer quality and factual accuracy.
+Result: Delivered a portfolio assistant with automated evaluation and regression testing to continuously monitor answer quality and factual accuracy.
 Problem: Traditional portfolios require visitors to manually navigate projects, experience, and content, making it difficult to quickly find specific information or validate claims against published materials.
 Solution: Designed a retrieval-augmented AI assistant powered by a LangGraph workflow that combines semantic and keyword search, grounds responses in portfolio content, validates claims against retrieved evidence, and continuously evaluates answer quality through automated regression testing and versioned benchmarks.
 Tools: LangGraph · Gemini · Langfuse · Google Cloud Run
