@@ -1,6 +1,6 @@
 # Bolaji BALOGOUN · Data Engineer · Data Architect (full content)
 
-> Data Engineer · Data Architect based in Little Rock, AR. Experience in Google Cloud (GCP) data platforms, marketplace analytics, and data leadership.
+> Data Engineer · Data Architect and former Head of Data. Building production data platforms and marketplace analytics. Based in Little Rock, Arkansas.
 
 Resume requests: use the site's “Request resume” form. Provide your name, email, opportunity area, role title and role details or job link. Organization is optional. Bolaji receives the request and reviews the opportunity before sharing a resume.
 
@@ -11,8 +11,8 @@ Based in Little Rock, Arkansas. Prior Gozem operating markets: Togo, Benin, Came
 
 ## Explore by focus
 - [Engineering & architecture](https://www.bolablg.com/engineering-architecture/)
-- [Marketplace analytics](https://www.bolablg.com/marketplace-analytics/)
-- [Data leadership](https://www.bolablg.com/data-leadership/)
+- [Analytics & applied AI](https://www.bolablg.com/analytics-applied-ai/)
+- [Technical leadership](https://www.bolablg.com/tech-leadership/)
 - [Skills in practice](https://www.bolablg.com/skills/)
 
 ## Biography
@@ -49,7 +49,7 @@ He also built application-ready data flows from MongoDB, BigQuery, Google Cloud 
 
 ## FinOps and analytical serving
 
-As Head of Data, Bolaji led Dataform adoption, dependency-aware orchestration, incremental modeling, partitioning and clustering optimization, and BigQuery workload monitoring. Recorded Google Cloud costs fell by 42.57% in one quarter while data freshness and reliability requirements were maintained. In the separate [Advanced Dataform framework project](https://www.bolablg.com/projects/dataform-modeling-lab/), one documented model definition went from about 150 lines to 20 lines of configuration.
+As Head of Data, Bolaji led Dataform adoption, dependency-aware orchestration, incremental modeling, partitioning and clustering optimization, and BigQuery workload monitoring. Recorded Google Cloud costs fell by 42% in one quarter while data freshness and reliability requirements were maintained. In the separate [Advanced Dataform framework project](https://www.bolablg.com/projects/dataform-modeling-lab/), one documented model definition went from about 150 lines to 20 lines of configuration.
 
 ## Earlier work and advisory practice
 
@@ -118,6 +118,19 @@ The Data team used reusable architecture and AI-assisted engineering workflows t
 
 Business teams could independently access insights, applications, and AI tools, and the Data team had more time for higher-value initiatives.
 Tools: React · FastAPI · AWS EC2 · BigQuery · MongoDB · Nginx · Docker · Google Cloud Storage · Artifact Registry · Python
+
+#### Gozem Money: wallet balances & transaction reconciliation
+
+Result: Established daily monitoring of wallet balances against e-money issued and automated reconciliation of 130K+ operations per day.
+Problem: At Gozem, the sum of all wallet balances across every user type had to equal the total e-money issued. Even when those totals agreed, offsetting errors could hide a debit or credit with no matching entry. Daily transaction volume averaged $340K and peaked at $619K.
+Solution: I led the implementation of a wallet reconciliation and financial controls framework. I built a pipeline ingesting transaction logs and wallet balances from MongoDB into BigQuery, and developed Dataform models standardizing currencies, user types, operation types and debit and credit entries across all countries.
+
+I defined the reconciliation methodology, reporting requirements and exception management process. With the eBanking data squad, I led the delivery of a Looker Studio dashboard comparing wallet balances against e-money issued, with breakdowns by user type and daily transaction activity.
+
+I directed the implementation of an Airflow audit workflow that compared debits and credits by operation type, matched individual entries one-to-one and verified balance continuity across consecutive transactions for each account. It automatically flagged missing entries, balance discrepancies, pending transactions and unusual amounts, generating daily Google Sheets reports with record IDs, timestamps and diagnostic details.
+
+The eBanking data squad lead triaged exceptions, distinguished settlement delays from system defects and explained timing differences to Finance. I led escalations with Product teams, using isolated records to trace missing logs, identify race conditions and drive corrective fixes.
+Tools: MongoDB · Stitch · BigQuery · Dataform · SQL · Looker Studio · Google Sheets · Apache Airflow · Python · Webhooks · Google Chat
 
 #### Enterprise metrics governance & AI-ready semantic layer
 
@@ -188,7 +201,7 @@ Owned and expanded the data function across Africa, overseeing organizational gr
 
 #### Data platform modernization and FinOps transformation
 
-Result: Reduced Google Cloud costs by **42.57% in one quarter** while sustaining platform reliability and growing analytics adoption.
+Result: Reduced Google Cloud costs by **42% in one quarter** while sustaining platform reliability and growing analytics adoption.
 Problem: As Gozem scaled across multiple countries and business units, analytics demand, reporting needs, and data volumes grew significantly. BigQuery transformation workloads relied heavily on scheduled queries with limited dependency management and visibility into cost drivers, leading to duplicated computation, increasing cloud expenditure, and growing operational complexity.
 Solution: Established data platform observability and FinOps governance by analyzing BigQuery workload metadata to categorize ingestion, transformation, reporting, and ad hoc analytical activities. Identified the primary drivers of platform spend and led a modernization program spanning Dataform adoption, dependency-aware orchestration, incremental processing, partitioning and clustering optimization, reusable intermediate data models, and warehouse improvements tailored to workload access patterns.
 
@@ -230,6 +243,15 @@ Designed and supervised fraud monitoring that combined rule-based screening, ano
 Set up an ongoing process to document newly discovered fraud schemes and operational risks and use them to update monitoring. Added data quality checks, governed metric definitions, and documented reporting logic to support reliable reporting and compliance readiness as the business grew.
 Tools: BigQuery · Dataform · Apache Airflow · Webhooks · Google Cloud Storage
 
+#### Vehicle financing stock monitoring
+
+Result: Established a shared daily view of vehicle stock and financing contract status across five countries, supporting replenishment planning with dealerships.
+Problem: As the vehicle financing business grew to thousands of vehicles across five countries, teams needed automated stock monitoring. They needed a shared view of vehicles acquired, sold, returned, and still available, alongside financing contract status, to plan replenishment by country and vehicle type.
+Solution: Worked with stakeholders to define the measures needed to monitor vehicle stock and financing contracts. The team built daily batch pipelines from MongoDB using Stitch, modeled the data in Dataform, and delivered Looker Studio dashboards.
+
+The reporting tracked acquired, sold, and returned vehicles; sold, returned, terminated, and fully paid contracts; and available stock by country for cars, motorcycles, and tricycles. Teams used this shared source to assess stock availability and plan vehicle reorders from dealerships. Added Google Chat alerts via webhooks to notify teams when conditions required attention.
+Tools: MongoDB · Stitch · Dataform · Looker Studio · Google Chat · Webhooks
+
 #### Data-driven incentive optimization for delivery operations
 
 Result: Automated incentive management for delivery operations, improving marketplace coverage, payment processing, and dispute resolution workflows.
@@ -251,7 +273,7 @@ Worked with Product to define tracking events, success metrics, and the experime
 Tools: Vertex AI · BigQuery · Python · Cloud Run · Cloud Functions · Google Cloud Platform
 
 - Scaled the Data organization from 4 to 14+ professionals across Analytics, Data Engineering, and Data Science, leading capability planning, organizational design, recruitment, talent development, and performance management to support the company's transition from startup to scale-up.
-- Led the evolution of the company's data platform to support scale-up growth, introducing FinOps governance, workload observability, modern orchestration, and warehouse optimization practices. Delivered a **42.57% reduction in Google Cloud costs** in one quarter while supporting increasing analytics consumption and operational reporting needs across the organization.
+- Led the evolution of the company's data platform to support scale-up growth, introducing FinOps governance, workload observability, modern orchestration, and warehouse optimization practices. Delivered a **42% reduction in Google Cloud costs** in one quarter while supporting increasing analytics consumption and operational reporting needs across the organization.
 - Partnered with executive leadership to build the company's financial intelligence and risk analytics capabilities, delivering board reporting frameworks, standardized monthly closing datasets, fraud monitoring systems, and operational performance reporting across multiple countries and business units.
 - Led the standardization of enterprise data assets and business metrics, introducing stewardship processes, KPI definition frameworks, documentation standards, and domain ownership models that improved data trust, organizational alignment, and analytics scalability across the group.
 - Designed and delivered the company's growth analytics framework, integrating marketing, product, and operational data to enable attribution modeling, CAC and LTV measurement, cohort analysis, customer segmentation, and retention monitoring used to guide acquisition, retention, and growth investments.
@@ -352,9 +374,9 @@ Tools: Dataform · BigQuery · JavaScript
 
 ### iBola · 2025
 
-Built iBola, an AI assistant that transforms my professional journey into a searchable knowledge base and interactive experience.
+Built iBola, an AI assistant that turns my professional journey into a searchable knowledge base and interactive Q&A experience.
 Project page: https://www.bolablg.com/projects/ibola/
-Result: Delivered a portfolio chatbot with automated evaluation and regression testing to continuously monitor answer quality and factual accuracy.
+Result: Delivered a portfolio assistant with automated evaluation and regression testing to continuously monitor answer quality and factual accuracy.
 Problem: Traditional portfolios require visitors to manually navigate projects, experience, and content, making it difficult to quickly find specific information or validate claims against published materials.
 Solution: Designed a retrieval-augmented AI assistant powered by a LangGraph workflow that combines semantic and keyword search, grounds responses in portfolio content, validates claims against retrieved evidence, and continuously evaluates answer quality through automated regression testing and versioned benchmarks.
 Tools: LangGraph · Gemini · Langfuse · Google Cloud Run
@@ -372,7 +394,7 @@ Strengthen data-management capabilities of 15 early-stage West African startups,
 - Developed a reusable data-management training toolkit covering market intelligence, marketing performance measurement, a KPI framework, and operational reporting, enabling startups to establish foundational data practices and supporting subsequent program cohorts.
 - Facilitated workshops for founders and leadership teams across 15 ECOWAS startups and provided one-on-one advisory support to five founders, helping translate data-management principles into solutions for their specific business challenges.
 
-### Founding Vice-President · iSheero · Dec 2021 - Present
+### Founding Vice-President · iSheero · Dec 2019 - Present
 
 
 Co-founded iSHEERO to help grow Benin's AI and data ecosystem through workforce development, ecosystem partnerships, and practical adoption of data-driven technologies across organizations and government institutions.
@@ -425,13 +447,13 @@ Co-founded and chaired Takwimu LAB, combining talent development and AI research
 
 Focus areas: statistical modeling, survival analysis, statistical inference on large datasets, high-dimensional data processing.
 
-### BSc in Statistics and Econometrics · University of Abomey-Calavi · 2010 - 2013
+### BSc in Statistics and Econometrics · University of Abomey-Calavi · 2009 - 2013
 
 
 
 ## Credentials
 
-- Google Cloud Professional Data Engineer Certificate · Google Cloud · Nov 2025
+- Google Cloud Certified - Professional Data Engineer · Google Cloud · Nov 2025
 - Stream Processing and Analysis with Apache Spark™ · Databricks Academy · Oct 2026
 - Monitoring and Optimizing Apache Spark Workloads on Databricks · Databricks Academy · Oct 2026
 - Developing Applications with Apache Spark™ · Databricks Academy · Oct 2026
@@ -470,7 +492,7 @@ Focus areas: statistical modeling, survival analysis, statistical inference on l
 - ~5 TB · Batch upserts/day (average)
 - 45M · Streaming telemetry & operational events/day (average)
 - ~300 · Dataform models & Airflow DAGs (combined)
-- −42.57% · GCP cost in one quarter
+- −42% · GCP cost in one quarter
 - 700+ · Data Hub employees, field agents & partners
 
 ## Tech stack
@@ -481,16 +503,16 @@ Bolaji personally uses Cloud Functions and Vertex AI in production.
 - Data platforms & governance: BigQuery · ClickHouse · BigLake · Databricks (projects and labs) · Dataplex · Unity Catalog
 - Databases & storage: PostgreSQL · MongoDB · Google Cloud Storage · AWS S3 · Delta Lake · Apache Iceberg
 - Pipelines & streaming: Airflow · Dataform · Dataflow · Apache NiFi · Lakeflow · Spark · Pub/Sub
-- Languages & frameworks: Python · SQL · R · Bash · Scala · FastAPI
-- Cloud & delivery: Google Cloud · Compute Engine · AWS · AWS EC2 · Cloud Run · Cloud Functions · Docker · Artifact Registry · Git
+- Programming languages: Python · SQL · R · Bash · Scala · FastAPI
+- Cloud & production engineering: Google Cloud · Compute Engine · AWS · AWS EC2 · Cloud Run · Cloud Functions · Docker · Artifact Registry · Git
 - Analytics & visualization: Data Studio · Superset · Metabase · Grafana
-- AI & automation: Vertex AI · Gemini · Codex · RAG · LangGraph (iBola project) · MCP
+- Applied AI & agentic systems: Vertex AI · Gemini · Google ADK · Codex · Claude · RAG · LangGraph (iBola project) · MCP
 
 ## Contact
 
 - Email: hello@bolablg.com
 - [Book a conversation](https://calendar.app.google/KYm4B5iL5j3HRxav9) · 45 minutes via Google Meet.
-- Scheduling note: Life happens. If you need to cancel or reschedule, a quick heads-up and 3 hours' notice whenever possible is greatly appreciated.
+- Scheduling note: Life happens. If you need to cancel or reschedule, a quick heads-up whenever possible is appreciated.
 - LinkedIn: https://linkedin.com/in/bolablg
 - GitHub: https://github.com/bolablg
 - Blog: https://blog.bolablg.com
