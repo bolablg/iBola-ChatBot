@@ -1,5 +1,3 @@
-from tests.review_fixtures import structured_sdk_response
-
 """Captured live failures plus independently authored scope and repair controls."""
 
 import json
@@ -11,10 +9,10 @@ from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import CriticReport, GeneratedAnswer
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import constraint_failures, supplement_facets
 from scripts.run_eval import check_facts, load_golden
-from tests.review_fixtures import critic_report
+from tests.review_fixtures import critic_report, structured_sdk_response
 
 CAPTURES = json.loads(
     (Path(__file__).parent / "fixtures/live_p1_failures.json").read_text()

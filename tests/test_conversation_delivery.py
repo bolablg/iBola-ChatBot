@@ -1,24 +1,16 @@
 import asyncio
 import json
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import Mock
 
 import pytest
 
 
 @pytest.fixture
-def conversation_service(monkeypatch):
-    from app import history_store
+def conversation_service(monkeypatch, isolated_routes):
     from app.routes import streaming
 
     service = Mock(session_data={})
     monkeypatch.setattr(streaming, "_agentic_service", service)
-    monkeypatch.setattr(history_store, "_redis_client", None)
-    monkeypatch.setattr(history_store, "_firestore_client", None)
-    monkeypatch.setattr(history_store, "_chat_histories", {})
-    monkeypatch.setattr(
-        streaming.cache_service, "get_cached_response", AsyncMock(return_value=None)
-    )
-    monkeypatch.setattr(streaming.cache_service, "set_cached_response", AsyncMock())
     return service
 
 
@@ -95,6 +87,38 @@ async def test_sse_preserves_markdown_and_records_turn_before_done(
     assert header == "event: done"
     assert (len(fragments) > 1) is bool(answer)
     assert "".join(fragments) == answer
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retryable", [False, True])
+async def test_sse_disconnect_after_final_token_does_not_lose_or_duplicate_history(
+    conversation_service, retryable
+):
+    from app.history_store import get_history
+    from app.routes.streaming import _stream_agentic
+
+    answer = "BigQuery and Apache Airflow."
+    conversation_service.process_query.return_value = {
+        "answer": answer,
+        "_retryable": retryable,
+    }
+    stream = _stream_agentic(
+        conversation_service, "Which services?", [], "disconnected", "en", {}
+    )
+    fragments = []
+    try:
+        async for event in stream:
+            lines = event.splitlines()
+            if lines[0] == "event: token":
+                fragments.append(json.loads(lines[1].removeprefix("data: "))["token"])
+                if "".join(fragments) == answer:
+                    break
+    finally:
+        await stream.aclose()
+    assert "".join(fragments) == answer
+    assert get_history("disconnected") == (
+        [] if retryable else [("Which services?", answer)]
+    )
 
 
 def test_legacy_chat_exposes_answer_sources(test_client, conversation_service):

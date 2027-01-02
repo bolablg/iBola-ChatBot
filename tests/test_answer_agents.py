@@ -648,7 +648,7 @@ def policy_selection_report():
 
 @pytest.mark.parametrize("selection,valid", [(1, True), (2, False)])
 def test_editor_cannot_select_a_server_policy_identity(selection, valid):
-    from xml.etree import ElementTree
+    from defusedxml import ElementTree
 
     original, label = policy_selection_report()
     before = original.model_dump_json()

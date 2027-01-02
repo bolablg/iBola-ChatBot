@@ -778,9 +778,18 @@ def _project_role_claims(text, rule, supporting=False):
     return claims
 
 
-def _matches_detail_query(rule, query):
+def _matches_detail_query(rule, query, original_query=None):
     """A scoped detail needs an unambiguous local project request."""
     query = _fold(query)
+    original = _fold(original_query if original_query is not None else query)
+    intent = original if re.search(rule["query_pattern"], original) else query
+    if rule.get("exclude_query_pattern") and re.search(
+        rule["exclude_query_pattern"], intent
+    ):
+        # Original intent governs disambiguation. A normalized query cannot
+        # add a different specialty to an explicitly scoped user request.
+        if not re.search(rule.get("explicit_query_pattern", r"(?!)"), original):
+            return False
     lines = (
         [line for line in query.splitlines() if line.strip()]
         if rule.get("match_each_query_line")
@@ -1515,7 +1524,12 @@ def request_scope(state):
 
 
 def supplement_facets(
-    search, query: str, documents: List[Document], limit=3, protected_only=False
+    search,
+    query: str,
+    documents: List[Document],
+    limit=3,
+    protected_only=False,
+    original_query=None,
 ):
     """Bounded lexical facet lookups over the already loaded corpus, no API calls."""
     corpus = getattr(search, "documents", None)
@@ -1530,7 +1544,7 @@ def supplement_facets(
             continue
         if len(selected) >= limit:
             break
-        if not _matches_detail_query(facet, query):
+        if not _matches_detail_query(facet, query, original_query):
             continue
         query_words = set(re.findall(r"\w{3,}", query.casefold()))
         terms = set(facet["terms"].casefold().split())
@@ -1593,7 +1607,7 @@ def supplement_facets(
     return selected + [d for d in documents if d.page_content not in promoted]
 
 
-def retained_facet_indices(documents, query):
+def retained_facet_indices(documents, query, original_query=None):
     """Protect only bounded, query-matched facets with exact evidence selectors."""
     rules = {r["id"]: r for r in policy_data().get("facets", [])}
     result = set()
@@ -1608,7 +1622,7 @@ def retained_facet_indices(documents, query):
         if (
             doc.metadata.get("retain_requested_facet") is True
             and Path(doc.metadata.get("source", "")).name in rule["sources"]
-            and _matches_detail_query(rule, query)
+            and _matches_detail_query(rule, query, original_query)
             and re.search(rule["support_pattern"], doc.page_content)
             and (
                 not rule.get("section_pattern")
@@ -1621,9 +1635,9 @@ def retained_facet_indices(documents, query):
     return result
 
 
-def focused_case_context(documents, query):
+def focused_case_context(documents, query, original_query=None):
     """Narrow an explicit single case only with verified protected evidence."""
-    protected = retained_facet_indices(documents, query)
+    protected = retained_facet_indices(documents, query, original_query)
     rules = {r["id"]: r for r in policy_data().get("facets", [])}
     exclusions = []
     for index in protected:

@@ -1,5 +1,7 @@
 # 🎯 iBola Multi-Agent Chatbot - Comprehensive Architecture Assessment
 
+> Historical assessment of the retired agent stack. Its implementation claims do not describe the current service. Use [Agentic RAG Pipeline](AGENTIC_RAG_PIPELINE.md) and [Legacy Cleanup](LEGACY_CLEANUP.md) for the current architecture and removals.
+
 ## 📊 Executive Summary
 
 This project represents a **state-of-the-art implementation** of an intelligent multi-agent chatbot system that surpasses typical chatbot architectures in complexity, sophistication, and advanced AI capabilities. The system demonstrates enterprise-grade implementation with cutting-edge features that rival leading conversational AI platforms.

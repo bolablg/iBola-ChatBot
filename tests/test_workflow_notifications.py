@@ -374,7 +374,11 @@ def test_workflow_conditions_preserve_gates_and_make_dispatch_validation_only():
 
 
 def test_shared_gate_retains_strict_thresholds_and_original_explanations(report):
-    baseline = json.loads(Path("eval/accepted_baseline.json").read_text())
+    baseline = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "eval/accepted_baseline.json"
+        ).read_text()
+    )
     data = json.loads(report.read_text())
     assert not evaluate_report(data, baseline)
     failed = copy.deepcopy(data)

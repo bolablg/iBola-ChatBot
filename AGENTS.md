@@ -5,7 +5,7 @@
 This is a **production-grade agentic multi-agent RAG chatbot** built with:
 
 - **LangGraph** for the agentic workflow (guardrail → retrieve → grade → generate / rewrite)
-- **Google Gemini 2.5 Pro** as the LLM
+- **Google Gemini** through the native `google-genai` SDK (`LLM_MODEL_NAME` in `app/settings.py`)
 - **ChromaDB** for vector storage
 - **BM25 + Vector + RRF** hybrid search
 - **FastAPI** for the API layer
@@ -13,23 +13,22 @@ This is a **production-grade agentic multi-agent RAG chatbot** built with:
 
 ## Key Directories
 
-- `app/graph/` — LangGraph agentic workflow (state, nodes, workflow, service)
-- `app/agents/` — Legacy multi-agent system (orchestrator, specialized agents)
-- `app/services/` — Shared services (search, cache, rate limiting, tracing, logging)
-- `app/routes/` — API routes (streaming, feedback)
-- `pipeline/` — Data ingestion (chunker, vectorstore update, Google Drive sync)
-- `data/` — Knowledge base documents
-- `tests/` — Test suite
-- `scripts/` — Lint, format, test, security, CI scripts
-- `docs/` — Full documentation
+- `app/graph/`: LangGraph agentic workflow (state, nodes, workflow, service)
+- `app/services/`: Shared services (search, cache, rate limiting, tracing, logging)
+- `app/routes/`: API routes (streaming, feedback)
+- `pipeline/`: Data ingestion (chunker, vectorstore update, Google Drive sync)
+- `data/`: Knowledge base documents
+- `tests/`: Test suite
+- `scripts/`: Lint, format, test, security, CI scripts
+- `docs/`: Full documentation
 
 ## API Endpoints
 
-- `POST /ask-agentic` — Full agentic RAG pipeline (LangGraph, supports SSE streaming)
-- `POST /chat` — Legacy path, now routed through the same LangGraph pipeline
-- `POST /ask` — Simple RAG (fast, no agent routing)
-- `POST /feedback` — User feedback (accepts `trace_id` to link the score to the turn)
-- `GET /health` — System health check
+- `POST /ask-agentic`: Full agentic RAG pipeline (LangGraph, supports SSE streaming)
+- `POST /chat`: Legacy path, now routed through the same LangGraph pipeline
+- `POST /ask`: Verified LangGraph response with the compatibility JSON shape
+- `POST /feedback`: User feedback (accepts `trace_id` to link the score to the turn)
+- `GET /health`: System health check
 
 ## Prompt registry (do not regress)
 

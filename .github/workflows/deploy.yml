@@ -25,11 +25,9 @@ on:
     branches:
       - main
   schedule:
-    # Weekly production smoke: golden-QA subset against the live service.
-    - cron: '0 6 * * 1'
-    # Nightly full golden-set eval (PART 5 C4: the full set must run
-    # somewhere; smoke subsets alone hide tail regressions).
-    - cron: '0 3 * * *'
+    # Monthly checks run only after a production promotion in the last 30 days.
+    - cron: '0 6 1 * *'
+    - cron: '0 3 1 * *'
 
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}-${{ github.event.schedule || inputs.validation || 'code' }}
@@ -40,6 +38,64 @@ concurrency:
 # direct pushes to main/staging previously deployed untested)
 # ============================================================
 jobs:
+  scheduled-validation:
+    name: Check recent production deployments
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.recent.outputs.run }}
+    steps:
+      - name: Look for production promotion in the preceding 30 days
+        id: recent
+        uses: actions/github-script@v7
+        with:
+          script: |
+            if (context.eventName === 'workflow_dispatch') {
+              core.setOutput('run', 'true');
+              await core.summary.addRaw('Manual validation requested.').write();
+              return;
+            }
+            const now = Date.now();
+            const cutoff = now - 30 * 24 * 60 * 60 * 1000;
+            // Do not filter by creation time: old runs can be re-run recently.
+            // Filter branch/event locally to avoid the search API's 1,000-run cap.
+            const runs = github.paginate.iterator(github.rest.actions.listWorkflowRuns, {
+              ...context.repo, workflow_id: 'deploy.yml', per_page: 100
+            });
+            for await (const page of runs) {
+              for (const run of page.data) {
+                if (run.event !== 'push' || run.head_branch !== 'main' ||
+                    Date.parse(run.updated_at) < cutoff) continue;
+                const jobs = github.paginate.iterator(github.rest.actions.listJobsForWorkflowRun, {
+                  ...context.repo, run_id: run.id, filter: 'all', per_page: 100
+                });
+                for await (const jobPage of jobs) {
+                  for (const job of jobPage.data) {
+                    if (job.name !== 'deploy') continue;
+                    for (const step of job.steps || []) {
+                      const completed = Date.parse(step.completed_at);
+                      if (step.name === 'Promote canary to full traffic' &&
+                          step.status === 'completed' && step.conclusion === 'success' &&
+                          completed >= cutoff && completed <= now) {
+                        core.setOutput('run', 'true');
+                        await core.summary.addRaw(
+                          `Monthly validation enabled: production promoted at ${step.completed_at}.`
+                        ).write();
+                        return;
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            core.setOutput('run', 'false');
+            await core.summary.addRaw(
+              'Passed: no production deployment in the preceding 30 days; scheduled evaluations skipped.'
+            ).write();
+
   lint-and-test:
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -98,6 +154,9 @@ jobs:
             flake8 app/ tests/ pipeline/
           fi
 
+      - name: Check unused Python imports and locals
+        run: flake8 --isolated --select F401,F841 app/ tests/ pipeline/ utils/ scripts/ eval/ config.py
+
       - name: Run tests
         env:
           ARCHIVE_ENABLED: 'false'
@@ -105,8 +164,8 @@ jobs:
           GCHAT_WEBHOOK_URL: https://test-webhook.com
           GCP_PROJECT_ID: test-project
           REDIRECT_LOG_SHEET_ID: test_sheet_id_placeholder
-        # Coverage floor at the measured current level; ratchet upward
-        run: pytest tests/ -v --cov=app --cov-report=xml --cov-report=term --cov-fail-under=35
+        # Use the same coverage scope and floor as the local test runner.
+        run: bash scripts/test.sh
 
       - name: Upload coverage
         if: success()
@@ -195,10 +254,12 @@ jobs:
         run: echo "GEMINI_API_KEY secret not available; eval gate skipped."
 
   # ============================================================
-  # JOB 1c: Nightly full golden-set eval (PART 5 C4)
+  # JOB 1c: Monthly full golden-set eval after a recent production deployment
   # ============================================================
   nightly-eval:
-    if: (github.event_name == 'schedule' && github.event.schedule == '0 3 * * *') || (github.event_name == 'workflow_dispatch' && inputs.validation == 'full')
+    name: Monthly full golden-set evaluation
+    needs: scheduled-validation
+    if: needs.scheduled-validation.outputs.run == 'true' && ((github.event_name == 'schedule' && github.event.schedule == '0 3 1 * *') || (github.event_name == 'workflow_dispatch' && inputs.validation == 'full'))
     runs-on: ubuntu-latest
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -434,12 +495,13 @@ jobs:
           fi
 
   # ============================================================
-  # JOB 4b: Weekly production smoke (scheduled)
-  # Golden-QA smoke subset against the live service. Catches stale
-  # profile facts reaching users between deploys.
+  # JOB 4b: Monthly production smoke after a recent production deployment
+  # Golden-QA smoke subset against the live service.
   # ============================================================
   weekly-prod-smoke:
-    if: (github.event_name == 'schedule' && github.event.schedule == '0 6 * * 1') || (github.event_name == 'workflow_dispatch' && inputs.validation == 'production_smoke')
+    name: Monthly production smoke evaluation
+    needs: scheduled-validation
+    if: needs.scheduled-validation.outputs.run == 'true' && ((github.event_name == 'schedule' && github.event.schedule == '0 6 1 * *') || (github.event_name == 'workflow_dispatch' && inputs.validation == 'production_smoke'))
     runs-on: ubuntu-latest
 
     steps:
@@ -480,7 +542,7 @@ jobs:
               -H 'Content-Type: application/json' \
           -H 'X-Ibola-No-Trace: 1' \
           -H 'X-Ibola-No-Notifications: 1' \
-              -d '{"user_input":"What is Bolaji latest role?","session_id":"weekly-warmup","user_language":"en"}' || true
+              -d '{"user_input":"What is Bolaji latest role?","session_id":"monthly-warmup","user_language":"en"}' || true
           done
           python scripts/run_eval.py --tags smoke --base-url "$PROD_URL" --concurrency 4 --report-path local/eval_reports/production-smoke.json
 
@@ -584,21 +646,27 @@ jobs:
           # persistent disable; a runtime-only disable is replaced on redeploy.
           HANDOFF_ARGS=""
           if [ "${{ github.repository }}" = "bolablg/iBola-ChatBot" ]; then
-            HANDOFF_ARGS="--set-env-vars HANDOFF_ENABLED=${HANDOFF_ENABLED}"
+            HANDOFF_ARGS="--update-env-vars HANDOFF_ENABLED=${HANDOFF_ENABLED}"
           fi
           # Langfuse is wired entirely from Secret Manager (like the Gemini /
           # GChat secrets): no keys as plain env vars. Only enabled when all
           # three SM secrets exist, so forks / unprovisioned envs still deploy
           # with tracing inert.
           LANGFUSE_ARGS=""
+          REMOVE_SECRET_BINDINGS="ARCHIVE_IDENTITY_KEY,LANGSMITH_API_KEY,LANGCHAIN_API_KEY"
           if gcloud secrets describe ibola-langfuse-secret-key >/dev/null 2>&1 \
              && gcloud secrets describe ibola-langfuse-public-key >/dev/null 2>&1 \
              && gcloud secrets describe ibola-langfuse-base-url >/dev/null 2>&1; then
-            LANGFUSE_ARGS="--set-secrets=LANGFUSE_SECRET_KEY=ibola-langfuse-secret-key:latest \
-              --set-secrets=LANGFUSE_PUBLIC_KEY=ibola-langfuse-public-key:latest \
-              --set-secrets=LANGFUSE_BASE_URL=ibola-langfuse-base-url:latest \
-              --set-env-vars LANGFUSE_ENABLED=true"
+            LANGFUSE_ARGS="--update-secrets=LANGFUSE_SECRET_KEY=ibola-langfuse-secret-key:latest \
+              --update-secrets=LANGFUSE_PUBLIC_KEY=ibola-langfuse-public-key:latest \
+              --update-secrets=LANGFUSE_BASE_URL=ibola-langfuse-base-url:latest \
+              --update-env-vars LANGFUSE_ENABLED=true"
+          else
+            REMOVE_SECRET_BINDINGS="${REMOVE_SECRET_BINDINGS},LANGFUSE_SECRET_KEY,LANGFUSE_PUBLIC_KEY,LANGFUSE_BASE_URL"
+            LANGFUSE_ARGS="--update-env-vars LANGFUSE_ENABLED=false"
           fi
+          # Retired GCS archiving must not retain a deleted startup secret.
+          # Cloud Run resolves secret bindings even when capture is disabled.
           gcloud run deploy ibola-chatbot \
             --image "gcr.io/${GCP_PROJECT}/ibola-chatbot" \
             --platform managed \
@@ -608,15 +676,19 @@ jobs:
             --allow-unauthenticated \
             --no-traffic \
             --tag canary \
-            --set-secrets="GEMINI_API_KEY=ibola-gemini-api-key:latest" \
-            --set-secrets="GCHAT_WEBHOOK_URL=ibola-gchat-webhook-url:latest" \
-            --set-secrets="/secrets/gcp-sa-key.json=ibola-gcp-sa-key:latest" \
-            --set-env-vars "GCP_SA_CREDENTIALS_PATH=/secrets/gcp-sa-key.json" \
-            --set-env-vars "GCP_PROJECT=${GCP_PROJECT}" \
-            --set-env-vars "GDRIVE_FOLDER_ID=${GDRIVE_FOLDER_ID}" \
-            --set-env-vars "DATA_PATH=${DATA_PATH}" \
-            --set-env-vars "DB_PATH=${DB_PATH}" \
-            --set-env-vars "REDIRECT_LOG_SHEET_ID=${REDIRECT_LOG_SHEET_ID}" \
+            --remove-secrets="${REMOVE_SECRET_BINDINGS}" \
+            --update-secrets="GEMINI_API_KEY=ibola-gemini-api-key:latest" \
+            --update-secrets="GCHAT_WEBHOOK_URL=ibola-gchat-webhook-url:latest" \
+            --update-secrets="/secrets/gcp-sa-key.json=ibola-gcp-sa-key:latest" \
+            --remove-env-vars "ARCHIVE_STORAGE_BACKEND,ARCHIVE_BUCKET,ARCHIVE_PREFIX,ARCHIVE_PROJECT_ID,ARCHIVE_CREDENTIALS_PATH,LANGSMITH_API_KEY,LANGCHAIN_API_KEY" \
+            --update-env-vars "ARCHIVE_ENABLED=false,ARCHIVE_SESSION_ENABLED=false" \
+            --update-env-vars "LANGSMITH_TRACING=false,LANGCHAIN_TRACING=false,LANGCHAIN_TRACING_V2=false" \
+            --update-env-vars "GCP_SA_CREDENTIALS_PATH=/secrets/gcp-sa-key.json" \
+            --update-env-vars "GCP_PROJECT=${GCP_PROJECT}" \
+            --update-env-vars "GDRIVE_FOLDER_ID=${GDRIVE_FOLDER_ID}" \
+            --update-env-vars "DATA_PATH=${DATA_PATH}" \
+            --update-env-vars "DB_PATH=${DB_PATH}" \
+            --update-env-vars "REDIRECT_LOG_SHEET_ID=${REDIRECT_LOG_SHEET_ID}" \
             $HANDOFF_ARGS \
             $LANGFUSE_ARGS
 

@@ -131,7 +131,6 @@ def test_negated_source_quote_is_not_support(metric, text):
 @pytest.mark.parametrize("model_corrects", [False, True])
 def test_guard_runs_after_both_verifier_outcomes(metric, model_corrects):
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import CriticReport
 
     draft = "8.5% of tasks were completed."
     verdict = critic_report(
@@ -359,7 +358,6 @@ def test_hypothetical_approximation_does_not_establish_support(recommendation_ev
 
 def test_recommendation_qualifier_is_applied_after_grounding(recommendation_evidence):
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import CriticReport
 
     llm = Mock()
     llm.with_structured_output.return_value.invoke.return_value = critic_report(

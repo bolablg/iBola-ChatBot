@@ -17,7 +17,7 @@ from app.graph.prompts import (
     REPAIR_GROUNDING_PROMPT,
     VERIFY_GROUNDING_PROMPT,
 )
-from app.graph.state import AgentCategory, CriticReport, GeneratedAnswer
+from app.graph.state import AgentCategory, GeneratedAnswer
 from app.services.evidence_policy import (
     _normalize_non_use_reference,
     constraint_failures,

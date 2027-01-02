@@ -271,6 +271,10 @@ async def _stream_agentic_content(
         )
         result = _timeout_response(session_id, user_language)
 
+    # Persist the completed result before playback. A disconnect can close this
+    # generator at any yield, including after the last token but before done.
+    record_chat_turn(session_id, user_input, result)
+
     # Stream reasoning steps
     if capture is not None:
         capture.final_result = result
@@ -300,8 +304,6 @@ async def _stream_agentic_content(
         chunk = "".join(words[i : i + chunk_size])
         yield _sse_event({"token": chunk}, "token")
         await asyncio.sleep(0.02)  # Small delay for streaming effect
-
-    record_chat_turn(session_id, user_input, result)
 
     # Final event with metadata. trace_id lets the client attach feedback to
     # this exact turn (Codex #1: SSE must surface it too).

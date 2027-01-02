@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import config
 from app.graph.prompts import NOTIFICATION_SUPPRESSED_ANSWERS
-from app.graph.state import AgentCategory, GraphState, ReasoningStep
+from app.graph.state import AgentCategory, ReasoningStep
 from app.graph.workflow import create_rag_workflow
 from app.services.google_chat_alert import google_chat_alert
 from app.services.google_sheets_logger import google_sheets_logger

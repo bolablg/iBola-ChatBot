@@ -1,14 +1,11 @@
 # Runtime dependency inputs. CI and container builds install requirements.lock.
 # Regenerate the lock with: bash scripts/compile_requirements.sh
 # Core LangChain + LLM
-langchain>=0.3.0
 langchain-core>=0.3.0
-langchain-google-genai==4.3.5
 langchain-chroma
 langchain-community
 chromadb
 google-genai==2.19.0
-google-generativeai==0.8.6
 
 # LangGraph (agentic RAG workflow)
 langgraph>=0.2.0
@@ -20,7 +17,6 @@ pydantic-settings>=2.0
 # Web framework
 fastapi
 uvicorn[standard]
-sse-starlette
 
 # Caching
 redis
@@ -31,14 +27,11 @@ google-cloud-logging
 google-cloud-firestore
 google-api-python-client
 google-auth-httplib2
-google-auth-oauthlib
 google-auth
-functions-framework
 
 # Search & retrieval
 rank-bm25
 sentence-transformers
-faiss-cpu
 
 # Observability
 langfuse>=3.0
@@ -50,24 +43,5 @@ psutil
 requests
 numpy
 
-# Classification / web search
-duckduckgo-search
-ddgs
-
-# Document processing
-streamlit
-
-# Minimum patched versions for transitive dependencies (reviewed 2026-10-28).
-aiohttp>=3.14.4,<4
-brotli>=1.2.1,<2
-brotlicffi>=1.2.1.0,<2; platform_python_implementation != 'CPython'
-certifi>=2026.10.19
-filelock>=4.2.1,<5
-opentelemetry-api>=1.45.1,<2
-pillow>=13.0.0,<14
-setuptools>=84.1.0,<85
-langgraph-sdk>=0.4.4,<0.5
-multidict>=6.9.1,<7
-oauthlib>=4.0.0,<5
-urllib3>=2.8.0,<3
-werkzeug>=3.1.9,<4
+# Apply security floors only when a package is required by the retained stack.
+-c requirements-constraints.txt

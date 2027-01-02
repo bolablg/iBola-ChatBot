@@ -9,12 +9,17 @@ from langchain_core.documents import Document
 
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
-from app.graph.state import CriticReport, GeneratedAnswer
+from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import constraint_failures
 from scripts.run_eval import check_facts
 from tests.review_fixtures import critic_report
 
-CASE = json.loads(Path("tests/fixtures/spark_deficiency_failure.json").read_text())
+CASE = json.loads(
+    (
+        Path(__file__).resolve().parents[1]
+        / "tests/fixtures/spark_deficiency_failure.json"
+    ).read_text()
+)
 RESULT = CASE["captured_result"]
 ROW = CASE["golden_assertions"]
 RULE = "deficiency_requires_same_tool_evidence"

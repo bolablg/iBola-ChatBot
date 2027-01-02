@@ -2,9 +2,7 @@
 Language detection service for automatic welcome messages.
 """
 
-import json
-import os
-from typing import Dict, List
+from typing import List
 
 
 class LanguageDetection:

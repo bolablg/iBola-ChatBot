@@ -27,7 +27,6 @@ SDK before a production run (the skill's CLI `api __schema` lists them).
 
 import argparse
 import datetime
-import json
 import os
 import sys
 from collections import Counter

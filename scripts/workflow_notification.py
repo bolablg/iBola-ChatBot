@@ -15,7 +15,7 @@ from pathlib import Path
 from scripts.eval_gate import baseline_path_for, evaluate_report
 
 KINDS = {
-    "nightly": "Nightly full evaluation",
+    "nightly": "Full golden-set evaluation",
     "production_smoke": "Production smoke evaluation",
     "kb_refresh": "KB refresh",
     "deploy": "Production deployment",

@@ -53,13 +53,13 @@ Concatenate `token` fragments directly to preserve the answer's Markdown spacing
 
 ### `POST /ask`
 
-Simple RAG — direct retrieval + generation without agent routing. Faster (2-5s).
+Runs the same verified LangGraph workflow as `/ask-agentic` and returns the compatibility JSON response shape.
 
 **Request/Response**: Same schema as `/ask-agentic` (without `stream`).
 
 ### `POST /chat`
 
-Legacy endpoint using orchestrator-based routing. Backward compatible.
+Compatibility chat endpoint using the same LangGraph service, retrieval, and grounding verification as `/ask-agentic`.
 
 **Request:**
 ```json

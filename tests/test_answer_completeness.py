@@ -131,7 +131,6 @@ def test_final_verifier_correction_remains_final(
     primary_language_doc, verifier_drops_language
 ):
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import CriticReport
 
     llm = Mock()
     llm.with_structured_output.return_value.invoke.return_value = critic_report(
@@ -190,6 +189,47 @@ def test_restores_requested_retrieved_degree_and_removes_false_refusal():
         result, [document], "What degree does he hold?", "en"
     )
     assert repeated == result and not changed
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Bolaji holds an MSc in Statistics.",
+        "Bolaji holds an M.Sc. in Statistics.",
+        "Bolaji holds a Master of Science (MSc) in Statistics.",
+        "Bolaji holds an MSc (Statistics).",
+        "Bolaji holds a master's degree in statistics.",
+        "Bolaji est titulaire d’un master en statistique.",
+        "Bolaji holds a **Master of Science in Statistics**.",
+    ],
+)
+def test_equivalent_degree_names_are_not_appended_again(answer):
+    document = Document(
+        page_content="MASTER OF SCIENCE IN STATISTICS - University\nCredential status: completed."
+    )
+    result, changed = preserve_requested_degrees(
+        answer, [document], "What master's degree does he hold?", "en"
+    )
+    assert (result, changed) == (answer, False)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "He holds an MSc in mathematics.",
+        "He studied statistics.",
+        "He holds a bachelor's degree in statistics.",
+    ],
+)
+def test_degree_alias_matching_requires_the_same_level_and_subject(answer):
+    document = Document(
+        page_content="MASTER OF SCIENCE IN STATISTICS - University\nCredential status: completed."
+    )
+    result, changed = preserve_requested_degrees(
+        answer, [document], "What master's degree does he hold?", "en"
+    )
+    assert changed
+    assert "Master Of Science In Statistics" in result
 
 
 def test_degree_level_and_plural_requests_select_retrieved_degrees():
@@ -290,7 +330,7 @@ def test_completion_status_cannot_leak_from_unrecognized_credential_heading(
 
 def test_degree_completion_does_not_override_verifier_correction():
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import CriticReport
+    from app.graph.state import CriticReport, GeneratedAnswer
 
     document = Document(
         page_content=(
@@ -299,13 +339,22 @@ def test_degree_completion_does_not_override_verifier_correction():
         ),
         metadata={"source": "06_education.txt"},
     )
+    revision = "He holds a Master of Science in Statistics from University."
+    critic = Mock()
+    critic.invoke.side_effect = [
+        critic_report(is_grounded=False, issues=["Unsupported doctoral degree"]),
+        critic_report(is_grounded=True),
+    ]
+    reviser = Mock()
+    reviser.invoke.return_value = GeneratedAnswer(answer=revision)
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = critic_report(
-        is_grounded=False, issues=["degree"]
-    )
+    llm.with_structured_output.side_effect = {
+        CriticReport: critic,
+        GeneratedAnswer: reviser,
+    }.__getitem__
     state = {
         "query": "What degree does he hold?",
-        "answer": "I do not have details on the degree.",
+        "answer": "He holds a doctoral degree in Statistics.",
         "context_documents": [document],
         "agent_type": "professional",
         "user_language": "en",
@@ -314,9 +363,17 @@ def test_degree_completion_does_not_override_verifier_correction():
     }
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state)
-    assert result["grounding_checked"] is False
-    assert "Data Director" not in result["answer"]
-    assert llm.with_structured_output.return_value.invoke.call_count == 2
+    assert result["grounding_checked"] is True
+    assert result["answer"] == revision
+    assert "doctoral" not in result["answer"]
+    assert critic.invoke.call_count == 2
+    reviser.invoke.assert_called_once()
+    assert reviewed_answer(critic.invoke.call_args.args[0][-1].content) == revision
+    assert [
+        step.action
+        for step in result["reasoning_steps"]
+        if step.node in {"critic", "reviser"}
+    ] == ["rejected", "revised", "revision_approved"]
 
 
 def test_does_not_add_degrees_when_not_requested_or_not_retrieved():

@@ -1,12 +1,20 @@
-# Only existing, unpatched Chroma advisory exceptions remain.
-# Removed obsolete exceptions after the patched dependency update.
+# Scoped exceptions cover inactive interfaces in required dependencies.
 # Embedded Chroma uses persist_directory and a configured Gemini embedding
 # function. No Chroma HTTP server or caller-selected model repository is exposed.
-# No fixed release was published at the 2026-11-18 review. See .security-exceptions.json.
+# PyPI and all four upstream advisories were rechecked on 2026-12-28.
+# Chroma 1.5.9 remains the latest stable release; no patched version is listed.
+# See .security-exceptions.json for the reviewed, embedded-only scope.
+# orjson has no patched release. LangSmith tracing and credentials are
+# rejected by application settings; local graph/store paths are tested
+# with native orjson operations blocked. Dependency scope is version-pinned.
 
 # Time-limited exceptions (validated by scripts/check_security_exceptions.py).
-# Review expires 2026-12-18 UTC.
+# Review expires 2027-01-27 UTC.
 PYSEC-2026-311
 CVE-2026-45830
 CVE-2026-45831
 CVE-2026-45833
+PYSEC-2026-4403
+PYSEC-2026-4404
+PYSEC-2026-4405
+PYSEC-2026-4406

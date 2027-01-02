@@ -6,7 +6,8 @@ must be supplied separately as GeneratedAnswer, not hidden in a critic report.
 
 import json
 from types import SimpleNamespace
-from xml.etree import ElementTree
+
+from defusedxml import ElementTree
 
 from app.graph.state import ClaimAssessment, CriticReport, QuestionCoverage
 

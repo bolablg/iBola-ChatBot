@@ -37,7 +37,13 @@ def render_unknown_details(answer, topics, language):
     sentence = DOCUMENTATION_LIMIT_TEMPLATES["fr" if french else "en"].format(
         detail=detail
     )
-    candidate = "\n\n".join(filter(None, (answer, sentence)))
+    # A reviser can retain a previously rendered limit in its body while also
+    # returning its topic. Re-rendering that candidate must be idempotent.
+    if sentence in answer.split("\n\n") and answer.count(sentence) == 1:
+        candidate = answer
+    else:
+        body = answer.replace(sentence, "").strip()
+        candidate = "\n\n".join(filter(None, (body, sentence)))
     return candidate, tuple(RenderedLimit(sentence, topic) for topic in topics)
 
 

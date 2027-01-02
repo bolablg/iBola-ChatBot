@@ -8,7 +8,7 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph.nodes import grade_documents_node, verify_grounding_node
-from app.graph.state import BatchGradeResult, CriticReport, GeneratedAnswer
+from app.graph.state import BatchGradeResult, GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,

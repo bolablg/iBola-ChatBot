@@ -2,13 +2,12 @@
 Caching service for performance optimization.
 """
 
-import asyncio
 import copy
 import hashlib
 import json
 import os
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from threading import RLock
 from typing import Any, Dict, Optional
@@ -19,7 +18,7 @@ sys.path.insert(
 )
 
 try:
-    from cachetools import LRUCache, TTLCache
+    from cachetools import TTLCache
 
     CACHE_AVAILABLE = True
 except ImportError:
@@ -37,8 +36,6 @@ class CacheService:
         if not CACHE_AVAILABLE:
             print("Cache service disabled - cachetools not available")
             self.response_cache = None
-            self.session_cache = None
-            self.agent_cache = None
             self.language_cache = None
             return
 
@@ -47,12 +44,6 @@ class CacheService:
         settings = get_settings().cache
         # Explicit None checks below allow the first insert into empty caches.
         self.response_cache = TTLCache(maxsize=1000, ttl=settings.response_ttl)
-
-        # Session cache: stores session data
-        self.session_cache = TTLCache(maxsize=5000, ttl=settings.session_ttl)
-
-        # Agent response cache: caches agent-specific responses
-        self.agent_cache = LRUCache(maxsize=500)
 
         # Language cache: caches localized content
         self.language_cache = TTLCache(maxsize=200, ttl=settings.language_ttl)
@@ -186,45 +177,6 @@ class CacheService:
         with self._lock:
             self.response_cache[cache_key] = cached_response
 
-    async def get_session_data(self, session_id: str) -> Optional[Dict[str, Any]]:
-        """Get cached session data."""
-        if self.session_cache is None:
-            return None
-
-        return self.session_cache.get(session_id)
-
-    async def set_session_data(self, session_id: str, data: Dict[str, Any]):
-        """Cache session data."""
-        if self.session_cache is None:
-            return
-
-        self.session_cache[session_id] = data
-
-    async def invalidate_session(self, session_id: str):
-        """Remove session from cache."""
-        if self.session_cache is not None and session_id in self.session_cache:
-            del self.session_cache[session_id]
-
-    async def get_agent_response(
-        self, agent_type: str, query_hash: str
-    ) -> Optional[Dict[str, Any]]:
-        """Get cached agent response."""
-        if self.agent_cache is None:
-            return None
-
-        cache_key = f"{agent_type}:{query_hash}"
-        return self.agent_cache.get(cache_key)
-
-    async def set_agent_response(
-        self, agent_type: str, query_hash: str, response: Dict[str, Any]
-    ):
-        """Cache agent response."""
-        if self.agent_cache is None:
-            return
-
-        cache_key = f"{agent_type}:{query_hash}"
-        self.agent_cache[cache_key] = response
-
     async def get_localized_content(
         self, content_key: str, language: str
     ) -> Optional[str]:
@@ -247,7 +199,7 @@ class CacheService:
 
     def get_cache_stats(self) -> Dict[str, Any]:
         """Get cache performance statistics."""
-        if not CACHE_AVAILABLE:
+        if self.response_cache is None:
             return {"status": "disabled", "reason": "cachetools not available"}
 
         stats = {
@@ -265,21 +217,6 @@ class CacheService:
                 ),
                 "ttl": (
                     self.response_cache.ttl if self.response_cache is not None else 0
-                ),
-            },
-            "session_cache": {
-                "size": (
-                    len(self.session_cache) if self.session_cache is not None else 0
-                ),
-                "maxsize": (
-                    self.session_cache.maxsize if self.session_cache is not None else 0
-                ),
-                "ttl": self.session_cache.ttl if self.session_cache is not None else 0,
-            },
-            "agent_cache": {
-                "size": len(self.agent_cache) if self.agent_cache is not None else 0,
-                "maxsize": (
-                    self.agent_cache.maxsize if self.agent_cache is not None else 0
                 ),
             },
             "language_cache": {
@@ -303,10 +240,6 @@ class CacheService:
         """Clear all cache data."""
         if self.response_cache is not None:
             self.response_cache.clear()
-        if self.session_cache is not None:
-            self.session_cache.clear()
-        if self.agent_cache is not None:
-            self.agent_cache.clear()
         if self.language_cache is not None:
             self.language_cache.clear()
 

@@ -5,12 +5,12 @@ Replaces legacy ConversationalRetrievalChain with a stateful graph:
 """
 
 from app.graph.service import AgenticRAGService
-from app.graph.state import AgentCategory, GraphState, RoutingDestination
+from app.graph.state import AgentCategory, RoutingDestination, WorkflowState
 from app.graph.workflow import create_rag_workflow
 
 __all__ = [
     "AgenticRAGService",
-    "GraphState",
+    "WorkflowState",
     "AgentCategory",
     "RoutingDestination",
     "create_rag_workflow",

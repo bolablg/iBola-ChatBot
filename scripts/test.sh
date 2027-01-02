@@ -6,6 +6,9 @@
 #   bash scripts/test.sh --no-cov         # skip coverage
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$SCRIPT_DIR/.."
+
 # Ensure test env vars are set
 export GEMINI_API_KEY="${GEMINI_API_KEY:-test_key_placeholder}"
 export GCHAT_WEBHOOK_URL="${GCHAT_WEBHOOK_URL:-https://test-webhook.com}"
@@ -16,11 +19,10 @@ export DISABLE_RATE_LIMITING="true"
 export ARCHIVE_ENABLED="false"
 
 echo "Running test suite..."
-echo "  GEMINI_API_KEY: ${GEMINI_API_KEY:0:10}..."
 echo "  Python: $(python --version 2>&1)"
 echo ""
 
-pytest tests/ -v --cov=app --cov-report=term-missing "$@"
+python -m pytest tests/ "$@"
 
 echo ""
 echo "Tests complete."

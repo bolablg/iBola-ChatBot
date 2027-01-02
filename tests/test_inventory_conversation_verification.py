@@ -11,7 +11,6 @@ from langchain_core.documents import Document
 from app.graph.nodes import verify_grounding_node
 from app.graph.prompts import INSUFFICIENT_EVIDENCE_ANSWERS
 from app.graph.service import AgenticRAGService
-from app.graph.state import CriticReport
 from app.services.evidence_policy import prepare_evidence
 from app.services.service_inventory import inventory_followup
 from tests.review_fixtures import critic_report

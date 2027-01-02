@@ -47,7 +47,7 @@ def geography_doc(language="fr", **metadata):
         else "GEOGRAPHIC SCOPE"
     )
     text = (
-        Path("data/19_owner_confirmed_scope.txt")
+        (Path(__file__).resolve().parents[1] / "data/19_owner_confirmed_scope.txt")
         .read_text()
         .split(section + "\n\n")[1]
         .split("\n\n")[0]

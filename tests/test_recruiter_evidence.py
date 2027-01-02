@@ -167,11 +167,13 @@ def test_boolean_verdict_cannot_override_explicit_authority_constraint():
 
 
 def test_owner_confirmations_are_active_without_old_values_or_geography():
-    text = Path("data/19_owner_confirmed_scope.txt").read_text()
+    text = (
+        Path(__file__).resolve().parents[1] / "data/19_owner_confirmed_scope.txt"
+    ).read_text()
     assert "approximately 9-point" in text and "causal lift" in text
     assert "2019" in text and "4 to 14+" in text and "October 2022 - March 2025" in text
     assert "headquarters only" in text
-    for path in Path("data").glob("*.txt"):
+    for path in (Path(__file__).resolve().parents[1] / "data").glob("*.txt"):
         body = path.read_text()
         assert "0 to 14+" not in body
         assert "Score by 8 points" not in body
@@ -420,7 +422,6 @@ def test_dbt_facet_recovers_factual_dataform_record_without_mapping_as_proof():
 
 
 def test_verifier_json_budget_is_separate_from_answer_budget():
-    from types import SimpleNamespace
 
     from app.graph.nodes import _StructuredOutput
     from app.graph.state import GeneratedAnswer
@@ -794,7 +795,9 @@ def test_predicate_linkage_keeps_distinct_workloads_and_unknown_authority(answer
 def test_french_adoption_restores_only_the_exact_retrieved_scoped_translation():
     from app.services.evidence_policy import preserve_requested_evidence
 
-    text = Path("data/13_gozem_internal_projects.txt").read_text()
+    text = (
+        Path(__file__).resolve().parents[1] / "data/13_gozem_internal_projects.txt"
+    ).read_text()
     doc = Document(
         page_content=text,
         metadata={

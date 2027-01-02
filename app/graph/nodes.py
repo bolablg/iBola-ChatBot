@@ -42,7 +42,6 @@ from app.graph.state import (
     CondensedQuery,
     CriticReport,
     GeneratedAnswer,
-    GradeDocuments,
     GuardrailScoring,
     QueryRewrite,
     ReasoningStep,
@@ -814,7 +813,10 @@ def retrieve_node(state: dict) -> dict:
         from app.services.evidence_policy import prepare_evidence, supplement_facets
 
         docs = supplement_facets(
-            search, "\n".join(filter(None, (original, query))), docs
+            search,
+            "\n".join(filter(None, (original, query))),
+            docs,
+            original_query=original,
         )
         docs = prepare_evidence(docs, original or query)
 
@@ -919,7 +921,9 @@ def grade_documents_node(state: dict) -> dict:
         from app.services.evidence_policy import retained_facet_indices
 
         valid_indices |= retained_facet_indices(
-            documents, "\n".join(filter(None, (state.get("original_query"), query)))
+            documents,
+            "\n".join(filter(None, (state.get("original_query"), query))),
+            original_query=state.get("original_query") or query,
         )
         graded = [doc for index, doc in enumerate(documents) if index in valid_indices]
 
@@ -1037,7 +1041,7 @@ _LEAK_PHRASES = [
     (r"^\s*[,.]\s*", ""),  # strip leading comma/period after substitution
     (r"\s+([,.!?])", r"\1"),  # remove space before punctuation
     (r"\s+,\s*", ", "),  # normalize comma spacing
-    (r"\s{2,}", " "),  # collapse double spaces
+    (r"[^\S\n]{2,}", " "),  # collapse horizontal spaces, preserve Markdown blocks
 ]
 
 
@@ -1241,7 +1245,9 @@ def _translate_draft(draft: GeneratedAnswer, reply_language: str) -> GeneratedAn
     return translated.model_copy(update={"confidence": draft.confidence})
 
 
-def _select_context_docs(graded_docs: List[Document], query="") -> List[Document]:
+def _select_context_docs(
+    graded_docs: List[Document], query="", original_query=None
+) -> List[Document]:
     """Pick the generation context: budgeted and near-duplicate-free."""
     try:
         from app.settings import get_settings
@@ -1262,11 +1268,18 @@ def _select_context_docs(graded_docs: List[Document], query="") -> List[Document
         retained_facet_indices,
     )
 
-    graded_docs = focused_case_context(graded_docs, query)
-    protected = retained_facet_indices(graded_docs, query)
-    selected: List[Document] = [
-        doc for i, doc in enumerate(graded_docs) if i in protected
-    ][: min(3, budget)]
+    graded_docs = focused_case_context(graded_docs, query, original_query)
+    protected = retained_facet_indices(graded_docs, query, original_query)
+    selected: List[Document] = []
+    # Apply every matched facet's scope above before deduplicating protected
+    # chunks. Overlapping facets must not consume multiple context slots.
+    for i, doc in enumerate(graded_docs):
+        if len(selected) >= min(3, budget):
+            break
+        if i in protected and not any(
+            doc.page_content == kept.page_content for kept in selected
+        ):
+            selected.append(doc)
     for doc in graded_docs:
         if len(selected) >= budget:
             break
@@ -1337,11 +1350,19 @@ def generate_node(state: dict) -> dict:
     scope = request_scope(state)
     try:
         graded_docs = supplement_facets(
-            _get_hybrid_search(), scope, graded_docs, protected_only=True
+            _get_hybrid_search(),
+            scope,
+            graded_docs,
+            protected_only=True,
+            original_query=state.get("original_query") or query,
         )
     except Exception as exc:
         logger.warning("Generation facet lookup unavailable: %s", exc)
-    context_docs = _select_context_docs(prepare_evidence(graded_docs, scope), scope)
+    context_docs = _select_context_docs(
+        prepare_evidence(graded_docs, scope),
+        scope,
+        original_query=state.get("original_query") or query,
+    )
     if not context_docs:
         steps.append(
             ReasoningStep(node="generate", action="insufficient_evidence", detail="")

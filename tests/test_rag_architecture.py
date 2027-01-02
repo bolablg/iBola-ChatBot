@@ -405,3 +405,16 @@ def test_deleted_source_failure_still_publishes_prior_success(tmp_path, monkeypa
     assert published["good.txt"] == module.get_file_hash(str(source))
     assert published["gone.txt"] == "old-gone"
     assert (tmp_path / ".vectorstore_revision").exists()
+
+
+def test_default_index_uses_temporary_storage_outside_workspace():
+    import config
+    from app.services.advanced_rag import HybridSearchService
+    from app.settings import get_settings
+
+    root = Path(__file__).resolve().parents[1]
+    index = Path(config.DB_PATH).resolve()
+    assert not index.is_relative_to(root)
+    assert Path(get_settings().db_path).resolve() == index
+    service = HybridSearchService()
+    assert Path(service.vectorstore_path).resolve() == index

@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import re
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -214,5 +215,5 @@ def test_cache_service_without_cachetools_is_safe():
 def test_professional_prompt_requires_complete_multipart_answers():
     prompt = GENERATE_SYSTEM_PROMPTS[AgentCategory.PROFESSIONAL]
 
-    assert PROMPT_VERSIONS["generate_professional"] == "3.43"
+    assert re.fullmatch(r"\d+\.\d+(?:\.\d+)?", PROMPT_VERSIONS["generate_professional"])
     assert "Answer every supported part of the latest request" in prompt

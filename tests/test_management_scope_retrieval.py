@@ -13,7 +13,7 @@ from app.graph.nodes import (
     retrieve_node,
     verify_grounding_node,
 )
-from app.graph.state import BatchGradeResult, CriticReport
+from app.graph.state import BatchGradeResult
 from app.services.evidence_policy import (
     constraint_failures,
     prepare_evidence,
