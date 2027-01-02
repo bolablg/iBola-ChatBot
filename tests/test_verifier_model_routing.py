@@ -1,5 +1,3 @@
-from tests.review_fixtures import in_requested_critic_format, structured_sdk_response
-
 """Dedicated verification routing without weakening source or provider-call gates."""
 
 import json
@@ -11,13 +9,16 @@ import pytest
 from langchain_core.documents import Document
 
 from app.graph import nodes
-from app.graph.state import GeneratedAnswer
 from app.services.evidence_policy import (
     constraint_failures,
     preserve_requested_evidence,
 )
 from app.settings import LLMSettings
-from tests.review_fixtures import critic_report
+from tests.review_fixtures import (
+    critic_report,
+    in_requested_critic_format,
+    structured_sdk_response,
+)
 
 
 @pytest.mark.parametrize(
@@ -29,7 +30,10 @@ def test_actual_sdk_routes_verify_repair_and_final_verification(
     case = next(
         c
         for c in json.loads(
-            Path("tests/fixtures/live_scope_relationships.json").read_text()
+            (
+                Path(__file__).resolve().parents[1]
+                / "tests/fixtures/live_scope_relationships.json"
+            ).read_text()
         )
         if c["id"] == "recruiter-sda-05-t2"
     )

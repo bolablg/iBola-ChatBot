@@ -2,7 +2,6 @@
 Google Chat integration for sending alerts when users want to contact directly.
 """
 
-import json
 import os
 import sys
 from datetime import datetime

@@ -8,14 +8,16 @@ hardcoded strings. These tests enforce:
      contain zero profile facts.
   3. The legacy /chat endpoint routes through the LangGraph service, not the
      legacy orchestrator.
-  4. Legacy agent prompts contain no baked-in profile facts.
+  4. Retired agent and service stacks remain absent.
 """
 
-import types
+import re
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 from langchain_core.documents import Document
+
+from app.graph.service import AgenticRAGService
 
 # Profile-fact markers that must never appear in deterministic code paths.
 PROFILE_FACT_MARKERS = [
@@ -36,29 +38,10 @@ PROFILE_FACT_MARKERS = [
 ]
 
 
-def _import_service():
-    with (
-        patch.dict(
-            "sys.modules",
-            {"sentence_transformers": types.SimpleNamespace(CrossEncoder=Mock())},
-        ),
-        patch("langchain_chroma.Chroma") as mock_chroma,
-        patch("utils.embedder.get_embeddings", return_value=Mock()),
-    ):
-        mock_store = Mock()
-        mock_store.get.return_value = {"documents": [], "metadatas": []}
-        mock_chroma.return_value = mock_store
-
-        from app.graph.service import AgenticRAGService
-
-        return AgenticRAGService
-
-
 class TestEvidenceInvariant:
     """Knowledge answers must carry retrieved-evidence metadata."""
 
     def test_workflow_answers_carry_evidence(self):
-        AgenticRAGService = _import_service()
         service = AgenticRAGService()
         service.workflow = Mock()
         service.workflow.invoke.return_value = {
@@ -94,7 +77,6 @@ class TestEvidenceInvariant:
         assert "content_preview" in ev
 
     def test_empty_retrieval_yields_empty_evidence_not_crash(self):
-        AgenticRAGService = _import_service()
         service = AgenticRAGService()
         service.workflow = Mock()
         service.workflow.invoke.return_value = {
@@ -117,7 +99,6 @@ class TestDeterministicPathsCarryNoProfileFacts:
     """Contact/pleasantry/lead shortcuts must contain zero profile facts."""
 
     def test_contact_response_has_no_profile_facts(self):
-        AgenticRAGService = _import_service()
         for lang in ("en",):
             for ctype in ("email", "booking"):
                 resp = AgenticRAGService._contact_response(
@@ -131,7 +112,6 @@ class TestDeterministicPathsCarryNoProfileFacts:
                 assert resp["evidence"] == []
 
     def test_pleasantry_responses_have_no_profile_facts(self):
-        AgenticRAGService = _import_service()
         service = AgenticRAGService.__new__(AgenticRAGService)
         for ptype in ("thanks", "goodbye", "greeting_only"):
             try:
@@ -149,7 +129,9 @@ class TestLegacyPathsRetired:
     """No endpoint may bypass the graph with baked-in profile facts."""
 
     def test_chat_endpoint_uses_agentic_service(self):
-        source = Path("app/main.py").read_text(encoding="utf-8")
+        source = (Path(__file__).resolve().parents[1] / "app/main.py").read_text(
+            encoding="utf-8"
+        )
         assert "get_orchestrator" not in source, (
             "/chat must route through the LangGraph service, not the legacy "
             "orchestrator"
@@ -170,37 +152,35 @@ class TestLegacyPathsRetired:
             "app/agents/redirect_agent.py",
             "app/agents/classification_agent.py",
         ):
-            assert not Path(
-                dead_file
+            assert not (
+                Path(__file__).resolve().parents[1] / dead_file
             ).exists(), f"dead prompt stack revived: {dead_file}"
 
-    def test_surviving_agents_have_no_profile_facts(self):
-        for agent_file in ("app/agents/collector_agent.py", "app/agents/retrievers.py"):
-            source = Path(agent_file).read_text(encoding="utf-8").lower()
-            for marker in (
-                "head of data",
-                "data director",
-                "cotonou",
-                "master of science in statistics",
-                "open to builder",
-            ):
-                assert (
-                    marker not in source
-                ), f"baked profile fact '{marker}' in {agent_file}"
+    def test_unused_agent_and_service_stacks_stay_deleted(self):
+        root = Path(__file__).resolve().parents[1]
+        for path in (
+            "app/agents",
+            "app/services/advanced_memory.py",
+            "app/services/agent_communication.py",
+            "app/services/continuous_learning.py",
+            "app/services/dynamic_guardrails.py",
+            "app/services/knowledge_graph.py",
+            "docs/prompts_optimized.py",
+            "static/script_minimal.js",
+        ):
+            assert not (root / path).exists(), f"retired implementation revived: {path}"
 
     def test_one_persona_third_person_only(self):
         """No prompt may instruct first-person impersonation."""
-        import subprocess
-
-        result = subprocess.run(
-            ["grep", "-ri", r"first person\|use I\b", "app/"],
-            capture_output=True,
-            text=True,
-        )
+        app_dir = Path(__file__).resolve().parents[1] / "app"
+        pattern = re.compile(r"first person|use I\b", re.IGNORECASE)
         offending = [
-            line
-            for line in result.stdout.splitlines()
-            if "third person" not in line.lower()
+            f"{path.relative_to(app_dir)}:{number}: {line}"
+            for path in app_dir.rglob("*.py")
+            for number, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), 1
+            )
+            if pattern.search(line) and "third person" not in line.lower()
         ]
         assert not offending, f"first-person persona instructions found: {offending}"
 
@@ -221,7 +201,9 @@ class TestLegacyPathsRetired:
         ):
             assert name in prompts.PROMPT_VERSIONS, f"unversioned prompt: {name}"
 
-        nodes_source = Path("app/graph/nodes.py").read_text(encoding="utf-8")
+        nodes_source = (
+            Path(__file__).resolve().parents[1] / "app/graph/nodes.py"
+        ).read_text(encoding="utf-8")
         assert (
             "ChatPromptTemplate.from_messages" not in nodes_source
         ), "prompt defined outside the registry (app/graph/prompts.py)"

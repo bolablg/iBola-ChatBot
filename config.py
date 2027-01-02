@@ -4,7 +4,6 @@ Configuration file for the multi-agent chatbot system.
 
 import os
 from pathlib import Path
-from typing import Optional
 
 
 # Load environment variables from .env files
@@ -70,32 +69,18 @@ GCHAT_WEBHOOK_URL = os.getenv("GCHAT_WEBHOOK_URL")
 REDIRECT_LOG_SHEET_ID = os.getenv("REDIRECT_LOG_SHEET_ID")
 
 # Server Configuration
-HOST = os.getenv("HOST", "0.0.0.0")
+# Cloud Run requires this container listener; service ingress controls exposure.
+HOST = os.getenv("HOST", "0.0.0.0")  # nosec B104
 PORT = int(os.getenv("PORT", "8000"))
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
 # CORS Configuration
 ALLOWED_ORIGIN_REGEX = os.getenv("ALLOWED_ORIGIN_REGEX", r"https://(.+\.)?bolablg\.com")
 
-# Session Configuration
-SESSION_TIMEOUT_MINUTES = int(os.getenv("SESSION_TIMEOUT_MINUTES", "30"))
-MAX_REDIRECT_COUNT = int(os.getenv("MAX_REDIRECT_COUNT", "3"))
-
-# Dynamic Guardrails Configuration
-GUARDRAILS_DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
-DYNAMIC_PATTERNS_FILE = os.path.join(GUARDRAILS_DATA_DIR, "dynamic_patterns.json")
-FEEDBACK_HISTORY_FILE = os.path.join(GUARDRAILS_DATA_DIR, "conversation_feedback.json")
-
-# Language Support
-SUPPORTED_LANGUAGES = [
-    "en",  # English
-]
-
 # Contact Information
 CONTACT_EMAIL = "hello@bolablg.com"
 CALENDAR_BOOKING_URL = "https://calendar.app.google/KYm4B5iL5j3HRxav9"
 RESUME_REQUEST_URL = "https://www.bolablg.com/contact/#contact-direct-title"
-LINKEDIN_URL = "https://linkedin.com/in/bolablg"
 
 
 # Validation

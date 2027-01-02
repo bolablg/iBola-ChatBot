@@ -1,55 +1,40 @@
 # iBola, Production Agentic RAG Chatbot
 
-[![Version](https://img.shields.io/badge/version-1.2.3-005AF0?style=for-the-badge)](https://github.com/bolablg/iBola-ChatBot/releases)
+[![Version](https://img.shields.io/badge/version-1.2.10-005AF0?style=for-the-badge)](https://github.com/bolablg/iBola-ChatBot/releases)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/LangGraph-0.2+-1C3C3C?style=for-the-badge&logo=langchain&logoColor=white)](https://langchain-ai.github.io/langgraph/)
-[![Gemini](https://img.shields.io/badge/Gemini-2.5_Flash-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+[![Gemini](https://img.shields.io/badge/Gemini-native_SDK-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Cloud Run](https://img.shields.io/badge/Cloud_Run-deployed-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)](https://chat.bolablg.com)
 [![Langfuse](https://img.shields.io/badge/Langfuse-observability-0A0A0A?style=for-the-badge)](https://langfuse.com/)
 [![Docker](https://img.shields.io/badge/Docker-container-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 ![License](https://img.shields.io/badge/license-proprietary-grey?style=for-the-badge)
 
-An agentic, multi-node Retrieval-Augmented Generation chatbot powering [chat.bolablg.com](https://chat.bolablg.com). It answers questions about Bolaji BALOGOUN's professional profile from a curated knowledge base, in English, with grounding verification on every knowledge answer. Built with LangGraph, Google Gemini 2.5 Flash, hybrid search (BM25 + vector MMR + RRF), and a golden-QA eval gate: a smoke subset gates every pull request and the full 91-case set runs nightly.
+An agentic, multi-node Retrieval-Augmented Generation chatbot powering [chat.bolablg.com](https://chat.bolablg.com). It answers questions about Bolaji BALOGOUN's professional profile from a curated knowledge base, in English, with grounding verification on every knowledge answer. Built with LangGraph, Google Gemini through the native SDK, hybrid search (BM25 + vector MMR + RRF), and a golden-QA eval gate: a smoke subset gates every pull request, and the full golden set runs monthly when production was deployed in the preceding 30 days.
 
 ---
 
 ## Design principles
 
 - **Intent-first routing.** A guardrail node classifies each query before any retrieval. Deterministic intents (contact requests, prompt-exfiltration attempts, identity questions) are answered directly and never touch the RAG pipeline.
-- **Bounded latency.** External calls have hard timeouts (per-node LLM 15s, collector 4s, end-to-end request 45s). Models and indexes load at startup or first request, never mid-pipeline.
+- **Bounded latency.** External calls have hard timeouts (per-attempt LLM 15s, end-to-end JSON/SSE request 45s). Models and indexes load at startup or first request, never mid-pipeline.
 - **Hybrid retrieval with fallbacks.** Vector MMR, BM25, and keyword overlap fuse via Reciprocal Rank Fusion. The pipeline never returns empty without trying every path.
 - **Grounding, not just generation.** A claim-level verifier runs after generation and fails closed on unsupported profile claims, so the bot does not invent facts about a real person.
-- **Everything gated by eval.** Retrieval and generation changes must show their delta against a per-tag golden baseline before merge. A smoke subset gates every PR, the full set runs nightly, and canonical facts are held at 100 percent.
+- **Everything gated by eval.** Retrieval and generation changes must show their delta against a per-tag golden baseline before merge. A smoke subset gates every PR, the full set runs monthly after a production deployment in the preceding 30 days, and canonical facts are held at 100 percent.
 
 ---
 
 ## Architecture
 
-```
-User query
-    │
-    ▼
-┌────────────┐  in scope   ┌──────────────┐     ┌──────────┐     ┌──────────────┐
-│ Guardrail  │ ──────────▶ │ Condense     │ ──▶ │ Retrieve │ ──▶ │ Grade        │
-│ intent +   │             │ query        │     │ BM25 +   │     │ documents    │
-│ score 0-100│             │ (standalone, │     │ Vec MMR  │     └──────┬───────┘
-└─────┬──────┘             │  EN retrieval│     │ + RRF    │            │
-      │ out of scope       │  query)      │     └──────────┘     relevant│  not relevant
-      ▼                    └──────────────┘                             │       │
-┌────────────┐                                  ┌──────────┐            │       ▼
-│ Out of     │                                  │ Generate │ ◀──────────┘  ┌──────────────┐
-│ scope      │                                  └────┬─────┘               │ Rewrite query│
-└────────────┘                                       │                     └──────┬───────┘
-                                              ┌───────▼────────┐    retry (max 2)  │
-                                              │ Verify         │ ◀─────────────────┘
-                                              │ grounding      │
-                                              └───────┬────────┘
-                                                      ▼
-                                                    Answer
+```mermaid
+flowchart TD
+    guardrail -->|in scope| condense_query --> retrieve --> grade_documents
+    guardrail -->|out of scope| out_of_scope --> finish[END]
+    grade_documents -->|relevant docs or attempts exhausted| generate --> verify_grounding --> finish
+    grade_documents -->|no relevant docs, retries remain| rewrite_query --> retrieve
 ```
 
-The LangGraph workflow has eight nodes: `guardrail` → `condense_query` → `retrieve` → `grade_documents` → `generate` → `verify_grounding`, plus `rewrite_query` (retry loop, max 2 attempts) and `out_of_scope`. Parsing-critical LLM calls (guardrail, grading, grounding) use Pydantic structured outputs at temperature 0.0, each with a 15s timeout. Every node has a graceful fallback.
+The LangGraph workflow has eight nodes: `guardrail` → `condense_query` → `retrieve` → `grade_documents` → `generate` → `verify_grounding`, plus `rewrite_query` (retry loop, max 2 attempts) and `out_of_scope`. Parsing-critical LLM calls use Pydantic structured outputs and a 15s provider timeout. Gemini 3.5 Flash-Lite requests omit temperature; model-specific thinking settings are defined in `app/settings.py`. Every node has a graceful fallback.
 
 Full pipeline detail: [docs/AGENTIC_RAG_PIPELINE.md](docs/AGENTIC_RAG_PIPELINE.md).
 
@@ -68,7 +53,7 @@ Full pipeline detail: [docs/AGENTIC_RAG_PIPELINE.md](docs/AGENTIC_RAG_PIPELINE.m
 | Security guardrails | Intent-first classification, prompt-exfiltration defense, PII masking, input validation, rate limiting |
 | SSE streaming | Real-time token delivery on `/ask-agentic` |
 | Observability | Langfuse v4 tracing, typed feedback scores, Google Cloud Logging, monthly assessment job |
-| Eval gate | 130-case golden QA set, per-tag baselines, deterministic fact checks plus pinned LLM judge; smoke subset on every PR, full set nightly |
+| Eval gate | Versioned golden QA set, per-tag baselines, deterministic fact checks plus pinned LLM judge; smoke subset on every PR, full set nightly |
 
 ---
 
@@ -79,11 +64,11 @@ Full pipeline detail: [docs/AGENTIC_RAG_PIPELINE.md](docs/AGENTIC_RAG_PIPELINE.m
 | Component | Technology | Details |
 |-----------|-----------|---------|
 | Language | Python | 3.12 |
-| LLM | Google Gemini | `gemini-2.5-flash` (configurable via `LLM_MODEL_NAME`) |
+| LLM | Google Gemini | `gemini-3.5-flash-lite` (configurable via `LLM_MODEL_NAME`) |
 | Agent framework | LangGraph | 0.2+, stateful workflow graph |
-| Chain framework | LangChain | 0.3+, LCEL, retrievers, prompts |
+| Prompt and document interfaces | langchain-core | Message templates, documents, and embedding interfaces |
 | Embeddings | `gemini-embedding-001` | Sync `google.genai` client (avoids event-loop corruption under Uvicorn) |
-| Structured outputs | Pydantic | v2: `GuardrailScoring`, `GradeDocuments`, `QueryRewrite`, `CondensedQuery`, `GroundingVerdict` |
+| Structured outputs | Pydantic | v2: `GuardrailScoring`, `BatchGradeResult`, `QueryRewrite`, `CondensedQuery`, `GeneratedAnswer`, `CriticReport` |
 
 ### Search and retrieval
 
@@ -133,7 +118,7 @@ Full pipeline detail: [docs/AGENTIC_RAG_PIPELINE.md](docs/AGENTIC_RAG_PIPELINE.m
 |-----------|-----------|---------|
 | Formatting | Black + isort | Line length 88, Black-compatible imports |
 | Linting | Flake8 | Static analysis |
-| Testing | pytest | 11 test modules, coverage tracked |
+| Testing | pytest | Offline contract and regression tests, coverage enforced |
 | Eval | Golden QA + LLM judge | `run_eval.py`, `eval_gate.py`, per-tag baselines, strict mode in CI |
 | Dependency scan | pip-audit | CVE detection with reviewed allowlist |
 | Static analysis | Bandit | Python security linting |
@@ -169,11 +154,11 @@ Full pipeline detail: [docs/AGENTIC_RAG_PIPELINE.md](docs/AGENTIC_RAG_PIPELINE.m
 │   └── sync.py                 # Google Drive sync
 ├── data/                       # Knowledge base (00-17 profile docs, website canon, role timeline, public_facts.yaml)
 ├── eval/
-│   ├── golden.jsonl            # Golden QA set (91 English cases, temporal, metric, security tags)
+│   ├── golden.jsonl            # Golden QA set (English, temporal, metric, security tags)
 │   ├── accepted_baseline*.json # Per-tag accepted baselines
 │   └── langfuse_experiment.py  # PR experiment gate (Langfuse experiment-action contract)
 ├── scripts/                    # lint, format, test, security, ci-local, run_eval, eval_gate, audit_chunks, ...
-├── tests/                      # pytest suite (agentic, grounding, security, feedback, retrieval, ...)
+├── tests/                      # Offline pytest suite (graph, grounding, security, feedback, retrieval, ...)
 ├── docs/                       # Full documentation
 ├── static/                     # Frontend (chat UI with per-message feedback)
 ├── VERSION                     # Release version (drives git tags)
@@ -186,7 +171,7 @@ Full pipeline detail: [docs/AGENTIC_RAG_PIPELINE.md](docs/AGENTIC_RAG_PIPELINE.m
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/ask-agentic` | Primary. Full agentic RAG pipeline (LangGraph). Supports `stream=true` for SSE. 12s timeout. |
+| `POST` | `/ask-agentic` | Primary. Full agentic RAG pipeline (LangGraph). Supports `stream=true` for SSE. 45s request timeout. |
 | `POST` | `/ask` | Verified graph response with the legacy JSON response shape. |
 | `POST` | `/chat` | Chat endpoint, routed through the agentic service (kept for backward compatibility). |
 | `POST` | `/welcome` | Localized welcome messages based on browser language. |
@@ -216,7 +201,9 @@ Interactive docs at `/docs` (Swagger) and `/redoc`. Full reference: [docs/API_RE
 git clone https://github.com/bolablg/iBola-ChatBot.git
 cd iBola-ChatBot
 
-pip install --require-hashes -r requirements.lock
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install --require-hashes -r requirements.lock
 
 # Configure: copy the sample env and set GEMINI_API_KEY
 cp sample.env .env
@@ -242,7 +229,7 @@ docker compose run --rm app python pipeline/update_vectorstore.py
 The checked-in lock files pin direct and transitive packages with hashes. Use
 `requirements.lock` for runtime work and `requirements-dev.lock` for tests and
 security tooling. Regenerate both only when intentionally reviewing a
-dependency update:
+dependency update. Security bounds live in `requirements-constraints.txt` and apply only to dependencies retained by the resolver:
 
 ```bash
 bash scripts/compile_requirements.sh
@@ -253,7 +240,7 @@ bash scripts/compile_requirements.sh
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `GEMINI_API_KEY` | Yes | Google Gemini API key |
-| `LLM_MODEL_NAME` | No | Override the LLM (default `gemini-2.5-flash`) |
+| `LLM_MODEL_NAME` | No | Override the LLM (default `gemini-3.5-flash-lite`) |
 | `GCP_PROJECT_ID` | No | Google Cloud project id |
 | `GCP_SA_CREDENTIALS_PATH` | No | Path to service account JSON |
 | `GCHAT_WEBHOOK_URL` | No | Google Chat webhook for alerts |
@@ -267,7 +254,7 @@ Full configuration reference: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ## Evaluation
 
-The golden QA set (`eval/golden.jsonl`, 130 cases) is the correctness contract. Every retrieval or generation change must show its eval delta before merge.
+The golden QA set (`eval/golden.jsonl`) is the correctness contract. Every retrieval or generation change must show its eval delta before merge.
 
 ```bash
 # Full run (deterministic fact checks + pinned LLM judge); report under local/eval_reports/
@@ -309,7 +296,7 @@ Main ──── merge PR ──▶ deploy canary + warm + smoke eval ──▶
 | Deploy | Docker → GCR → Cloud Run canary → smoke gate → promote |
 | Tag | Annotated git tag from the `VERSION` file |
 
-Two scheduled workflows keep the system honest: a nightly full 130-case eval and a daily KB refresh that routes the new knowledge base through the same lint, test, and eval funnel as code. See [docs/CI_CD.md](docs/CI_CD.md).
+Two scheduled workflows keep the system honest: a nightly full golden-set eval and a daily KB refresh that routes the new knowledge base through the same lint, test, and eval funnel as code. See [docs/CI_CD.md](docs/CI_CD.md).
 
 ---
 
@@ -352,7 +339,8 @@ bash scripts/ci-local.sh
 | [CI/CD Pipeline](docs/CI_CD.md) | GitFlow, security scanning, deployment, tagging |
 | [Observability](docs/OBSERVABILITY.md) | Langfuse tracing, logging, rate limiting, feedback |
 | [Embed Integration](docs/EMBED_INTEGRATION.md) | Embedding the chat widget on an external site |
-| [Architecture Assessment](docs/ARCHITECTURE_ASSESSMENT.md) | Architecture review |
+| [Legacy Cleanup](docs/LEGACY_CLEANUP.md) | Retired implementations, dependency pruning, and validation |
+| [Historical Architecture Assessment](docs/ARCHITECTURE_ASSESSMENT.md) | Superseded implementation inventory |
 | [Release Notes](docs/RELEASE_NOTES.md) | Version history |
 
 ---

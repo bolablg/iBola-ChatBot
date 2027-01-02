@@ -8,10 +8,9 @@ import logging.handlers
 import os
 import sys
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 try:
-    from google.auth import exceptions as auth_exceptions
     from google.cloud import logging as cloud_logging
 
     GOOGLE_CLOUD_AVAILABLE = True
@@ -65,9 +64,6 @@ class GoogleCloudHandler(logging.Handler):
             # Only log WARNING, ERROR, and DEBUG to GCP (filter out INFO and below)
             if record.levelno not in [logging.WARNING, logging.ERROR, logging.DEBUG]:
                 return
-
-            # Format log entry
-            log_entry = self.format(record)
 
             # Create structured log entry
             json_payload = {

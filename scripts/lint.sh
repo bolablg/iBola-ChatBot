@@ -23,3 +23,6 @@ echo ""
 echo "Verifying all project files..."
 flake8 $TARGETS
 echo "Lint complete."
+
+# Reject unused imports and locals in all application, pipeline, and test code.
+flake8 --isolated --select F401,F841 app/ tests/ pipeline/ utils/ scripts/ eval/ config.py

@@ -3,13 +3,9 @@ Test guardrail classification for all major knowledge base sections.
 Ensures on-topic queries route to RETRIEVE, not OUT_OF_SCOPE.
 """
 
-import os
-import sys
 from unittest.mock import Mock, patch
 
 import pytest
-
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.graph.state import AgentCategory, GuardrailScoring, RoutingDestination
 

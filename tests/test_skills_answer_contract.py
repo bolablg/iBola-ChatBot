@@ -24,7 +24,7 @@ def skills_chunks():
     )
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def lexical_search():
     from app.services.advanced_rag import BM25Index
 

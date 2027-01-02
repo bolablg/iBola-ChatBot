@@ -1,5 +1,6 @@
 """Fail CI when a scoped security exception needs review."""
 
+import hashlib
 import json
 import re
 from datetime import date, datetime, timedelta, timezone
@@ -77,6 +78,44 @@ def validate_exceptions(root, today=None, verify_installed=False):
             and runtime_pins.get("chromadb") != entry["version"]
         ):
             raise ValueError(f"{identifier}: Chroma runtime version changed")
+        if entry["package"] == "orjson":
+            if runtime_pins.get("orjson") != entry["version"]:
+                raise ValueError(f"{identifier}: orjson runtime version changed")
+            scope = entry.get("scope_versions")
+            if not isinstance(scope, dict) or set(scope) != {
+                "chromadb",
+                "langgraph",
+                "langgraph-sdk",
+                "langsmith",
+            }:
+                raise ValueError(
+                    f"{identifier}: incomplete dependency reachability scope"
+                )
+            for package, reviewed_version in scope.items():
+                if (
+                    not isinstance(reviewed_version, str)
+                    or dev_pins.get(package) != reviewed_version
+                    or runtime_pins.get(package) != reviewed_version
+                ):
+                    raise ValueError(
+                        f"{identifier}: dependency reachability scope changed"
+                    )
+                if verify_installed:
+                    try:
+                        installed = version(package)
+                    except PackageNotFoundError as exc:
+                        raise ValueError(
+                            f"{identifier}: scoped dependency is not installed"
+                        ) from exc
+                    if installed != reviewed_version:
+                        raise ValueError(
+                            f"{identifier}: installed dependency reachability scope changed"
+                        )
+            lock_hash = hashlib.sha256(
+                (root / "requirements.lock").read_bytes()
+            ).hexdigest()
+            if entry.get("runtime_lock_sha256") != lock_hash:
+                raise ValueError(f"{identifier}: reviewed runtime lock changed")
     return len(entries)
 
 

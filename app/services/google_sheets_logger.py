@@ -3,17 +3,16 @@ Google Sheets logging service for redirect analysis.
 Logs all redirected messages with detailed information for classifier improvement.
 """
 
-import json
 import os
 import sys
 import threading
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 sys.path.append(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 )
-from config import GCP_PROJECT_ID, GCP_SA_CREDENTIALS_PATH
+from config import GCP_SA_CREDENTIALS_PATH
 
 try:
     from google.oauth2.service_account import Credentials
@@ -202,7 +201,7 @@ class GoogleSheetsLogger:
 
             body = {"values": [row_data]}
 
-            result = (
+            (
                 self.service.spreadsheets()
                 .values()
                 .append(

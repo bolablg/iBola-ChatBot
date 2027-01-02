@@ -23,10 +23,14 @@ def test_answer_delivery_hides_source_metadata_and_preserves_concurrent_submit()
 
 
 def test_contextual_handoff_native_links_dismissal_and_repeat_suppression():
-    import subprocess
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is required for browser-script regression checks")
 
     result = subprocess.run(
-        ["node", "tests/fixtures/contextual_handoff.cjs"],
+        [node, "tests/fixtures/contextual_handoff.cjs"],
+        cwd=Path(__file__).resolve().parents[1],
+        timeout=20,
         capture_output=True,
         text=True,
         check=False,

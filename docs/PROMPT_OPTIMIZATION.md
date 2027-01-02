@@ -152,7 +152,7 @@ npm audit and is a separate validation-prerequisite commit.
 - [Strict gate output](../local/prompt_repair/gate_commit_final.txt)
 - [Validated source manifest](../local/prompt_repair/commit_final_manifest.json)
 - [Isolated CI log](../local/prompt_repair/ci_commit_routing.log)
-- [Optimized registry copy](prompts_optimized.py)
+- [Canonical prompt registry](../app/graph/prompts.py)
 
 The tracked result summary preserves per-case checks, scores, timing, effective
 model settings, prompt versions and hashes. Raw reports, traces and backups stay

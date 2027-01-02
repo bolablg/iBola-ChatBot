@@ -16,7 +16,6 @@ from app.graph.state import CriticReport, GeneratedAnswer
 from app.services.evidence_policy import (
     _record_limit_subject,
     constraint_failures,
-    describe_constraints,
     documentation_limits,
     prepare_evidence,
     retained_facet_indices,

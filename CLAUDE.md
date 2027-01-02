@@ -5,7 +5,7 @@
 This is a **production-grade agentic multi-agent RAG chatbot** built with:
 
 - **LangGraph** for the agentic workflow (guardrail → retrieve → grade → generate / rewrite)
-- **Google Gemini 2.5 Flash** as the LLM (configurable via `LLM_MODEL_NAME`)
+- **Google Gemini** through the native `google-genai` SDK (configurable via `LLM_MODEL_NAME`)
 - **ChromaDB** for vector storage with **gemini-embedding-001** (sync client)
 - **BM25 + Vector MMR + RRF** hybrid search with optional cross-encoder reranking
 - **FastAPI** for the API layer (sync workflows run in thread pool via `run_in_executor`)
@@ -14,28 +14,27 @@ This is a **production-grade agentic multi-agent RAG chatbot** built with:
 
 ## Key Directories
 
-- `app/graph/` — LangGraph agentic workflow (state, nodes, workflow, service)
-- `app/agents/` — Legacy multi-agent system (orchestrator, specialized agents)
-- `app/services/` — Shared services (search, cache, rate limiting, tracing, logging)
-- `app/routes/` — API routes (streaming, feedback)
-- `pipeline/` — Data ingestion (chunker, vectorstore update, Google Drive sync)
-- `data/` — Knowledge base documents
-- `tests/` — Test suite
-- `scripts/` — Lint, format, test, security, CI scripts
-- `docs/` — Full documentation
+- `app/graph/`: LangGraph agentic workflow (state, nodes, workflow, service)
+- `app/services/`: Shared services (search, cache, rate limiting, tracing, logging)
+- `app/routes/`: API routes (streaming, feedback)
+- `pipeline/`: Data ingestion (chunker, vectorstore update, Google Drive sync)
+- `data/`: Knowledge base documents
+- `tests/`: Test suite
+- `scripts/`: Lint, format, test, security, CI scripts
+- `docs/`: Full documentation
 
 ## API Endpoints
 
-- `POST /ask-agentic` — **Primary**: Full agentic RAG pipeline (LangGraph, supports SSE streaming, 12s timeout)
-- `POST /chat` — Legacy chat (uses orchestrator, kept for backward compatibility)
-- `POST /ask` — Simple RAG (fast, no agent routing)
-- `POST /feedback` — User feedback for quality monitoring
-- `GET /health` — System health check
+- `POST /ask-agentic`: **Primary**: Full agentic RAG pipeline (LangGraph, supports SSE streaming, 12s timeout)
+- `POST /chat`: Compatibility chat endpoint routed through the LangGraph service
+- `POST /ask`: Verified LangGraph response with the compatibility JSON shape
+- `POST /feedback`: User feedback for quality monitoring
+- `GET /health`: System health check
 
 ## Production RAG Design Principles
 
 - **Intent-first routing**: Guardrail classifies before retrieval. Deterministic intents (contact, opportunity) skip the RAG pipeline entirely.
-- **Bounded latency**: All external calls have hard timeouts (LLM=8s, pipeline=12s, collector=4s).
+- **Bounded latency**: All external calls have hard timeouts (LLM=15s per attempt, JSON/SSE request=45s).
 - **No heavyweight init on request path**: Models and indexes load at startup or first request, never mid-pipeline.
 - **Hybrid search with fallbacks**: Vector MMR → BM25 → keyword overlap. Never returns empty without trying all paths.
 - **Sync embedding client**: `utils/embedder.py` uses `google.genai.Client` (sync) to avoid uvicorn event-loop corruption.
@@ -73,15 +72,11 @@ At minimum, run `bash scripts/check.sh` for a quick pre-commit check (skips test
 
 ## Commands
 
-**Environment:** the project venv is `_chatbot_env` (Python 3.12). Activate it
-before running anything: `source _chatbot_env/bin/activate`. The system `python`/
-`uvicorn` (Homebrew 3.14) lacks the project deps and is incompatible with
-Pydantic V1, so it fails at import. Startup takes ~35s (model/index init) before
-the port opens.
+**Environment:** use `.venv` with Python 3.12 and install `requirements-dev.lock` for development. Activate it before running the commands below.
 
 ```bash
 # Activate the venv first (all commands below assume it is active)
-source _chatbot_env/bin/activate
+source .venv/bin/activate
 
 # Run locally
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload

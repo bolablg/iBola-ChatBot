@@ -35,23 +35,18 @@ Both load from `.env` files and environment variables.
 | `LOG_LEVEL` | `INFO` | Logging level |
 | `ALLOWED_ORIGIN_REGEX` | `https://(.+\.)?bolablg\.com` | CORS origin regex |
 
-### Session
+### Conversation history
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `SESSION_TIMEOUT_MINUTES` | `30` | Session timeout |
-| `MAX_REDIRECT_COUNT` | `3` | Max redirects before chat ends |
+History uses `REDIS_URL` when configured, otherwise Firestore when `FIRESTORE_HISTORY_ENABLED=true`, otherwise process memory. The retired session cache and its TTL are not part of history storage. Redirect handling follows the graph's fixed progression.
 
 ### LLM Settings
 
+The routing score threshold is fixed at 60 in the graph. The older routing/grading/rewrite temperature fields are not runtime overrides; model-specific provider parameters are selected in `app/graph/nodes.py`.
+
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `LLM_MODEL_NAME` | `gemini-2.5-flash` | Model name |
-| `LLM_GUARDRAIL_TEMPERATURE` | `0.0` | Temperature for guardrail scoring |
-| `LLM_GRADING_TEMPERATURE` | `0.0` | Temperature for document grading |
-| `LLM_REWRITE_TEMPERATURE` | `0.3` | Temperature for query rewriting |
+| `LLM_MODEL_NAME` | `gemini-3.5-flash-lite` | Answer model name |
 | `LLM_GENERATION_TEMPERATURE` | `0.7` | Temperature for answer generation |
-| `LLM_GUARDRAIL_THRESHOLD` | `60` | Score threshold for relevance (0-100) |
 | `LLM_MAX_RETRIEVAL_ATTEMPTS` | `2` | Max query rewrite + re-retrieve cycles |
 
 ### Search Settings
@@ -79,8 +74,7 @@ Both load from `.env` files and environment variables.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `CACHE_RESPONSE_TTL` | `1800` | Response cache TTL in seconds |
-| `CACHE_SESSION_TTL` | `3600` | Session cache TTL |
-| `CACHE_REDIS_URL` | - | Redis URL (falls back to in-memory) |
+| `CACHE_LANGUAGE_TTL` | `7200` | Localized welcome cache TTL in seconds |
 
 ## Configuration Hierarchy
 
@@ -98,6 +92,6 @@ legacy config (config.py)
 | File | Purpose |
 |------|---------|
 | `app/settings.py` | `AppSettings` (pydantic-settings) with nested sub-settings |
-| `config.py` | Legacy flat config (still used by existing agents) |
+| `config.py` | Shared flat config used by the graph, services, and ingestion tools |
 | `.env` | Environment variables (never committed) |
 | `sample.env` | Template for `.env` |

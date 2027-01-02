@@ -1,0 +1,78 @@
+{
+  "checked_at_utc": "2026-12-07T00:08:45.437554+00:00",
+  "dataset_validation": {
+    "status": "passed",
+    "reference_cases": 165,
+    "python_test_definitions_accounted_for": 666,
+    "static_inputs_and_observations": 661,
+    "source_hashes_verified": 103,
+    "duplicate_groups": 106,
+    "unresolved_parameterizations": 32
+  },
+  "official_schemas": {
+    "google_adk": {
+      "version": "2.16.0",
+      "models": [
+        "EvalSet",
+        "EvalConfig"
+      ],
+      "status": "passed"
+    },
+    "google_agents_cli": {
+      "version": "1.17.0",
+      "models": [
+        "EvaluationDataset"
+      ],
+      "history_parser": "split_case_history",
+      "status": "passed",
+      "cases_checked": 165
+    }
+  },
+  "export_scripts": {
+    "black": "passed",
+    "isort": "passed",
+    "flake8": "passed",
+    "bandit_medium_high": "passed"
+  },
+  "codex_cli_review": {
+    "status": "no_blocking_findings",
+    "mode": "read_only"
+  },
+  "local_ci": {
+    "command": "bash scripts/ci-local.sh",
+    "environment": "isolated copy of working tree; original source files untouched",
+    "format": "passed",
+    "lint": "passed",
+    "python_tests": {
+      "passed": 1816,
+      "failed": 0,
+      "coverage_percent": 85.84
+    },
+    "full_pipeline_status": "blocked_by_existing_dependency_audit_findings",
+    "dependency_audit": {
+      "status": "failed",
+      "package": "filelock",
+      "installed_version": "4.2.4",
+      "unignored_finding_rows": 30,
+      "lockfiles": [
+        "requirements.lock",
+        "requirements-dev.lock"
+      ],
+      "dependencies_changed": false
+    },
+    "app_pipeline_bandit_medium_high": "passed_separately",
+    "archive_backend": {
+      "status": "passed_separately_after_security_gate_stopped_pipeline",
+      "typescript_typecheck": "passed",
+      "tests_passed": 50,
+      "npm_audit": "passed_zero_vulnerabilities"
+    }
+  },
+  "target_project": {
+    "name": "ibola-agent",
+    "writes_performed": false,
+    "live_agent_or_judge_run": false,
+    "retrieval_relevance_labels": "not_created; actual target IDs are candidates only"
+  },
+  "original_source_files_changed_since_snapshot": []
+}

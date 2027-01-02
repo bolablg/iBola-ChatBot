@@ -8,7 +8,12 @@ from langchain_core.documents import Document
 
 from app.services.evidence_policy import constraint_failures, prepare_evidence
 
-CASE = json.loads(Path("tests/fixtures/live_finops_relationship.json").read_text())
+CASE = json.loads(
+    (
+        Path(__file__).resolve().parents[1]
+        / "tests/fixtures/live_finops_relationship.json"
+    ).read_text()
+)
 
 
 def test_actual_live_causal_attribution_is_rejected_even_with_correct_fact_appended():

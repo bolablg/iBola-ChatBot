@@ -1,88 +1,60 @@
 # Agentic RAG Pipeline
 
-## Overview
+The active implementation is a compiled LangGraph workflow. `AgenticRAGService` handles deterministic contact/security intents and session metadata around the graph. `/chat`, `/ask`, and `/ask-agentic` use the same verified knowledge-answer path.
 
-The agentic RAG pipeline replaces the legacy `ConversationalRetrievalChain` with a **LangGraph state machine** that makes intelligent decisions about when to retrieve, when to grade, and when to rewrite queries.
+## Graph topology
 
-## Graph Topology
-
-```
-guardrail ──┬── (score ≥ 60) ──▶ retrieve ──▶ grade_documents ──┬── (has relevant) ──▶ generate ──▶ END
-            │                                                   │
-            │                                                   ├── (no relevant, attempts < 2) ──▶ rewrite_query ──▶ retrieve
-            │                                                   │
-            │                                                   └── (no relevant, attempts ≥ 2) ──▶ generate (best-effort)
-            │
-            └── (score < 60) ──▶ out_of_scope ──▶ END
+```mermaid
+flowchart TD
+    guardrail -->|score at least 60| condense_query --> retrieve --> grade_documents
+    guardrail -->|score below 60| out_of_scope --> finish[END]
+    grade_documents -->|relevant evidence or attempts exhausted| generate --> verify_grounding --> finish
+    grade_documents -->|no relevant evidence, retries remain| rewrite_query --> retrieve
 ```
 
 ## Nodes
 
-### 1. Guardrail Node
-- **Purpose**: Score query relevance (0-100) and classify into category
-- **LLM**: Gemini 2.5 Pro at **temperature 0.0** (deterministic)
-- **Output**: `GuardrailScoring` Pydantic model with `score`, `category`, `reasoning`
-- **Threshold**: score ≥ 60 → retrieve, score < 60 → out_of_scope
-- **Fallback**: On LLM error, defaults to score=50 and routes to retrieve
+| Node | Behavior |
+| --- | --- |
+| `guardrail` | Scores scope, selects a category, and normally supplies standalone and English retrieval queries in one structured response. |
+| `condense_query` | Reuses guardrail query fields, or resolves follow-ups/translates the retrieval query when those fields are unavailable. |
+| `retrieve` | Runs shared hybrid search, focused evidence supplementation, and evidence preparation. Increments the retrieval-attempt counter. |
+| `grade_documents` | Uses `BatchGradeResult.relevant_indices`, retaining required evidence facets. Falls back to substantial-content documents if provider grading errors. |
+| `rewrite_query` | Produces a `QueryRewrite` before the next retrieval attempt. The default maximum is two retrieval attempts. |
+| `generate` | Builds a budgeted, deduplicated evidence context and emits a `GeneratedAnswer`. Empty evidence yields a refusal with zero confidence. |
+| `verify_grounding` | Applies evidence constraints, then runs a KB critic, conditional reviser, and independent final critic. Disabled or unavailable verification withholds the draft. |
+| `out_of_scope` | Returns redirects with a fixed escalation to contact options and chat termination. |
 
-### 2. Retrieve Node
-- **Purpose**: Fetch documents using the specialized retriever for the detected category
-- **Retrievers**: `ProfessionalRetriever`, `EducationRetriever`, `LearningRetriever`, `RedirectRetriever`
-- **Tracks**: `retrieval_attempts` counter (max 2)
+## Provider configuration
 
-### 3. Grade Documents Node
-- **Purpose**: Binary relevance grading for each retrieved document
-- **LLM**: Gemini 2.5 Pro at **temperature 0.0** (deterministic)
-- **Output**: `GradeDocuments` Pydantic model with `is_relevant`, `reasoning`
-- **Fallback**: Content-length heuristic — documents > 50 chars are considered relevant
+`app/settings.py` defines answer, routing, generation, and verifier settings. The default answer and verifier model is `gemini-3.5-flash-lite`. `app/graph/nodes.py` uses the native synchronous `google.genai.Client`, with a 15-second provider timeout per attempt. Flash-Lite requests omit temperature and use thinking levels; Gemini 2.5 overrides use thinking budgets.
 
-### 4. Rewrite Query Node
-- **Purpose**: Reformulate vague or unsuccessful queries for better retrieval
-- **LLM**: Gemini 2.5 Pro at **temperature 0.3** (controlled creativity)
-- **Output**: `QueryRewrite` Pydantic model with `rewritten_query`
-- **Fallback**: Appends "Bolaji BALOGOUN data science experience" to the original query
+Grounding review shares a maximum of three provider calls, including retries. A revision requires fresh approval of the exact final text. Scripted SDK tests exercise delivery controls; live model evaluation remains the quality gate for retrieval or prompt changes.
 
-### 5. Generate Node
-- **Purpose**: Generate the final answer from graded (relevant) documents
-- **LLM**: Gemini 2.5 Pro at **temperature 0.7** (natural language)
-- **Prompts**: Domain-specific per category (Professional, Education, Learning)
-- **Context**: Only uses graded documents (irrelevant ones filtered out)
+## State and structured outputs
 
-### 6. Out of Scope Node
-- **Purpose**: Handle off-topic queries with polite redirect
-- **Progressive behavior**: 1st redirect → polite suggestion, 2nd → contact options + end chat, 3rd+ → contact only
+`WorkflowState` is a `TypedDict` used by `StateGraph`. Each node returns a partial dictionary update; fields not returned by that node remain in state. Query/history, routing, retrieved/graded/context documents, answer, confidence, verification status, retry counts, and reasoning steps travel through this state.
 
-## Structured Outputs
+| Model | Purpose |
+| --- | --- |
+| `GuardrailScoring` | Scope scoring, classification, standalone query, English retrieval query |
+| `CondensedQuery` | Standalone and retrieval forms when guardrail condensation is unavailable |
+| `BatchGradeResult` | Relevant document indices |
+| `QueryRewrite` | A retrieval query for the next attempt |
+| `GeneratedAnswer` | Answer, confidence, and bounded unknown-detail metadata |
+| `CriticReport` | Claim assessments, question coverage, and approval requirements |
+| `RenderedLimit` | Immutable server-rendered limitation context for review |
 
-All parsing-critical LLM calls use Pydantic models via `llm.with_structured_output(Model)`:
+The retired `GraphState` dataclass and single-document `GradeDocuments` schema are not part of the current graph.
 
-| Model | Temperature | Purpose |
-|-------|-------------|---------|
-| `GuardrailScoring` | 0.0 | Query scoring + classification |
-| `GradeDocuments` | 0.0 | Binary document relevance |
-| `QueryRewrite` | 0.3 | Query reformulation |
+## Implementation and verification
 
-## State
+- `app/graph/workflow.py`: nodes, edges, routing, and compilation.
+- `app/graph/nodes.py`: graph execution and native provider adapters.
+- `app/graph/answer_agents.py`: separate KB critic and response reviser.
+- `app/graph/prompts.py`: canonical versioned prompt registry.
+- `app/graph/service.py`: API-facing service, deterministic intents, session metadata, evidence, and tracing.
+- `tests/test_integration.py`: compiled-graph success, condensation, rewrite, exhaustion, redirect, repair, and verifier-failure controls.
+- `tests/test_api.py`: HTTP delivery, grounding/evidence fields, validation, CORS, monitoring, and rate-limit responses.
 
-`GraphState` is a dataclass passed through every node. Each node returns a partial `dict` update that gets merged into the state.
-
-Key fields: `query`, `chat_history`, `category`, `guardrail_score`, `documents`, `graded_documents`, `answer`, `confidence`, `retrieval_attempts`, `reasoning_steps`.
-
-## Service Wrapper
-
-`AgenticRAGService` in `app/graph/service.py` wraps the compiled graph with:
-- Session management (redirect counts, language, last agent)
-- Google Chat alerts on high redirect counts
-- Google Sheets redirect logging
-- Contact request detection
-- Error response fallback
-
-## Files
-
-| File | Purpose |
-|------|---------|
-| `app/graph/state.py` | GraphState dataclass + Pydantic structured output models |
-| `app/graph/nodes.py` | All 6 node functions with fallbacks |
-| `app/graph/workflow.py` | LangGraph StateGraph definition + conditional edges |
-| `app/graph/service.py` | AgenticRAGService production wrapper |
-| `app/graph/__init__.py` | Public exports |
+Conversation history is stored by `app/history_store.py` using Redis, Firestore, or process memory. Response and localized welcome caching remain in `app/services/cache_service.py`. The retired agent/session cache scaffolding did not supply graph history.

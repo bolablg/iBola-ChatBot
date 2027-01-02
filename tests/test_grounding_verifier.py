@@ -76,11 +76,15 @@ class TestVerifyGroundingNode:
         assert "@" not in result["answer"]
         assert result["grounding_checked"] is False
 
-    def test_no_context_skips_verification(self):
+    def test_no_context_withholds_draft(self):
+        state = _state(docs=[])
         with patch("app.graph.nodes._get_llm") as mock_get:
-            result = verify_grounding_node(_state(docs=[]))
+            result = verify_grounding_node(state)
         mock_get.assert_not_called()
         assert result["grounding_checked"] is False
+        assert result["answer"] != state["answer"]
+        assert "verified information" in result["answer"]
+        assert result["confidence"] == 0.0
 
     def test_redirect_label_with_evidence_still_requires_verification(self):
         state = _state()
@@ -106,6 +110,25 @@ class TestVerifyGroundingNode:
         assert result["grounding_checked"] is False
         assert result["reasoning_steps"][-1].action == "warning"
 
+    def test_disabled_verifier_withholds_draft(self, monkeypatch):
+        monkeypatch.setenv("LLM_GROUNDING_VERIFIER_ENABLED", "false")
+        from app.settings import get_settings
+
+        get_settings.cache_clear()
+        try:
+            with patch("app.graph.nodes._get_llm") as mock_get:
+                state = _state()
+                result = verify_grounding_node(state)
+            mock_get.assert_not_called()
+            assert result["grounding_checked"] is False
+            assert result["answer"] != state["answer"]
+            assert "verified information" in result["answer"]
+            assert result["confidence"] == 0.0
+        finally:
+            get_settings.cache_clear()
+
+
+class TestGenerateNode:
     def test_chat_history_reaches_generation(self):
         """The last turns of conversation history must be injected into the
         generation prompt (app/history_store.py stores the pairs; this
@@ -136,16 +159,3 @@ class TestVerifyGroundingNode:
         prompt_text = " ".join(str(m.content) for m in messages)
         assert "What was his latest role?" in prompt_text
         assert "Little Rock, Arkansas." in prompt_text
-
-    def test_disabled_via_settings_skips(self, monkeypatch):
-        monkeypatch.setenv("LLM_GROUNDING_VERIFIER_ENABLED", "false")
-        from app.settings import get_settings
-
-        get_settings.cache_clear()
-        try:
-            with patch("app.graph.nodes._get_llm") as mock_get:
-                result = verify_grounding_node(_state())
-            mock_get.assert_not_called()
-            assert result["grounding_checked"] is False
-        finally:
-            get_settings.cache_clear()

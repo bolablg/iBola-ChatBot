@@ -1,0 +1,22 @@
+# Minimum patched versions for transitive dependencies (reviewed 2026-10-28).
+aiohttp>=3.14.4,<4
+brotli>=1.2.1,<2
+brotlicffi>=1.2.1.0,<2; platform_python_implementation != 'CPython'
+certifi>=2026.10.19
+filelock>=4.3.0,<5
+opentelemetry-api>=1.45.1,<2
+pillow>=13.0.0,<14
+setuptools>=84.1.0,<85
+langgraph-sdk>=0.4.4,<0.5
+multidict>=6.9.1,<7
+oauthlib>=4.0.0,<5
+urllib3>=2.8.0,<3
+werkzeug>=3.1.9,<4
+
+# Additional patched dependency floors reviewed on 2026-12-28.
+transformers>=5.25.0,<6
+
+# Retain the previously tested SDK transport versions during legacy removal.
+grpcio==1.83.0
+grpcio-status==1.71.2
+protobuf==5.29.6

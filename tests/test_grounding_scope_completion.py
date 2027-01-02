@@ -26,7 +26,12 @@ from tests.review_fixtures import (
     structured_sdk_response,
 )
 
-FIXTURE = json.loads(Path("tests/fixtures/grounding_scope_failures.json").read_text())
+FIXTURE = json.loads(
+    (
+        Path(__file__).resolve().parents[1]
+        / "tests/fixtures/grounding_scope_failures.json"
+    ).read_text()
+)
 CASES = {c["id"]: c for c in FIXTURE["cases"]}
 
 
@@ -95,10 +100,10 @@ def test_actual_separate_project_repair_survives_and_is_independently_verified(
     c = CASES[cid]
     repaired = response(c, 5)["answer"]
     assert not constraint_failures(repaired, docs(c), c["question"])
-    generate = sdk(
-        monkeypatch,
-        [response(c, 4), response(c, 5), critic_report(is_grounded=True).model_dump()],
-    )
+    replies = [response(c, 4)]
+    if cid != "recruiter-sda-05-t2":
+        replies += [response(c, 5), critic_report(is_grounded=True).model_dump()]
+    generate = sdk(monkeypatch, replies)
     result = nodes.verify_grounding_node(state(c))
     assert result["grounding_checked"]
     if cid == "recruiter-sda-05-t2":
@@ -262,7 +267,10 @@ def test_unconfirmed_pronoun_and_other_tool_never_borrow_kafka_non_use():
 PHRASING = {
     c["id"]: c
     for c in json.loads(
-        Path("tests/fixtures/scoped_phrasing_failures.json").read_text()
+        (
+            Path(__file__).resolve().parents[1]
+            / "tests/fixtures/scoped_phrasing_failures.json"
+        ).read_text()
     )["cases"]
 }
 

@@ -23,7 +23,10 @@ SOURCE = "20_owner_confirmed_production_scope.txt"
 def owner_docs():
     chunks = IntelligentChunker(
         min_words=50, max_words=800, overlap_words=100
-    ).chunk_document((Path("data") / SOURCE).read_text(), {"source": SOURCE})
+    ).chunk_document(
+        ((Path(__file__).resolve().parents[1] / "data") / SOURCE).read_text(),
+        {"source": SOURCE},
+    )
     return prepare_evidence(chunks)
 
 
