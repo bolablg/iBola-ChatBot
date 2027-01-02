@@ -17,7 +17,7 @@
     // Restrict embedding to *.bolablg.com domains only
     const hostname = window.location.hostname;
     const isLoopback = hostname === 'localhost' || hostname === '127.0.0.1';
-    if (!hostname.endsWith('bolablg.com') && !isLoopback) {
+    if (!(hostname === 'bolablg.com' || hostname.endsWith('.bolablg.com')) && !isLoopback) {
         console.warn('iBola Chat: embedding is only allowed on *.bolablg.com domains.');
         return;
     }
@@ -183,10 +183,14 @@
     frameContainer.className = 'ibola-frame-container';
     frameContainer.inert = true;
 
-    const iframe = document.createElement('iframe');
-    iframe.title = 'iBola Chat';
-    iframe.setAttribute('loading', 'lazy');
-    frameContainer.appendChild(iframe);
+    const createChatFrame = () => {
+        const frame = document.createElement('iframe');
+        frame.title = 'iBola Chat';
+        frame.setAttribute('loading', 'lazy');
+        frameContainer.appendChild(frame);
+        return frame;
+    };
+    let iframe = createChatFrame();
 
     wrapper.appendChild(trigger);
     wrapper.appendChild(frameContainer);
@@ -230,8 +234,9 @@
     const trackEmbed = (name, params) => {
         if (typeof gtag === 'function') gtag('event', name, params);
     };
-    const toggle = () => {
-        isOpen = !isOpen;
+    const setPanelOpen = (open) => {
+        const wasOpen = isOpen;
+        isOpen = open;
         if (isOpen) {
             fitPanel();
         } else {
@@ -239,7 +244,7 @@
             viewportShift = 0;
             wrapper.style.removeProperty('--ibola-viewport-lift');
             wrapper.style.removeProperty('--ibola-viewport-shift');
-            trigger.focus({ preventScroll: true });
+            if (wasOpen) trigger.focus({ preventScroll: true });
         }
         trigger.classList.toggle('open', isOpen);
         frameContainer.classList.toggle('visible', isOpen);
@@ -254,8 +259,18 @@
         // Lazy-load iframe on first open
         if (isOpen && !iframe.src) {
             iframe.src = chatUrl;
+        } else if (isOpen) {
+            iframe.contentWindow?.postMessage({ type: 'ibola:panel-opened' }, new URL(chatUrl).origin);
         }
     };
+    const toggle = () => setPanelOpen(!isOpen);
+    window.addEventListener('message', (event) => {
+        if (event.origin !== new URL(chatUrl).origin || event.source !== iframe.contentWindow || event.data?.type !== 'ibola:session-idle') return;
+        setPanelOpen(false);
+        // A fresh window rejects delayed messages from the expired document.
+        iframe.remove();
+        iframe = createChatFrame();
+    });
 
     trigger.addEventListener('click', toggle);
     window.addEventListener('resize', fitPanel);

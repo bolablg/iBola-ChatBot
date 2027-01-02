@@ -111,7 +111,9 @@ def test_structured_output_recovers_from_truncated_json():
     original_generate_content = models.generate_content
 
     def generate_content(**kwargs):
-        prompts.append((kwargs["contents"], kwargs["config"].system_instruction))
+        prompts.append(
+            (kwargs["contents"][0].parts[0].text, kwargs["config"].system_instruction)
+        )
         return original_generate_content(**kwargs)
 
     models.generate_content = generate_content

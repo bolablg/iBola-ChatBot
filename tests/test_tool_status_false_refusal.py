@@ -70,7 +70,7 @@ def test_synthetic_bounded_repair_separates_statuses_and_rechecks_exact_text(acc
     repair.invoke.return_value = GeneratedAnswer(answer=SAFE, confidence=0.8)
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is CriticReport else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(

@@ -66,7 +66,4 @@ for (const method of ['getItem', 'setItem']) {
     const broken = setup(); broken.sessionStorage[method] = () => { throw Error('Storage blocked'); };
     const clean = new Element('div'); broken.actions([action], clean); assert.equal(clean.children.length, 0);
 }
-const french = {...action, heading: 'Besoin de précisions ?', dismiss_text: 'Pas maintenant'};
-const frenchAnswer = new Element('div'); setup().actions([french], frenchAnswer);
-assert.equal(frenchAnswer.children[0].children[0].textContent, french.heading);
 console.log('Contextual handoff frontend passed');

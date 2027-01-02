@@ -89,7 +89,7 @@ def experiment(context: RunnerContext):
         (e.value for e in result.run_evaluations if e.name == "avg_accuracy"),
         1.0,
     )
-    # Matches PART 2/PART 5 canonical-fact bar (allowing minor FR variance).
+    # Matches PART 2/PART 5 canonical-fact bar.
     if avg < 0.95:
         raise RegressionError(result=result)
     return result

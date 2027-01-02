@@ -72,13 +72,13 @@ Compatibility chat endpoint using the same LangGraph service, retrieval, and gro
 
 ### `POST /welcome`
 
-Localized welcome messages based on browser language.
+The welcome endpoint returns English messages for every browser locale.
 
 **Request:**
 ```json
 {
   "session_id": "abc-123",
-  "browser_language": "fr-FR"
+  "browser_language": "en-US"
 }
 ```
 

@@ -9,7 +9,12 @@ from app.graph.answer_completeness import (
     preserve_primary_language,
     preserve_requested_degrees,
 )
-from tests.review_fixtures import critic_report, reviewed_answer
+from tests.review_fixtures import (
+    critic_report,
+    review_sequence,
+    reviewed_answer,
+    scripted_review,
+)
 
 
 @pytest.fixture
@@ -28,7 +33,6 @@ def primary_language_doc():
             "en",
             "primary programming language is Rust",
         ),
-        ("Quel langage de programmation utilise-t-il ?", "fr", "principal est Rust"),
         (
             "What are the candidate's programming languages?",
             "English",
@@ -48,21 +52,6 @@ def primary_language_doc():
             "What is his main programming language?",
             "en",
             "primary programming language is Rust",
-        ),
-        (
-            "Quel est son langage de programmation principal ?",
-            "fr",
-            "programmation principal est Rust",
-        ),
-        (
-            "Quel est son principal langage de programmation ?",
-            "French",
-            "programmation principal est Rust",
-        ),
-        (
-            "Quels langages de programmation utilise-t-il ?",
-            "fr",
-            "programmation principal est Rust",
         ),
     ],
 )
@@ -91,8 +80,6 @@ def test_restores_explicit_primary_language_and_is_idempotent(
         "What are his main skills?",
         "What are his skills?",
         "What skills does he have?",
-        "Quelles sont ses compétences ?",
-        "Quelles sont ses compétences clés ?",
         "Which technologies support the leadership skills just listed?",
     ],
 )
@@ -189,47 +176,6 @@ def test_restores_requested_retrieved_degree_and_removes_false_refusal():
         result, [document], "What degree does he hold?", "en"
     )
     assert repeated == result and not changed
-
-
-@pytest.mark.parametrize(
-    "answer",
-    [
-        "Bolaji holds an MSc in Statistics.",
-        "Bolaji holds an M.Sc. in Statistics.",
-        "Bolaji holds a Master of Science (MSc) in Statistics.",
-        "Bolaji holds an MSc (Statistics).",
-        "Bolaji holds a master's degree in statistics.",
-        "Bolaji est titulaire d’un master en statistique.",
-        "Bolaji holds a **Master of Science in Statistics**.",
-    ],
-)
-def test_equivalent_degree_names_are_not_appended_again(answer):
-    document = Document(
-        page_content="MASTER OF SCIENCE IN STATISTICS - University\nCredential status: completed."
-    )
-    result, changed = preserve_requested_degrees(
-        answer, [document], "What master's degree does he hold?", "en"
-    )
-    assert (result, changed) == (answer, False)
-
-
-@pytest.mark.parametrize(
-    "answer",
-    [
-        "He holds an MSc in mathematics.",
-        "He studied statistics.",
-        "He holds a bachelor's degree in statistics.",
-    ],
-)
-def test_degree_alias_matching_requires_the_same_level_and_subject(answer):
-    document = Document(
-        page_content="MASTER OF SCIENCE IN STATISTICS - University\nCredential status: completed."
-    )
-    result, changed = preserve_requested_degrees(
-        answer, [document], "What master's degree does he hold?", "en"
-    )
-    assert changed
-    assert "Master Of Science In Statistics" in result
 
 
 def test_degree_level_and_plural_requests_select_retrieved_degrees():
@@ -341,17 +287,21 @@ def test_degree_completion_does_not_override_verifier_correction():
     )
     revision = "He holds a Master of Science in Statistics from University."
     critic = Mock()
-    critic.invoke.side_effect = [
-        critic_report(is_grounded=False, issues=["Unsupported doctoral degree"]),
-        critic_report(is_grounded=True),
-    ]
+    critic.invoke.side_effect = review_sequence(
+        [
+            scripted_review(
+                is_grounded=False,
+                unsupported_claims=["Unsupported doctoral degree"],
+            ),
+            scripted_review(is_grounded=True),
+        ]
+    )
     reviser = Mock()
     reviser.invoke.return_value = GeneratedAnswer(answer=revision)
     llm = Mock()
-    llm.with_structured_output.side_effect = {
-        CriticReport: critic,
-        GeneratedAnswer: reviser,
-    }.__getitem__
+    llm.with_structured_output.side_effect = lambda schema, **kwargs: (
+        critic if issubclass(schema, CriticReport) else reviser
+    )
     state = {
         "query": "What degree does he hold?",
         "answer": "He holds a doctoral degree in Statistics.",
@@ -452,3 +402,44 @@ def test_degree_abbreviations_both_levels_and_unsupported_level():
         "en",
     )
     assert not changed and doctoral == "The credentials are available."
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Bolaji holds an MSc in Statistics.",
+        "Bolaji holds an M.Sc. in Statistics.",
+        "Bolaji holds a Master of Science (MSc) in Statistics.",
+        "Bolaji holds an MSc (Statistics).",
+        "Bolaji holds a master's degree in statistics.",
+        "Bolaji est titulaire d’un master en statistique.",
+        "Bolaji holds a **Master of Science in Statistics**.",
+    ],
+)
+def test_equivalent_degree_names_are_not_appended_again(answer):
+    document = Document(
+        page_content="MASTER OF SCIENCE IN STATISTICS - University\nCredential status: completed."
+    )
+    result, changed = preserve_requested_degrees(
+        answer, [document], "What master's degree does he hold?", "en"
+    )
+    assert (result, changed) == (answer, False)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "He holds an MSc in mathematics.",
+        "He studied statistics.",
+        "He holds a bachelor's degree in statistics.",
+    ],
+)
+def test_degree_alias_matching_requires_the_same_level_and_subject(answer):
+    document = Document(
+        page_content="MASTER OF SCIENCE IN STATISTICS - University\nCredential status: completed."
+    )
+    result, changed = preserve_requested_degrees(
+        answer, [document], "What master's degree does he hold?", "en"
+    )
+    assert changed
+    assert "Master Of Science In Statistics" in result

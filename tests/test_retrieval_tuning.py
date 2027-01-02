@@ -46,13 +46,7 @@ def test_compound_retrieval_promotes_best_focused_results_once(monkeypatch):
 
 @pytest.mark.parametrize(
     ("question", "entry"),
-    [
-        ("What was Bolaji doing in 2020?", "- In 2020, Bolaji was a data analyst."),
-        (
-            "Quel était le poste de Bolaji en 2018 ?",
-            "- En 2018, Bolaji était statisticien.",
-        ),
-    ],
+    [("What was Bolaji doing in 2020?", "- In 2020, Bolaji was a data analyst.")],
 )
 def test_focused_career_year_surfaces_in_grading_and_evidence(
     monkeypatch, question, entry
@@ -182,14 +176,6 @@ class TestTemporalBoost:
         # 2026 chunks first (stable order within the year), then 2025, then 0
         assert sources[:2] == ["16.txt", "02.txt"]
         assert sources[2] == "13.txt"
-
-    def test_french_temporal_query_boosts(self):
-        docs = [
-            _doc("Competences et outils.", "05.txt"),
-            _doc("Mandat termine en juillet 2026.", "16.txt"),
-        ]
-        boosted = _temporal_boost("Ou travaille Bolaji actuellement ?", docs)
-        assert boosted[0].metadata["source"] == "16.txt"
 
     def test_non_temporal_query_preserves_order(self):
         docs = [

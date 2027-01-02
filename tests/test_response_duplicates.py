@@ -7,6 +7,7 @@ from langchain_core.documents import Document
 
 from app.graph.answer_agents import render_unknown_details
 from app.graph.nodes import _sanitize_answer, verify_grounding_node
+from app.graph.prompts import DOCUMENTATION_LIMIT_TEMPLATES
 from app.graph.state import GeneratedAnswer
 from tests.review_fixtures import critic_report, reviewed_answer
 
@@ -27,9 +28,13 @@ def test_existing_uncertainty_is_rendered_once_before_exact_text_review(revised)
         "Bolaji worked with HR.", ["authority"], "English"
     )
     report = critic_report(checked_limits=[("authority", 1)])
+    # Current production binds the review claim to the full registered limit.
+    report.claims[-1] = report.claims[-1].model_copy(
+        update={"claim": DOCUMENTATION_LIMIT_TEMPLATES["en"].format(detail="authority")}
+    )
     responses = (
         [
-            critic_report(is_grounded=False, checked_limits=[("authority", 1)]),
+            report.model_copy(update={"is_grounded": False}),
             GeneratedAnswer(answer=candidate, unknown_requirement_refs=[2]),
             report,
         ]

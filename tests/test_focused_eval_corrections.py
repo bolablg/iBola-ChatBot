@@ -1,7 +1,5 @@
 """Boundaries demonstrated by the focused release's native evaluation."""
 
-import json
-import re
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -23,7 +21,6 @@ from app.services.evidence_policy import (
     constraint_failures,
     experience_resolution_failures,
 )
-from scripts.run_eval import load_golden
 from tests.review_fixtures import critic_report, reviewed_answer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,30 +133,6 @@ def test_public_reference_rule_is_consistent_in_all_three_rendered_stages():
         assert "retain the complete retrieved URL;" not in stage
 
 
-@pytest.mark.parametrize("spelling", ["premiere", "première"])
-def test_french_initial_stage_pattern_accepts_both_spellings(spelling):
-    row = next(r for r in load_golden() if r["id"] == "recruiter-adi-05-t5")
-    pattern = row["must_match"][1]
-    assert re.search(pattern, f"La {spelling} embauche data en 2019, équipe de 4.")
-    for wrong in [
-        "L'équipe est passée de 4 à 14 entre 2022 et 2025.",
-        f"La {spelling} équipe a atteint 9 personnes.",
-        f"La {spelling} équipe " + "x" * 101 + "4 personnes.",
-    ]:
-        assert not re.search(pattern, wrong)
-
-
-def test_french_correction_changes_only_the_single_spelling_alternative():
-    row = next(
-        json.loads(line)
-        for line in (ROOT / "eval/golden.jsonl").read_text().splitlines()
-        if json.loads(line)["id"] == "recruiter-adi-05-t5"
-    )
-    assert row["must_match"][1] == (
-        "(?i)(?:initial|premi[eè]re|d.abord|Global Data Analyst).{0,100}(?:4|quatre)"
-    )
-
-
 @pytest.mark.parametrize("final_verdict", ["approve", "reject", "unavailable"])
 @pytest.mark.parametrize(
     "question,evidence,draft,correction",
@@ -266,7 +239,8 @@ def test_claim_scope_rule_reaches_generation_repair_and_verification():
         assert "explicitly requested comparisons" in system
         assert "necessary context" in system
     verifier = VERIFY_GROUNDING_PROMPT.messages[0].prompt.template
-    assert "Check requested scope, material omissions" in verifier
+    assert "Check requested scope" in verifier
+    assert "Cover omissions" in verifier
     assert "The cited passage must support the claim" in verifier
 
 

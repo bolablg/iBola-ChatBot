@@ -69,7 +69,8 @@ GCHAT_WEBHOOK_URL = os.getenv("GCHAT_WEBHOOK_URL")
 REDIRECT_LOG_SHEET_ID = os.getenv("REDIRECT_LOG_SHEET_ID")
 
 # Server Configuration
-HOST = os.getenv("HOST", "0.0.0.0")
+# Cloud Run requires this container listener; service ingress controls exposure.
+HOST = os.getenv("HOST", "0.0.0.0")  # nosec B104
 PORT = int(os.getenv("PORT", "8000"))
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 

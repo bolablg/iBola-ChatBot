@@ -66,9 +66,9 @@ class GuardrailScoring(BaseModel):
     standalone_query: str = Field(
         default="",
         description=(
-            "The query rewritten as a fully standalone question in its "
-            "ORIGINAL language, pronouns and ellipsis resolved against the "
-            "chat history. Equal to the query when already standalone."
+            "The query rewritten as a standalone English question with "
+            "pronouns and ellipsis resolved against the "
+            "chat history. Keep an already standalone English question intact."
         ),
     )
     retrieval_query_en: str = Field(
@@ -106,24 +106,49 @@ class CondensedQuery(BaseModel):
     standalone_query: str = Field(
         description=(
             "The follow-up question rewritten as a fully standalone question "
-            "in its original language, with every pronoun and ellipsis "
+            "in English, with every pronoun and ellipsis "
             "resolved against the conversation."
         )
     )
     retrieval_query_en: str = Field(
         default="",
         description=(
-            "The standalone question translated to English, used ONLY to "
+            "The standalone English question used to "
             "search an English knowledge base. Equal to standalone_query "
             "when the question is already in English."
         ),
     )
 
 
+def normalize_unknown_topic(value: str) -> str:
+    """Validate and normalize one topic before it can appear in visitor copy."""
+    from app.services.evidence_policy import is_policy_rule_label
+
+    label = " ".join(unicodedata.normalize("NFC", value).split())
+    if (
+        not label
+        or len(label) > 180
+        or label.endswith(".")
+        or is_policy_rule_label(label)
+        or not any(char.isalpha() for char in label)
+        or any(
+            unicodedata.category(char)[0] == "C"
+            or not (
+                char.isalnum()
+                or unicodedata.category(char).startswith("M")
+                or char in " .,'’()/+#&-"
+            )
+            for char in value
+        )
+    ):
+        raise ValueError("Unknown details must be short plain-text topic labels")
+    return label
+
+
 class GeneratedAnswer(BaseModel):
     """Structured generation output."""
 
-    answer: str = Field(description="The answer to the user's question.")
+    answer: str = Field(description="The English answer to the user's question.")
     confidence: float = Field(
         ge=0.0, le=1.0, default=0.8, description="Confidence in the answer."
     )
@@ -144,28 +169,7 @@ class GeneratedAnswer(BaseModel):
     @field_validator("unknown_details")
     @classmethod
     def validate_unknown_details(cls, values):
-        labels = []
-        for value in values:
-            label = " ".join(unicodedata.normalize("NFC", value).split())
-            if (
-                not label
-                or len(label) > 180
-                or label.endswith(".")
-                or not any(char.isalpha() for char in label)
-                or any(
-                    unicodedata.category(char)[0] == "C"
-                    or not (
-                        char.isalnum()
-                        or unicodedata.category(char).startswith("M")
-                        or char in " .,'’()/+#&-"
-                    )
-                    for char in value
-                )
-            ):
-                raise ValueError(
-                    "Unknown details must be short plain-text topic labels"
-                )
-            labels.append(label)
+        labels = [normalize_unknown_topic(value) for value in values]
         if len({label.casefold() for label in labels}) != len(labels):
             raise ValueError("Unknown topic labels must be distinct")
         return tuple(labels)
@@ -220,13 +224,21 @@ class CriticReport(BaseModel):
     question_coverage: List[QuestionCoverage] = Field(min_length=1, max_length=24)
     issues: List[str] = Field(max_length=MAX_CRITIC_ISSUES)
 
+    @field_validator("question_coverage")
+    @classmethod
+    def validate_coverage_labels(cls, rows):
+        labels = [row.requirement.strip() for row in rows]
+        if not all(labels) or len(labels) != len(set(labels)):
+            raise ValueError("Invalid or duplicate question requirements")
+        return rows
+
     @classmethod
     def provider_json_schema(cls):
         """Keep the provider grammar small; enforce all bounds on returned JSON.
 
         Counted nested arrays can exceed Gemini's grammar state limit. Only
-        size keywords are omitted on the wire. Types, required fields, enums
-        and forbidden extra fields stay in the grammar and local validation.
+        top-level nonempty arrays retain their minimum on the wire. Types,
+        required fields, enums and forbidden extra fields stay in the grammar.
         """
 
         def simplify(schema):
@@ -255,7 +267,11 @@ class CriticReport(BaseModel):
             CRITIC_UNKNOWN_REFERENCE_DESCRIPTION,
         )
 
-        schema = simplify(cls.model_json_schema())
+        local_schema = cls.model_json_schema()
+        schema = simplify(local_schema)
+        for name, prop in local_schema.get("properties", {}).items():
+            if prop.get("type") == "array" and prop.get("minItems") == 1:
+                schema["properties"][name]["minItems"] = 1
         label = (
             schema.get("$defs", {})
             .get("QuestionCoverage", {})
@@ -302,6 +318,23 @@ class CriticReport(BaseModel):
                 )
                 branches.append(branch)
             schema["$defs"]["ClaimAssessment"] = {"anyOf": branches}
+        coverage = schema.get("$defs", {}).get("QuestionCoverage")
+        if coverage is not None:
+            branches = []
+            for resolution in ("supported_answer", "explicit_unknown", "missing"):
+                branch = deepcopy(coverage)
+                props = branch["properties"]
+                props["resolution"]["enum"] = [resolution]
+                props["unknown_ref"].pop("default", None)
+                if resolution == "explicit_unknown":
+                    props["unknown_ref"]["minimum"] = 1
+                else:
+                    props["unknown_ref"]["enum"] = [0]
+                branch["required"] = list(
+                    dict.fromkeys([*branch["required"], "unknown_ref"])
+                )
+                branches.append(branch)
+            schema["$defs"]["QuestionCoverage"] = {"anyOf": branches}
         return schema
 
 
@@ -346,6 +379,8 @@ class WorkflowState(TypedDict, total=False):
     unknown_details: Tuple[str, ...]
     # Chunks that actually entered the generation context (post budget+dedup)
     context_documents: List[Document]
+    # Set by generation; retained through repairs even if source arrays change.
+    requires_grounding: bool
     # Claim-level grounding verification (verify_grounding node)
     grounding_checked: bool
     verification_method: str
@@ -358,7 +393,7 @@ class WorkflowState(TypedDict, total=False):
     # The user's question as asked (before condense), kept for validators
     original_query: str
     # English-normalized query used ONLY for retrieval (the KB is mostly
-    # English; searching in English closes the FR/EN retrieval parity gap)
+    # English)
     retrieval_query: str
 
     # Metadata

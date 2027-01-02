@@ -1,5 +1,6 @@
 """Offline test dependencies, installed before application test collection."""
 
+import json
 import logging
 import os
 from contextlib import ExitStack
@@ -128,9 +129,15 @@ def scripted_sdk(monkeypatch):
     """Install ordered, schema-aware SDK responses and require full consumption."""
     from collections import deque
 
+    from jsonschema import validate
+
     from app.graph import nodes
     from app.graph.state import CriticReport
-    from tests.review_fixtures import structured_sdk_response
+    from tests.review_fixtures import (
+        in_requested_critic_format,
+        scripted_review,
+        structured_sdk_response,
+    )
 
     scripts = []
 
@@ -146,7 +153,11 @@ def scripted_sdk(monkeypatch):
             if isinstance(config, dict):
                 actual = str
             elif config.response_json_schema:
-                if config.response_json_schema != CriticReport.provider_json_schema():
+                properties = config.response_json_schema.get("properties", {})
+                if (
+                    not {"is_grounded", "claims", "question_coverage"}
+                    <= properties.keys()
+                ):
                     pytest.fail("Scripted critic schema mismatch")
                 actual = CriticReport
             else:
@@ -161,6 +172,24 @@ def scripted_sdk(monkeypatch):
                 raise payload
             if expected is str:
                 return SimpleNamespace(text=payload)
+            if expected is CriticReport:
+                # Preserve the explicit test verdict while binding this request's
+                # requirement identities and registered limits to the new protocol.
+                body = "\n".join(
+                    part.text for turn in kwargs["contents"] for part in turn.parts
+                )
+                payload = scripted_review(
+                    is_grounded=payload.is_grounded,
+                    addresses_question=payload.addresses_question,
+                    is_complete=payload.is_complete,
+                    preserves_supported_content=payload.preserves_supported_content,
+                    unsupported_claims=payload.issues,
+                )([SimpleNamespace(content=body)])
+                response = in_requested_critic_format(
+                    structured_sdk_response(payload), kwargs
+                )
+                validate(json.loads(response.text), config.response_json_schema)
+                return response
             return structured_sdk_response(payload)
 
         client = SimpleNamespace(

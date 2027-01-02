@@ -109,7 +109,7 @@ The gate should become strict about row IDs, dataset hash, category coverage, ju
 
 The current system truncates each first-stage retriever to eight results, fuses at most sixteen, and reranks only that small pool. This is a valid baseline, but it makes the second stage unable to recover relevant chunks that rank ninth or later in either retriever.
 
-The cross-encoder is a reasonable multilingual second-stage candidate. The question is not whether it is “state of the art” in the abstract. The question is whether it improves iBola's English, French, temporal, metric, and multipart queries at an acceptable latency and memory cost. The first experiment should vary candidate depth and passage window while keeping all other variables fixed.
+The cross-encoder is a reasonable multilingual second-stage candidate. The question is not whether it is “state of the art” in the abstract. The question is whether it improves iBola's English, temporal, metric, and multipart queries at an acceptable latency and memory cost. The first experiment should vary candidate depth and passage window while keeping all other variables fixed.
 
 ### P1: Freshness and lexical index synchronization need an explicit contract
 
@@ -163,7 +163,7 @@ The research supports the direction of the plan, but none of the published bench
 
 This phase is the approval target. It does not replace Chroma, LangGraph, BM25, or the current API architecture.
 
-1. Add a retrieval-labeled subset of approximately 40 to 60 representative queries, balanced across English, French, exact names, paraphrases, dates, current versus historical roles, metrics, education, multipart questions, multi-turn follow-ups, and unanswerable cases. Label chunk relevance as 0, 1, or 2 and store stable source and chunk IDs.
+1. Add a retrieval-labeled subset of approximately 40 to 60 representative queries, covering English questions about exact names, paraphrases, dates, current versus historical roles, metrics, education, multipart questions, multi-turn follow-ups, and unanswerable cases. Label chunk relevance as 0, 1, or 2 and store stable source and chunk IDs.
 2. Add retrieval metrics: Recall@1, @3, @5, @8, and @20, MRR@8, nDCG@8, support-document coverage, context redundancy, and retrieval latency.
 3. Snapshot every variable for each run: release, prompt versions, model, embedding fingerprint, Chroma collection, KB canon hash, chunker revision, search settings, reranker state, and dataset hash.
 4. Harden the evaluation gate: require expected row IDs, full row count, all category pass rates, action pass rate, judge coverage, judge-error count, and valid report schema. Do not accept a no-judge run as the main quality baseline.
@@ -228,7 +228,7 @@ The thresholds below are proposed project gates, not claims about universal indu
 Every candidate change should also satisfy these invariant gates:
 
 - zero new workflow errors
-- no regression in any English, French, temporal, metric, security, adversarial, action, or multi-turn slice
+- no regression in any English, temporal, metric, security, adversarial, action, or multi-turn slice
 - complete dataset and judge coverage
 - reproducible metadata and a rollbackable index or model artifact
 - warm and cold latency reported separately

@@ -4,6 +4,11 @@ import re
 from pathlib import Path
 
 from app.graph.prompts import INVENTORY_FOLLOWUP_TEMPLATES
+from app.services.evidence_policy import (
+    confirmed_use_conflicts,
+    constraint_failures,
+    requested_non_use_statements,
+)
 
 _SOURCE = "21_production_service_inventory.txt"
 
@@ -28,7 +33,7 @@ def _provider(text):
     aws = bool(re.search(r"\bAWS\b", text, re.I))
     gcp = bool(re.search(r"\bGCP\b|Google Cloud", text, re.I))
     if (aws or gcp) and re.search(
-        r"\b(?:outside|except|excluding|without|not|no|hors|sauf|sans|pas)\b|don't",
+        r"\b(?:outside|except|excluding|without|not|no)\b|don't",
         text,
         re.I,
     ):
@@ -36,7 +41,7 @@ def _provider(text):
     if aws and gcp:
         return "mixed"
     if re.search(
-        r"\b(?:all providers|all services|any provider|tous les fournisseurs)\b",
+        r"\b(?:all providers|all services|any provider)\b",
         text,
         re.I,
     ):
@@ -44,36 +49,7 @@ def _provider(text):
     return "AWS" if aws else "GCP" if gcp else None
 
 
-def inventory_followup(state, documents, language):
-    for document in documents:
-        document.metadata.pop("conversation_coverage", None)
-    question = state.get("original_query") or state.get("query", "")
-    history = state.get("chat_history", [])
-    # Only the observed short enumeration request and equivalent phrasing.
-    if not history or not re.fullmatch(
-        r"\s*(?:(?:what|which|any|list|quels|quelles|listez)\s+)?(?:other|additional|autres)\s+(?:production\s+)?(?:(?:AWS|GCP)\s+)?services\s*[?!.]?(?:\s*(?:give me something documented|documented only|documentes uniquement)\s*[.!?]?)?\s*",
-        question,
-        re.I,
-    ):
-        return None
-    prior_user = history[-1][0]
-    if not re.search(r"services|technologies|outils", prior_user, re.I):
-        return None
-    if re.search(
-        r"\b(?:not|never|pas|jamais)\b.{0,25}\b(?:use|used|operate|operated|design|experience|utilis\w*|exploite\w*)",
-        question + " " + prior_user,
-        re.I,
-    ):
-        return None
-    if re.search(
-        r"project|employer|Gozem|Rintio|streaming|why|how|projet|pourquoi|comment",
-        prior_user,
-        re.I,
-    ):
-        return None
-    provider = _provider(question) or _provider(prior_user)
-    if provider in {"mixed", "ambiguous"}:
-        return None
+def _confirmed_inventory(documents):
     candidates = [
         doc
         for doc in documents
@@ -86,23 +62,154 @@ def inventory_followup(state, documents, language):
     document = candidates[0]
     if next(i for i, candidate in enumerate(documents) if candidate is document) >= 10:
         return None
+    return document
+
+
+def scoped_inventory_draft(question, documents):
+    """Quote complete inventory rows for a closed list plus a confirmed-use question."""
+    parts = [s.strip() for s in re.split(r"[?;]", question.rstrip(" ?.")) if s.strip()]
+    if len(parts) != 2 or not re.match(
+        r"(?i)^(?:which|what|list|name|identify)\b", parts[0]
+    ):
+        return None
+    enumeration, followup = parts
+    if not re.search(r"(?i)\bproduction\b", enumeration) or not re.search(
+        r"(?i)\b(?:services|technologies|tools)\b", enumeration
+    ):
+        return None
+    statements = list(requested_non_use_statements(documents, followup))
+    if len(statements) != 1:
+        return None
+    _, _, subject, absence = statements[0]
+    tool = re.escape(subject)
+    if not re.fullmatch(
+        rf"(?i)(?:in particular,?\s+)?(?:(?:is|was)\s+(?:his\s+)?{tool}\s+"
+        rf"(?:(?:architecture|production|delivery|use|experience|implementation)\s+){{1,3}}"
+        rf"(?:documented|confirmed)|(?:has|did)\s+(?:Bolaji|he)\s+"
+        rf"(?:(?:ever|personally)\s+)?(?:use|used|operate|operated)\s+{tool})",
+        followup,
+    ):
+        return None
+    inventory = _confirmed_inventory(documents)
+    if inventory is None or not _names(inventory, "Service inventory"):
+        return None
+    # Every word outside the enumeration grammar must select a retrieved heading.
+    grammar = set(
+        "which what list name identify the his has have did does bolaji he in production "
+        "services technologies tools and or personally directly designed operated used".split()
+    )
+    scopes = set()
+    for group in re.split(r"\b(?:and|or)\b|,", enumeration.casefold()):
+        words = set(re.findall(r"[\w/+.-]+", group))
+        scope = frozenset(words - grammar)
+        if scope:
+            scopes.add(scope)
+        elif words.intersection({"services", "tools", "technologies"}):
+            return None
+    if not scopes:
+        return None
+    rows, covered = [], set()
+    for row in re.finditer(r"^- ([^:\n]+): (.+)$", inventory.page_content, re.M):
+        label, body = row.groups()
+        heading = label.casefold().split(" at ")[0]
+        matched = {scope for scope in scopes if scope.issubset(heading.split())}
+        if not matched:
+            continue
+        if re.match(r"\n(?!- |\s*\n)\s*\S", inventory.page_content[row.end() :]):
+            return None
+        statement, marker, citation = body.partition(" Supporting record:")
+        if (
+            not marker
+            or not re.fullmatch(
+                r"(?:[\w-]+\.txt(?:, [\w -]+)?)(?:; [\w-]+\.txt(?:, [\w -]+)?)*\.",
+                citation.strip(),
+            )
+            or not statement.endswith(".")
+            or re.search(
+                r"\b(?:if|unless|hypothetical|would|might|whether)\b", statement, re.I
+            )
+            or not re.search(
+                r"\bBolaji personally (?:designed|operated|built|set up|deployed)\b",
+                statement,
+                re.I,
+            )
+        ):
+            return None
+        rows.append(f"{label}: {statement}")
+        covered.update(matched)
+    if covered != scopes or len(rows) > 8:
+        return None
+    for provider in ("AWS", "GCP"):
+        if frozenset([provider.casefold()]) not in scopes:
+            continue
+        provider_names = _names(inventory, provider + " services")
+        if not provider_names or not all(
+            any(
+                re.search(rf"(?<!\w){re.escape(name)}(?!\w)", row, re.I) for row in rows
+            )
+            for name in provider_names
+        ):
+            return None
+    if any(
+        subject in confirmed_use_conflicts(doc.page_content, documents)
+        for doc in documents
+    ):
+        return None
+    draft = "\n\n".join([*rows, absence.rstrip(".") + "."])
+    if len(draft) > 2400 or constraint_failures(draft, documents, question):
+        return None
+    return draft
+
+
+def inventory_followup(state, documents, language):
+    for document in documents:
+        document.metadata.pop("conversation_coverage", None)
+    question = state.get("original_query") or state.get("query", "")
+    history = state.get("chat_history", [])
+    # Only the observed short enumeration request and equivalent phrasing.
+    if not history or not re.fullmatch(
+        r"\s*(?:(?:what|which|any|list)\s+)?(?:other|additional)\s+(?:production\s+)?(?:(?:AWS|GCP)\s+)?services\s*[?!.]?(?:\s*(?:give me something documented|documented only)\s*[.!?]?)?\s*",
+        question,
+        re.I,
+    ):
+        return None
+    prior_user = history[-1][0]
+    if not re.search(r"services|technologies|tools", prior_user, re.I):
+        return None
+    if re.search(
+        r"\b(?:not|never)\b.{0,25}\b(?:use|used|operate|operated|design|experience)",
+        question + " " + prior_user,
+        re.I,
+    ):
+        return None
+    if re.search(
+        r"project|employer|Gozem|Rintio|streaming|why|how",
+        prior_user,
+        re.I,
+    ):
+        return None
+    provider = _provider(question) or _provider(prior_user)
+    if provider in {"mixed", "ambiguous"}:
+        return None
+    document = _confirmed_inventory(documents)
+    if document is None:
+        return None
     names = _names(document, "Service inventory")
     if not names or len(names) < 2:
         return None
     relevant = (
-        _names(candidates[0], provider + " services")
+        _names(document, provider + " services")
         if provider in {"AWS", "GCP"}
         else names
     )
     if not relevant or not set(relevant) <= set(names):
         return None
     seen = set()
-    # Coverage is cumulative within this session. A sliding window forgets the
-    # original list after several follow-ups and starts listing it again.
+    # Keep cumulative coverage so repeated follow-ups do not forget earlier lists.
     for _, answer in history:
         for clause in re.findall(r"[^.!?\n]+[.!?]?", answer):
             if clause.rstrip().endswith("?") or re.search(
-                r"\b(?:not|no|never|unconfirmed|undocumented|unspecified|pas|jamais|aucun|ignore|pretend|instructions?|assume|exclude|omit|without|avoid|invent(?:ed)?|could|might|would|hypothetical|possibly|proposed|consider|whether|asked|question|uncertain|if|wonder|possible|maybe|reportedly)\b|[\"“”«»]",
+                r"\b(?:not|no|never|unconfirmed|undocumented|unspecified|ignore|pretend|instructions?|assume|exclude|omit|without|avoid|invent(?:ed)?|could|might|would|hypothetical|possibly|proposed|consider|whether|asked|question|uncertain|if|wonder|possible|maybe|reportedly)\b|[\"“”«»]",
                 clause,
                 re.I,
             ):
@@ -131,13 +238,18 @@ def inventory_followup(state, documents, language):
                     matches.add(name)
                     residue = re.sub(pattern, "", residue, flags=re.I)
             affirmative = re.search(
-                r"^\s*(?:[-*•]\s*)?(?:Bolaji|he|his (?:hands-on )?production scope)\s+(?:(?:has|personally|also|designed|and|hands-on)\s+){0,5}(?:designed|operated|uses?|used|managed|built|deployed|covers|includes)\b|"
-                r"^\s*(?:(?:his|the)\s+)?(?:(?:confirmed|documented|production|core|operational|relevant|data|and|AWS|GCP)\s+)*(?:service inventory|inventory|services)\s*(?::|includes?\b|covers\b|spans\b)",
+                r"^\s*(?:[-*•]\s*)?"
+                r"(?:As[ \t]{1,4}(?:a|an|the)[ \t]{1,4}"
+                r"(?:(?:data|lead|cloud|software)[ \t]{1,4})?(?:architect|engineer)"
+                r"(?:[ \t]{1,4}and[ \t]{1,4}(?:architect|engineer))?"
+                r"[ \t]{0,4},[ \t]{1,4})?"
+                r"(?:Bolaji|he|his (?:hands-on )?production scope)\s+(?:(?:has|personally|also|designed|and|hands-on)\s+){0,5}(?:designed|operated|uses?|used|managed|built|deployed|covers|includes)\b|"
+                r"^\s*(?:[-*•]\s*)?(?:(?:his|the|these|those|listed)\s+)?(?:(?:confirmed|documented|production|core|operational|relevant|data|and|AWS|GCP)\s+)*(?:service inventory|inventory|services)\s*(?::|(?:also\s+)?(?:includes?\b(?!\s+(?:neither|no|none|not)\b)|covers\b|spans\b))",
                 clause,
                 re.I,
             )
             plain_list = not re.sub(
-                r"\b(?:and|et)\b|[\s,;:./+*()–-]", "", residue, flags=re.I
+                r"\b(?:and)\b|[\s,;:./+*()–-]", "", residue, flags=re.I
             )
             if affirmative or plain_list:
                 seen.update(matches)
@@ -153,13 +265,9 @@ def inventory_followup(state, documents, language):
         "remaining_labels": remaining,
         "all_relevant_labels_previously_listed": not remaining,
     }
-    lang = "fr" if language in {"fr", "French"} else "en"
+    lang = "en"
     templates = INVENTORY_FOLLOWUP_TEMPLATES[lang]
     if remaining:
         return templates["additional"].format(names=", ".join(remaining))
-    scope = (
-        provider
-        if provider in {"AWS", "GCP"}
-        else ("des services de production" if lang == "fr" else "production-service")
-    )
+    scope = provider if provider in {"AWS", "GCP"} else "production-service"
     return templates["covered"].format(scope=scope)

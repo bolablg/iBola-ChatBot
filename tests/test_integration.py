@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.graph.prompts import OUT_OF_SCOPE_ANSWERS
 from app.graph.state import (
     BatchGradeResult,
     CriticReport,
@@ -107,8 +108,7 @@ def test_compiled_graph_exhausts_empty_retrieval_without_releasing_draft(
 
 
 def test_compiled_graph_redirect_never_retrieves(scripted_sdk, workflow_record):
-    answer = "This assistant answers questions about professional experience."
-    scripted_sdk(
+    script = scripted_sdk(
         [
             (
                 GuardrailScoring,
@@ -116,13 +116,13 @@ def test_compiled_graph_redirect_never_retrieves(scripted_sdk, workflow_record):
                     score=10, category="out_of_scope", reasoning="Off topic"
                 ),
             ),
-            (str, answer),
         ]
     )
     path, result = run_graph("What is the weather forecast?")
     assert path == ["guardrail", "out_of_scope"]
     workflow_record.search.search.assert_not_called()
-    assert result["answer"] == answer
+    assert result["answer"] == OUT_OF_SCOPE_ANSWERS["first"]
+    assert len(script.calls) == 1
     assert result["agent_type"] == "redirect"
     assert result["redirect_count"] == 1
     assert not result.get("grounding_checked", False)

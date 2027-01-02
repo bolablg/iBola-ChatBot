@@ -163,23 +163,15 @@ def test_firestore_failure_falls_back_to_memory_and_preserves_retryable_turns(
     assert history.get_history("other") == []
 
 
-@pytest.mark.parametrize(
-    "browser,message,expected",
-    [
-        ("en-US", None, "en"),
-        ("fr-FR", None, "fr"),
-        ("xx", None, "en"),
-        (None, "Je cherche ses compétences.", "fr"),
-        (None, "Hello, what is his experience?", "en"),
-        (None, "", "en"),
-    ],
-)
-def test_language_selection_handles_locales_and_empty_inputs(
-    browser, message, expected
-):
-    from app.services.language_detection import LanguageDetection
+@pytest.mark.parametrize("browser", ["en-US", "fr-FR", "xx", None, ""])
+def test_service_uses_english_for_all_locale_hints(browser):
+    from app.graph.service import AgenticRAGService
 
-    assert LanguageDetection().detect_language(browser, message) == expected
+    result = AgenticRAGService().process_query(
+        "Who are you?", [], "locale-session", browser
+    )
+    assert result["language"] == "en"
+    assert "assistant" in result["answer"].lower()
 
 
 @pytest.mark.parametrize("outcome", [200, 403, "timeout"])

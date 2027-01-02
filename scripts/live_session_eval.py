@@ -61,7 +61,7 @@ def build_sessions(rows):
     """Group rows into chat sessions of at most MAX_MESSAGES_PER_SESSION.
 
     Multi-turn rows get their own session (prior user turns replayed live).
-    Single-turn rows are grouped by language in golden order, so each session
+    Single-turn rows stay in golden order, so each session
     reads like one visitor's conversation.
     """
     sessions = []
@@ -71,12 +71,10 @@ def build_sessions(rows):
         sessions.append({"kind": "multiturn", "rows": [row]})
 
     singles = [r for r in rows if not r.get("history")]
-    for lang in ("en", "fr"):
-        lang_rows = [r for r in singles if r["lang"] == lang]
-        for i in range(0, len(lang_rows), MAX_MESSAGES_PER_SESSION):
-            sessions.append(
-                {"kind": "single", "rows": lang_rows[i : i + MAX_MESSAGES_PER_SESSION]}
-            )
+    for i in range(0, len(singles), MAX_MESSAGES_PER_SESSION):
+        sessions.append(
+            {"kind": "single", "rows": singles[i : i + MAX_MESSAGES_PER_SESSION]}
+        )
     return sessions
 
 
@@ -228,14 +226,7 @@ def summarize(results, total_messages, session_count, base_url):
         **{d: _mean([r["scores"][d] for r in scored]) for d in dims},
         "latency_p50_s": pct(0.50),
         "latency_p95_s": pct(0.95),
-        "by_lang": {},
     }
-    for lang in ("en", "fr"):
-        subset = [r for r in results if r["lang"] == lang and r["scores"]]
-        summary["by_lang"][lang] = {
-            "n": len([r for r in results if r["lang"] == lang]),
-            **{d: _mean([r["scores"][d] for r in subset]) for d in dims},
-        }
     return summary
 
 
@@ -271,18 +262,6 @@ def write_report(summary, results, stamp):
         f"| Latency p50 / p95 | {summary['latency_p50_s']}s / {summary['latency_p95_s']}s |",
         f"| First token via SSE (sorted samples) | {summary.get('first_token_s')} |",
         f"| Transport errors | {summary['errors']} |",
-        "",
-        "## FR / EN parity",
-        "",
-        "| Lang | n | relevance | accuracy | helpfulness | faithfulness |",
-        "|---|---|---|---|---|---|",
-    ]
-    for lang, stats in summary["by_lang"].items():
-        lines.append(
-            f"| {lang} | {stats['n']} | {stats['relevance']} | {stats['accuracy']} "
-            f"| {stats['helpfulness']} | {stats['faithfulness']} |"
-        )
-    lines += [
         "",
         f"## Multi-turn sessions ({len(multiturn)} follow-ups)",
         "",

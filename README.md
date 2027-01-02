@@ -10,7 +10,7 @@
 [![Docker](https://img.shields.io/badge/Docker-container-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 ![License](https://img.shields.io/badge/license-proprietary-grey?style=for-the-badge)
 
-An agentic, multi-node Retrieval-Augmented Generation chatbot powering [chat.bolablg.com](https://chat.bolablg.com). It answers questions about Bolaji BALOGOUN's professional profile from a curated knowledge base, in English and French, with grounding verification on every knowledge answer. Built with LangGraph, Google Gemini through the native SDK, hybrid search (BM25 + vector MMR + RRF), and a golden-QA eval gate: a smoke subset gates every pull request and the full golden set runs nightly.
+An agentic, multi-node Retrieval-Augmented Generation chatbot powering [chat.bolablg.com](https://chat.bolablg.com). It answers questions about Bolaji BALOGOUN's professional profile from a curated knowledge base, in English, with grounding verification on every knowledge answer. Built with LangGraph, Google Gemini through the native SDK, hybrid search (BM25 + vector MMR + RRF), and a golden-QA eval gate: a smoke subset gates every pull request, and the full golden set runs monthly when production was deployed in the preceding 30 days.
 
 ---
 
@@ -20,7 +20,7 @@ An agentic, multi-node Retrieval-Augmented Generation chatbot powering [chat.bol
 - **Bounded latency.** External calls have hard timeouts (per-attempt LLM 15s, end-to-end JSON/SSE request 45s). Models and indexes load at startup or first request, never mid-pipeline.
 - **Hybrid retrieval with fallbacks.** Vector MMR, BM25, and keyword overlap fuse via Reciprocal Rank Fusion. The pipeline never returns empty without trying every path.
 - **Grounding, not just generation.** A claim-level verifier runs after generation and fails closed on unsupported profile claims, so the bot does not invent facts about a real person.
-- **Everything gated by eval.** Retrieval and generation changes must show their delta against a per-tag golden baseline before merge. A smoke subset gates every PR, the full set runs nightly, and canonical facts are held at 100 percent.
+- **Everything gated by eval.** Retrieval and generation changes must show their delta against a per-tag golden baseline before merge. A smoke subset gates every PR, the full set runs monthly after a production deployment in the preceding 30 days, and canonical facts are held at 100 percent.
 
 ---
 
@@ -49,7 +49,7 @@ Full pipeline detail: [docs/AGENTIC_RAG_PIPELINE.md](docs/AGENTIC_RAG_PIPELINE.m
 | Hybrid search | BM25 (rank-bm25) + ChromaDB vector MMR + Reciprocal Rank Fusion, with temporal boost and multi-part fan-out |
 | Optional multilingual reranking | `BAAI/bge-reranker-v2-m3` cross-encoder, env-gated via `ENABLE_CROSS_ENCODER_RERANKER` (multilingual by design, off by default to avoid startup latency) |
 | Grounding verification | Claim-level verifier after generation, fails closed on unsupported profile claims |
-| Bilingual answers | English and French parity, automatic reply-language detection, answer-language validation |
+| Answer language | English across knowledge answers, contact actions, and the chat interface |
 | Security guardrails | Intent-first classification, prompt-exfiltration defense, PII masking, input validation, rate limiting |
 | SSE streaming | Real-time token delivery on `/ask-agentic` |
 | Observability | Langfuse v4 tracing, typed feedback scores, Google Cloud Logging, monthly assessment job |
@@ -75,7 +75,7 @@ Full pipeline detail: [docs/AGENTIC_RAG_PIPELINE.md](docs/AGENTIC_RAG_PIPELINE.m
 | Component | Technology | Details |
 |-----------|-----------|---------|
 | Vector store | ChromaDB | SQLite backend, MMR search (fetch_k 24, top_k 8) |
-| Keyword search | rank-bm25 | BM25Okapi with EN + FR stopwords |
+| Keyword search | rank-bm25 | BM25Okapi with English stopwords |
 | Score fusion | Reciprocal Rank Fusion | `rrf_rank_constant=60` |
 | Reranker | sentence-transformers | `BAAI/bge-reranker-v2-m3` (multilingual, opt-in via `ENABLE_CROSS_ENCODER_RERANKER`) |
 | Generation budget | Top graded chunks | `generation_context_docs=5`, near-duplicate filtered |
@@ -154,7 +154,7 @@ Full pipeline detail: [docs/AGENTIC_RAG_PIPELINE.md](docs/AGENTIC_RAG_PIPELINE.m
 │   └── sync.py                 # Google Drive sync
 ├── data/                       # Knowledge base (00-17 profile docs, website canon, role timeline, public_facts.yaml)
 ├── eval/
-│   ├── golden.jsonl            # Golden QA set across EN + FR, temporal, metric, security tags
+│   ├── golden.jsonl            # Golden QA set (English, temporal, metric, security tags)
 │   ├── accepted_baseline*.json # Per-tag accepted baselines
 │   └── langfuse_experiment.py  # PR experiment gate (Langfuse experiment-action contract)
 ├── scripts/                    # lint, format, test, security, ci-local, run_eval, eval_gate, audit_chunks, ...

@@ -10,8 +10,11 @@ from scripts.run_eval import check_facts
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "05_skills_and_tools.txt"
-MAIN = "MAIN PROFESSIONAL CAPABILITIES, IN EDITORIAL ORDER:"
-ADDITIONAL = "ADDITIONAL PROFESSIONAL CAPABILITIES:"
+MAIN = "CORE SKILLS AND CAPABILITIES:"
+ADDITIONAL = "ADDITIONAL SKILLS:"
+SUMMARIES = {
+    "CAPABILITY SUMMARY IN ENGLISH:",
+}
 
 
 @pytest.fixture
@@ -62,14 +65,13 @@ def test_capability_evidence_does_not_mix_in_technology_entries(skills_chunks):
         "What are Bolaji's top skills?",
         "What are Bolaji's key skills?",
         "Summarize his main professional capabilities.",
-        "Quelles sont ses compétences principales ?",
-        "Quelles sont ses compétences ?",
     ],
 )
 def test_real_lexical_retrieval_finds_capability_evidence(lexical_search, question):
     result = lexical_search.search(question, top_k=8)
     assert any(
-        doc.metadata["source"] == SOURCE and doc.metadata["section_header"] == MAIN
+        doc.metadata["source"] == SOURCE
+        and doc.metadata["section_header"] in {MAIN, *SUMMARIES}
         for doc, _score in result
     )
 
@@ -77,7 +79,7 @@ def test_real_lexical_retrieval_finds_capability_evidence(lexical_search, questi
 @pytest.mark.parametrize(
     "question,terms",
     [
-        ("What other professional capabilities does Bolaji have?", ("mentoring",)),
+        ("What other professional capabilities does Bolaji have?", ("leadership",)),
         (
             "Which tools support Bolaji's pipeline orchestration?",
             ("Apache Airflow",),
@@ -106,10 +108,8 @@ def test_technology_ownership_and_transfer_limits_survive_chunking(skills_chunks
     "case_id",
     [
         "skill-001",
-        "skill-001-fr",
         "skill-overview-001",
         "skill-overview-002",
-        "skill-overview-001-fr",
     ],
 )
 def test_revised_oracle_requires_capabilities_not_a_tool_inventory(case_id):
@@ -123,3 +123,44 @@ def test_revised_oracle_requires_capabilities_not_a_tool_inventory(case_id):
         "Python, SQL, BigQuery, Apache Airflow, Dataform and FastAPI.", row
     )[0]
     assert not check_facts("He has many professional skills.", row)[0]
+
+
+def test_broad_skills_draft_uses_all_curated_labels_in_order_only_for_broad_requests():
+    from langchain_core.documents import Document
+
+    from app.services.evidence_policy import capability_summary_draft
+
+    doc = Document(
+        page_content="Bolaji's core professional skills are service design; research and analysis; and training.",
+        metadata={
+            "source": "05_skills_and_tools.txt",
+            "section_header": "CAPABILITY SUMMARY IN ENGLISH:",
+            "required_facet": "professional_capability_summary",
+            "retain_requested_facet": True,
+        },
+    )
+    broad = "List his key skills."
+    assert capability_summary_draft([doc], broad).splitlines()[1:] == [
+        "- service design",
+        "- research and analysis",
+        "- training",
+    ]
+    assert (
+        capability_summary_draft([doc], "Which of his skills relate to logistics?")
+        is None
+    )
+    assert (
+        capability_summary_draft(
+            [
+                doc.model_copy(
+                    update={"metadata": {**doc.metadata, "source": "different.txt"}}
+                )
+            ],
+            broad,
+        )
+        is None
+    )
+    other = doc.model_copy(
+        update={"page_content": doc.page_content.replace("training", "mentoring")}
+    )
+    assert capability_summary_draft([doc, other], broad) is None

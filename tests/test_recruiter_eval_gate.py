@@ -78,17 +78,6 @@ def test_unknown_wording_must_be_tied_to_each_requested_detail():
     )[0]
 
 
-def test_localized_head_title_requires_its_disambiguating_period():
-    from scripts.run_eval import load_golden
-
-    row = next(r for r in load_golden() if r["id"] == "d1-2023-fr")
-    assert check_facts(
-        "En 2023 il etait Responsable des donnees d'octobre 2022 a mars 2025.", row
-    )[0]
-    assert not check_facts("Il etait Responsable des donnees de 2025 a 2026.", row)[0]
-    assert not check_facts("Il etait Data Director d'octobre 2022 a mars 2025.", row)[0]
-
-
 def test_current_head_question_accepts_complete_correct_dates_without_extra_title():
     from scripts.run_eval import load_golden
 

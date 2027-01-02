@@ -25,6 +25,11 @@ from langchain_chroma import Chroma
 from langchain_core.documents import Document
 
 import config
+from app.services.archive_observer import (
+    assert_archive_healthy,
+    observed_search,
+    recorded_retrieval,
+)
 from utils.embedder import (
     CONTRACT_FILENAME,
     embedding_fingerprint,
@@ -48,7 +53,7 @@ except ImportError:
 # BM25 keyword index
 # ---------------------------------------------------------------------------
 
-# Stopwords — English + French basics
+# English stopwords
 _STOPWORDS = frozenset(
     {
         "the",
@@ -97,25 +102,6 @@ _STOPWORDS = frozenset(
         "no",
         "nor",
         "so",
-        "le",
-        "la",
-        "les",
-        "un",
-        "une",
-        "des",
-        "de",
-        "du",
-        "et",
-        "est",
-        "en",
-        "dans",
-        "pour",
-        "sur",
-        "avec",
-        "par",
-        "que",
-        "qui",
-        "ce",
         "this",
         "that",
         "it",
@@ -153,6 +139,7 @@ class BM25Index:
         self.is_built = True
         logger.info("BM25 index built with %d documents", len(documents))
 
+    @observed_search
     def search(self, query: str, top_k: int = 10) -> List[Tuple[Document, float]]:
         if not self.is_built or self.bm25 is None:
             return []
@@ -244,10 +231,7 @@ except (ImportError, ValueError):
 class CrossEncoderReranker:
     """Post-retrieval reranker using a cross-encoder model.
 
-    Defaults to a multilingual cross-encoder (bge-reranker-v2-m3) because the
-    bot serves French users; an English-only MS MARCO model silently degrades
-    half the traffic. Still env-gated behind ENABLE_CROSS_ENCODER_RERANKER
-    because model load adds startup latency.
+    Enable through ENABLE_CROSS_ENCODER_RERANKER when the startup cost is acceptable.
     """
 
     def __init__(self, model_name: str = "BAAI/bge-reranker-v2-m3"):
@@ -276,6 +260,7 @@ class CrossEncoderReranker:
         except Exception as exc:
             logger.warning("Reranker init failed: %s", exc)
 
+    @observed_search
     def rerank(
         self,
         query: str,
@@ -380,6 +365,7 @@ class HybridSearchService:
         except Exception as exc:
             logger.warning("BM25 build error: %s", exc)
 
+    @observed_search
     def _keyword_fallback(
         self, query: str, top_k: int = 8
     ) -> List[Tuple[Document, float]]:
@@ -401,6 +387,7 @@ class HybridSearchService:
 
     # ------------------------------------------------------------------
 
+    @observed_search
     def search(
         self,
         query: str,
@@ -463,10 +450,13 @@ class HybridSearchService:
             vector_docs: List[Document] = []
             if self.vectorstore and query.strip():
                 try:
-                    vector_docs = self.vectorstore.max_marginal_relevance_search(
+                    vector_docs = recorded_retrieval(
+                        "vector_mmr",
+                        lambda: self.vectorstore.max_marginal_relevance_search(
+                            query, k=top_k, fetch_k=max(top_k, settings.vector_fetch_k)
+                        ),
                         query,
-                        k=top_k,
-                        fetch_k=max(top_k, settings.vector_fetch_k),
+                        {"k": top_k, "fetch_k": max(top_k, settings.vector_fetch_k)},
                     )
                     ranked_lists.append(
                         [(doc, 1.0 / (i + 1)) for i, doc in enumerate(vector_docs)]
@@ -525,9 +515,17 @@ class HybridSearchService:
 
         except Exception as exc:
             logger.error("Hybrid search error: %s", exc)
+            assert_archive_healthy()
             try:
                 if self.vectorstore:
-                    return self.vectorstore.similarity_search(query, k=min(top_k, 3))
+                    return recorded_retrieval(
+                        "vector_similarity_fallback",
+                        lambda: self.vectorstore.similarity_search(
+                            query, k=min(top_k, 3)
+                        ),
+                        query,
+                        {"k": min(top_k, 3)},
+                    )
             except Exception:
                 pass
             return [

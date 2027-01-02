@@ -17,7 +17,11 @@ from app.graph.state import (
     GeneratedAnswer,
     GuardrailScoring,
 )
-from tests.review_fixtures import critic_report, structured_sdk_response
+from tests.review_fixtures import (
+    critic_report,
+    in_requested_critic_format,
+    structured_sdk_response,
+)
 
 CAPTURE = json.loads(
     (Path(__file__).parent / "fixtures/answer_delivery_failures.json").read_text()
@@ -31,7 +35,10 @@ def fake_llm(responses, configured=750):
     llm._max_output_tokens = configured
     llm._thinking_budget = None
     llm._thinking_level = "low"
-    generate = Mock(side_effect=responses)
+    pending = iter(responses)
+    generate = Mock(
+        side_effect=lambda **kw: in_requested_critic_format(next(pending), kw)
+    )
     llm._client = SimpleNamespace(models=SimpleNamespace(generate_content=generate))
     return llm, generate
 
@@ -91,7 +98,7 @@ def test_schema_headroom_preserves_routing_and_configured_limits(
 ):
     llm, generate = fake_llm([structured_sdk_response(parsed)], configured)
     ideal = nodes._StructuredOutput(llm, schema).invoke(["Fixture"])
-    if schema is CriticReport:
+    if issubclass(schema, CriticReport):
         assert ideal == parsed  # strict JSON validation creates a new instance
     else:
         assert ideal is parsed
@@ -110,7 +117,7 @@ def state():
         "user_language": "en",
         "context_documents": [
             Document(
-                page_content="Bolaji speaks French and English.",
+                page_content="Bolaji speaks English.",
                 metadata={"source": "synthetic-scope.txt"},
             )
         ],
@@ -142,7 +149,7 @@ def test_repair_truncation_never_adds_a_fourth_sdk_call(monkeypatch):
 def test_larger_repair_still_requires_independent_final_acceptance(
     monkeypatch, grounded, on_topic
 ):
-    repaired = "Bolaji speaks French and English."
+    repaired = "Bolaji speaks English."
     llm, generate = fake_llm(
         [
             structured_sdk_response(critic_report(is_grounded=False).model_dump()),
@@ -166,3 +173,24 @@ def test_larger_repair_still_requires_independent_final_acceptance(
     assert result["answer"] == (
         repaired if grounded and on_topic else INSUFFICIENT_EVIDENCE_ANSWERS["en"]
     )
+
+
+@pytest.mark.parametrize("recover", [True, False])
+def test_duplicate_critic_requirements_use_existing_bounded_schema_recovery(recover):
+    valid = critic_report().model_dump()
+    duplicate = dict(valid, question_coverage=valid["question_coverage"] * 2)
+    llm, generate = fake_llm(
+        [
+            structured_sdk_response(duplicate),
+            structured_sdk_response(valid if recover else duplicate),
+        ]
+    )
+    if recover:
+        assert (
+            nodes._StructuredOutput(llm, CriticReport).invoke(["Fixture"])
+            == critic_report()
+        )
+    else:
+        with pytest.raises(ValueError, match="Invalid structured response"):
+            nodes._StructuredOutput(llm, CriticReport).invoke(["Fixture"])
+    assert generate.call_count == 2

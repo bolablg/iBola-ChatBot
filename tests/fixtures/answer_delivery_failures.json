@@ -73,33 +73,6 @@
       },
       "elapsed_s": 2.3353,
       "question": "This is a recruiter simulation for a Senior Data Engineer role at a fictional marketplace using GCP. What is the strongest evidence that Bolaji can personally build and operate production data pipelines rather than only manage a team?"
-    },
-    {
-      "case_id": "clar-002-fr",
-      "sequence": 3,
-      "model": "gemini-3.5-flash-lite",
-      "max_output_tokens": 750,
-      "thinking_config": {
-        "thinking_level": "LOW"
-      },
-      "response_text": "{\n  \"answer\": \"Chez Gozem, le chiffre d'environ 12 % mesure la part des commandes livrées associées aux recommandations au cours du premier mois suivant leur déploiement. Bolaji a préc",
-      "finish_reasons": [
-        "FinishReason.MAX_TOKENS"
-      ],
-      "usage": {
-        "candidates_token_count": 46,
-        "prompt_token_count": 2579,
-        "prompt_tokens_details": [
-          {
-            "modality": "TEXT",
-            "token_count": 2579
-          }
-        ],
-        "thoughts_token_count": 688,
-        "total_token_count": 3313
-      },
-      "elapsed_s": 2.3427,
-      "question": "Que mesure le chiffre de 12 % rapporte pour la fonctionnalite de recommandation de Gozem ?"
     }
   ],
   "cases": [
@@ -140,14 +113,14 @@
         {
           "source": "10_apps_and_projects.txt",
           "chunk_id": "10_apps_and_projects.txt::3",
-          "section": "CONVERTISSEUR SALAIRE BENIN (Salary Converter Benin)",
+          "section": "Salary Converter Benin",
           "retrieval_rank": 7,
           "retrieval_score": 0.015873,
           "parent_context": "BOLAJI BALOGOUN - APPS & SIDE PROJECTS",
           "scope_context": "",
           "evidence_type": "curated",
           "metric_scope": {},
-          "content_preview": "Source: 10_apps_and_projects.txt | Title: BOLAJI BALOGOUN - APPS & SIDE PROJECTS | Section: CONVERTISSEUR SALAIRE BENIN (Salary Converter Benin) | Parent context: BOLAJI BALOGOUN - APPS & SIDE PROJECTS\n\nWhat: a web application to calculate net or gross salary in Benin according to the 2025 finance law. Provides a detailed breakdown of employee and employer contributions, taxes, and net take-home pay.\nStack: Python, Flask, HTML, CSS.\nLive: available for public use."
+          "content_preview": "Source: 10_apps_and_projects.txt | Title: BOLAJI BALOGOUN - APPS & SIDE PROJECTS | Section: Salary Converter Benin | Parent context: BOLAJI BALOGOUN - APPS & SIDE PROJECTS\n\nWhat: a web application to calculate net or gross salary in Benin according to the 2025 finance law. Provides a detailed breakdown of employee and employer contributions, taxes, and net take-home pay.\nStack: Python, Flask, HTML, CSS.\nLive: available for public use."
         },
         {
           "source": "10_apps_and_projects.txt",
@@ -159,7 +132,7 @@
           "scope_context": "",
           "evidence_type": "curated",
           "metric_scope": {},
-          "content_preview": "Source: 10_apps_and_projects.txt | Title: BOLAJI BALOGOUN - APPS & SIDE PROJECTS | Section: BOLAJI BALOGOUN - APPS & SIDE PROJECTS\n\nPortfolio URL: app.bolablg.com\nBolaji builds side projects to solve real problems and experiment with new technologies.\n\nQuels projets personnels Bolaji a-t-il construits: le chatbot RAG agentique iBola (chat.bolablg.com), uDownloader pour telecharger videos et audios, le convertisseur de salaire Benin, et un outil d'automatisation de rapports Google Sheets."
+          "content_preview": "Source: 10_apps_and_projects.txt | Title: BOLAJI BALOGOUN - APPS & SIDE PROJECTS | Section: BOLAJI BALOGOUN - APPS & SIDE PROJECTS\n\nPortfolio URL: app.bolablg.com\nBolaji builds side projects to solve real problems and experiment with new technologies."
         }
       ],
       "grounding_checked": false,
@@ -234,136 +207,6 @@
       "judge_error": null,
       "chars_in": 2045,
       "chars_out": 74
-    },
-    {
-      "id": "recruiter-adi-05-t6",
-      "category": "canonical",
-      "lang": "fr",
-      "tags": [
-        "recruiter_regression"
-      ],
-      "question": "La mission se déroulerait à distance avec des interlocuteurs francophones et anglophones. Quelles langues professionnelles, disponibilité et modalités de travail sont confirmées, et quels éléments contractuels dois-je vérifier directement avec lui ?",
-      "answer": "Bolaji maitrise le francais et l'anglais au niveau professionnel. Il est disponible pour des missions a distance en mode present ou de consultation, avec une preference pour la tarification par projet a portee fixe plutot que la facturation horaire. Les details contractuels precis doivent etre discutes directement avec lui via hello@bolablg.com. Langues documentées (Langues parlées) : « le francais (langue maternelle) et l'anglais (competence professionnelle complete). »",
-      "agent_type": "professional",
-      "evidence_count": 4,
-      "evidence": [
-        {
-          "source": "00_identity.txt",
-          "chunk_id": "00_identity.txt::1",
-          "section": "SPOKEN LANGUAGES:",
-          "retrieval_rank": 1,
-          "retrieval_score": 17.0,
-          "parent_context": "BOLAJI BALOGOUN - IDENTITY & CONTACT",
-          "scope_context": "",
-          "evidence_type": "curated",
-          "metric_scope": {},
-          "content_preview": "Source: 00_identity.txt | Title: BOLAJI BALOGOUN - IDENTITY & CONTACT | Section: SPOKEN LANGUAGES: | Parent context: BOLAJI BALOGOUN - IDENTITY & CONTACT\n\n- French: Native proficiency.\n- English: Full professional proficiency.\n\nWhat languages does Bolaji speak: French (native) and English (full professional proficiency).\nQuelles langues parle Bolaji: le francais (langue maternelle) et l'anglais (competence professionnelle complete)."
-        },
-        {
-          "source": "00_identity.txt",
-          "chunk_id": "00_identity.txt::5",
-          "section": "CONSULTING AVAILABILITY:",
-          "retrieval_rank": 1,
-          "retrieval_score": 20.0,
-          "parent_context": "BOLAJI BALOGOUN - IDENTITY & CONTACT",
-          "scope_context": "",
-          "evidence_type": "curated",
-          "metric_scope": {},
-          "content_preview": "Source: 00_identity.txt | Title: BOLAJI BALOGOUN - IDENTITY & CONTACT | Section: CONSULTING AVAILABILITY: | Parent context: BOLAJI BALOGOUN - IDENTITY & CONTACT\n\nBolaji is available for selected consulting engagements now that his Gozem tenure has ended.\nEngagement format: project-based pricing with clear deliverables. Bolaji prefers fixed scope over hourly billing.\nWork style: remote-first. He works remotely and can serve clients anywhere in the world, across the US, Canada, France, and Sub-Saharan Africa.\nBest first engagements:\n- Data platform audit and roadmap: a 2-4 week assessment of your current data stack with a concrete modernization plan.\n- AI strategy and adoption: use-case cataloguing, vendor scan, and an adoption framework grounded in his Gozem group AI strategy playbook.\n- Data team coaching and hiring: help structure your data function, design interview processes, and coach your existing team.\nContact hello@bolablg.com or book a meeting at https://calendar.app.google/KYm4B5iL5j3HRxav9 to discuss."
-        },
-        {
-          "source": "16_current_status.txt",
-          "chunk_id": "16_current_status.txt::4",
-          "section": "LANGUAGES & WORK STYLE:",
-          "retrieval_rank": 1,
-          "retrieval_score": 0.032787,
-          "parent_context": "BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026)",
-          "scope_context": "BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026)",
-          "evidence_type": "curated",
-          "metric_scope": {},
-          "content_preview": "Source: 16_current_status.txt | Title: BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026) | Section: LANGUAGES & WORK STYLE: | Parent context: BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026)\n\nEnglish (full professional) and French (native). Remote-first. Open to selected projects, consulting, and speaking across the US, Canada, France, and Sub-Saharan Africa."
-        },
-        {
-          "source": "16_current_status.txt",
-          "chunk_id": "16_current_status.txt::5",
-          "section": "HOW TO REACH HIM:",
-          "retrieval_rank": 4,
-          "retrieval_score": 0.015873,
-          "parent_context": "BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026)",
-          "scope_context": "BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026)",
-          "evidence_type": "curated",
-          "metric_scope": {},
-          "content_preview": "Source: 16_current_status.txt | Title: BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026) | Section: HOW TO REACH HIM: | Parent context: BOLAJI BALOGOUN - CURRENT STATUS & AVAILABILITY (AS OF NOVEMBER 2026)\n\nTo request a resume, use Request resume on https://www.bolablg.com/contact/. Provide your name, email, opportunity area, role title and role details or job link. Organization is optional. Bolaji reviews the opportunity before sharing a resume.\nEmail hello@bolablg.com or book a 45-minute Google Meet at https://calendar.app.google/KYm4B5iL5j3HRxav9. LinkedIn: linkedin.com/in/bolablg."
-        }
-      ],
-      "grounding_checked": true,
-      "provenance": {
-        "code_revision": "44197faecbdd624f",
-        "deployment_revision": null,
-        "corpus_revision": "3fae0c27dfb14d76",
-        "kb_revision": "3fae0c27dfb14d76",
-        "policy_revision": "2e7fe9e1dbb1a245",
-        "index_sync_pending": false,
-        "chunker_version": "3",
-        "model": "gemini-3.5-flash-lite",
-        "thinking_config": {
-          "thinking_level": "low"
-        },
-        "generation_thinking_config": {
-          "thinking_level": "low"
-        },
-        "generation_temperature": null,
-        "verifier_model": "gemini-3.5-flash-lite",
-        "verifier_thinking_level": "low",
-        "verifier_thinking_budget": null,
-        "prompt_versions": {
-          "inventory_followup": "1.1",
-          "guardrail": "2.1",
-          "condense": "1.1",
-          "batch_grade": "2.3",
-          "rewrite": "2.1",
-          "generate_professional": "3.15",
-          "generate_education": "3.6",
-          "generate_learning": "3.6",
-          "verify_grounding": "2.15",
-          "repair_grounding": "1.3",
-          "upper_bound_clarification": "1.0",
-          "skills_completeness_clarification": "1.0",
-          "insufficient_evidence": "1.1",
-          "disputed_evidence": "1.0",
-          "project_identity": "1.0",
-          "evidence_detail": "1.1",
-          "documentation_limit": "1.0",
-          "personal_production_limit": "1.1",
-          "degree_clarification": "1.0",
-          "language_retry": "1.0",
-          "structured_output_recovery": "1.0",
-          "out_of_scope": "2.0",
-          "translate": "1.0"
-        }
-      },
-      "evidence_sources": [
-        "00_identity.txt",
-        "00_identity.txt",
-        "16_current_status.txt",
-        "16_current_status.txt"
-      ],
-      "unsupported_claims": [],
-      "latency_s": 3.418,
-      "fact_pass": true,
-      "fact_failures": [],
-      "scores": {
-        "relevance": 10,
-        "accuracy": 8,
-        "helpfulness": 8,
-        "faithfulness": 4,
-        "rationale": "The answer correctly addresses all parts of the question, but it makes an unsupported and confusing claim about availability \"en mode present\" (in-person), which caps the faithfulness score and reduces helpfulness."
-      },
-      "error": null,
-      "warning": null,
-      "judge_error": null,
-      "chars_in": 2823,
-      "chars_out": 475
     },
     {
       "id": "recruiter-sde-01-t1",

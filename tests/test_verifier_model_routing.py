@@ -14,7 +14,11 @@ from app.services.evidence_policy import (
     preserve_requested_evidence,
 )
 from app.settings import LLMSettings
-from tests.review_fixtures import critic_report, structured_sdk_response
+from tests.review_fixtures import (
+    critic_report,
+    in_requested_critic_format,
+    structured_sdk_response,
+)
 
 
 @pytest.mark.parametrize(
@@ -31,9 +35,9 @@ def test_actual_sdk_routes_verify_repair_and_final_verification(
                 / "tests/fixtures/live_scope_relationships.json"
             ).read_text()
         )
-        if "adi" in c["id"]
+        if c["id"] == "recruiter-sda-05-t2"
     )
-    good = "Bolaji a été la première embauche data en 2019. L'équipe initiale a atteint 4 personnes. L'équipe est passée de 4 à plus de 14 personnes durant Head of Data, octobre 2022 - mars 2025. Elle a soutenu cinq marchés opérationnels africains. Singapour était uniquement le siège de l'entreprise."
+    good = "Bolaji architected and led the Gozem Data Hub; its documented stack includes AWS EC2. The retrieved inventory lists AWS S3 and streaming tools. Personal production operation of EC2, S3, Pub/Sub, Dataflow, Spark, Apache NiFi and Lakeflow is not established by this evidence. Personal Kafka architecture delivery is not documented."
     replies = [
         critic_report(is_grounded=False).model_dump(),
         {"answer": good, "confidence": 0.8},
@@ -45,7 +49,9 @@ def test_actual_sdk_routes_verify_repair_and_final_verification(
 
     def generate_content(**kwargs):
         calls.append(kwargs)
-        return structured_sdk_response(replies.pop(0))
+        return in_requested_critic_format(
+            structured_sdk_response(replies.pop(0)), kwargs
+        )
 
     client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
     monkeypatch.setattr("google.genai.Client", lambda **kwargs: client)
@@ -55,7 +61,7 @@ def test_actual_sdk_routes_verify_repair_and_final_verification(
             "query": case["question"],
             "answer": case["answer"],
             "context_documents": [Document(**d) for d in case["documents"]],
-            "user_language": "fr",
+            "user_language": "en",
         }
     )
     assert len(calls) == 3
@@ -74,7 +80,9 @@ def test_actual_sdk_routes_verify_repair_and_final_verification(
         str(calls[1]["config"].thinking_config.thinking_level).lower().endswith("low")
     )
     assert all(call["config"].temperature is None for call in calls)
-    assert good in calls[2]["contents"]
+    assert any(
+        good in part.text for content in calls[2]["contents"] for part in content.parts
+    )
     assert result["grounding_checked"] is (final_grounded and final_on_topic)
     if result["grounding_checked"]:
         assert result["answer"] == good
@@ -154,10 +162,16 @@ def test_strategy_progress_requires_exact_section_and_does_not_cleanse_completio
             page_content=text, metadata={**doc.metadata, "source": "different.txt"}
         ),
     ]:
-        assert preserve_requested_evidence(draft, [bad], q, "English") == (draft, [])
+        assert preserve_requested_evidence(draft, [bad], q, "English") == (
+            "He used a scoring framework. The retrieved evidence does not establish measured return.",
+            [],
+        )
     assert preserve_requested_evidence(
         draft, [doc], "What languages does he speak?", "English"
-    ) == (draft, [])
+    ) == (
+        "He used a scoring framework. The retrieved evidence does not establish measured return.",
+        [],
+    )
     wrong = "He completed six AI use cases."
     result, _ = preserve_requested_evidence(wrong, [doc], q, "English")
     assert "implementation_status" in constraint_failures(result, [doc], q)

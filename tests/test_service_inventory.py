@@ -20,9 +20,8 @@ from app.services.evidence_policy import (
     retained_facet_indices,
     supplement_facets,
 )
-from app.services.service_inventory import inventory_followup
+from app.services.service_inventory import inventory_followup, scoped_inventory_draft
 from pipeline.chunker import IntelligentChunker
-from scripts.run_eval import check_facts
 from tests.review_fixtures import critic_report, reviewed_answer
 
 QUESTION = "Which production services did he personally design and operate?"
@@ -121,36 +120,6 @@ def test_other_services_resolves_user_scope_without_assistant_fact_evidence(docs
     )
     assert "Pub/Sub" not in answer and "Dataflow" not in answer
     assert preserve_requested_evidence(answer, docs, scope, "en") == (answer, [])
-
-
-@pytest.mark.parametrize(
-    "language,question",
-    [("English", "What other services?"), ("French", "Quels autres services ?")],
-)
-def test_recursive_other_services_does_not_repeat_its_own_list(
-    docs, language, question
-):
-    from app.graph.prompts import INVENTORY_FOLLOWUP_TEMPLATES
-
-    history = [(QUESTION, "Pub/Sub and Dataflow.")]
-    state = {"original_query": question, "chat_history": history}
-    first = inventory_followup(state, docs, language)
-    assert first and "BigQuery" in first
-    history.append((question, first))
-    lang = "fr" if language == "French" else "en"
-    for _ in range(6):
-        answer = inventory_followup(state, docs, language)
-        assert answer == INVENTORY_FOLLOWUP_TEMPLATES[lang]["covered"].format(
-            scope="des services de production" if lang == "fr" else "production-service"
-        )
-        history.append((question, answer))
-    proof = next(
-        d.metadata["conversation_coverage"]
-        for d in docs
-        if "conversation_coverage" in d.metadata
-    )
-    assert proof["remaining_labels"] == []
-    assert proof["inspected_prior_turns"] == len(history) - 1
 
 
 def test_full_prior_list_is_bounded_to_retrieved_inventory(docs):
@@ -293,23 +262,6 @@ def test_mandates_does_not_request_team_dates():
     )
 
 
-@pytest.mark.parametrize(
-    "phrase,expected",
-    [
-        ("supérieure à 25 millions XOF", True),
-        ("supérieur à 25 millions XOF", True),
-        ("n'est pas supérieure à 25 millions XOF", False),
-        ("n’est pas supérieure à 25 millions XOF", False),
-        ("supérieure à ou égale à 25 millions XOF", False),
-        ("inférieure à 25 millions XOF", False),
-        ("supérieure à 24 millions XOF", False),
-    ],
-)
-def test_french_strict_comparator_preserves_gender_bound_and_value(phrase, expected):
-    row = {"must_contain": ["superieur a", "25 millions", "XOF"]}
-    assert check_facts("La valeur est " + phrase + ".", row)[0] is expected
-
-
 @pytest.mark.parametrize("accepted", [True, False])
 def test_inventory_formatter_still_requires_final_grounding(docs, accepted):
     from app.graph.nodes import generate_node
@@ -326,7 +278,6 @@ def test_inventory_formatter_still_requires_final_grounding(docs, accepted):
     with (
         patch("app.graph.nodes._get_hybrid_search", return_value=Mock(documents=docs)),
         patch("app.graph.nodes._get_llm") as generation,
-        patch("app.graph.nodes._validate_answer_language", return_value=True),
     ):
         generated = generate_node(state)
     generation.assert_not_called()
@@ -542,12 +493,13 @@ def test_conversational_coverage_cannot_rescue_an_unsupported_profile_claim(docs
     )
     assert "conversation_coverage" in submitted
     assert "Bolaji operated Kafka in production." in submitted
-    assert verifier.call_count == 3
-    rechecked = verifier.call_args_list[2].args[0][-1].content
+    assert verifier.call_count == 2
+    assert "confirmed_non_use_contradicted:Kafka" in result["unsupported_claims"]
+    rechecked = verifier.call_args_list[1].args[0][-1].content
     assert reviewed_answer(rechecked) == state["answer"]
     assert "conversation_coverage" in rechecked
     assert PROFILE_EVIDENCE_INSTRUCTION in verifier.call_args_list[0].args[0][0].content
-    assert PROFILE_EVIDENCE_INSTRUCTION in verifier.call_args_list[2].args[0][0].content
+    assert PROFILE_EVIDENCE_INSTRUCTION in verifier.call_args_list[1].args[0][0].content
 
 
 def test_annotated_inventory_cannot_fall_outside_returned_evidence_cap(docs):
@@ -598,4 +550,155 @@ def test_real_api_operational_data_services_header_is_also_covered(docs):
             "en",
         )
         == "The confirmed production-service inventory is already covered above."
+    )
+
+
+def test_mixed_inventory_draft_follows_retrieved_categories_and_exact_negative():
+    question = "Which production messaging tools and storage services has he personally operated? Has he used Example Bus?"
+    storage = "Bolaji personally operated Pine Store. Its employer is not specified."
+    messaging = "Bolaji personally designed Cedar Queue for a recorded project."
+    rows = (
+        "Service inventory: Pine Store and Cedar Queue.\n"
+        f"- Storage: {storage} Supporting record: inventory.txt.\n"
+        f"- Messaging at a client: {messaging} Supporting record: scope.txt."
+    )
+    inventory = Document(
+        page_content=rows,
+        metadata={
+            "source": "21_production_service_inventory.txt",
+            "section_header": "PRODUCTION SERVICE INVENTORY",
+            "evidence_type": "candidate_confirmed",
+        },
+    )
+    absence = Document(
+        page_content="Bolaji has no Example Bus experience at all.",
+        metadata={"source": "20_owner_confirmed_production_scope.txt"},
+    )
+    docs = [inventory, absence]
+    assert scoped_inventory_draft(question, docs) == "\n\n".join(
+        (
+            "Storage: " + storage,
+            "Messaging at a client: " + messaging,
+            absence.page_content,
+        )
+    )
+    assert scoped_inventory_draft(
+        question.replace("messaging tools and ", ""), docs
+    ) == ("Storage: " + storage + "\n\n" + absence.page_content)
+    for changed in (
+        question.replace("messaging tools and", "tools and"),
+        question.replace("storage", "other storage"),
+        question.replace("storage", "storage excluding cloud"),
+        question.replace("storage", "monitoring"),
+        question.replace("Example Bus", "Different Tool"),
+        question.replace("used Example Bus", "used Example Bus and why"),
+    ):
+        assert scoped_inventory_draft(changed, docs) is None
+    assert scoped_inventory_draft(question, [inventory]) is None
+    assert scoped_inventory_draft(question, [absence]) is None
+    assert (
+        scoped_inventory_draft(
+            question, docs + [Document(page_content="Bolaji used Example Bus.")]
+        )
+        is None
+    )
+    inventory.page_content = rows.replace(
+        storage, "If hired, Bolaji personally operated Pine Store."
+    )
+    assert scoped_inventory_draft(question, docs) is None
+    inventory.page_content = rows.replace(
+        "scope.txt.", "scope.txt. Work was limited to a pilot."
+    )
+    assert scoped_inventory_draft(question, docs) is None
+    inventory.page_content = rows + "\nOnly during the evaluation period."
+    assert scoped_inventory_draft(question, docs) is None
+    inventory.page_content = rows
+    absence.page_content = "Bolaji has no Example Bus experience at all?"
+    assert scoped_inventory_draft(question, docs) is None
+
+
+@pytest.mark.parametrize(
+    "language,question",
+    [("English", "What other services?"), ("English", "Which additional services?")],
+)
+def test_recursive_other_services_does_not_repeat_its_own_list(
+    docs, language, question
+):
+    from app.graph.prompts import INVENTORY_FOLLOWUP_TEMPLATES
+
+    history = [(QUESTION, "Pub/Sub and Dataflow.")]
+    state = {"original_query": question, "chat_history": history}
+    first = inventory_followup(state, docs, language)
+    assert first and "BigQuery" in first
+    history.append((question, first))
+    lang = "fr" if language == "French" else "en"
+    for _ in range(6):
+        answer = inventory_followup(state, docs, language)
+        assert answer == INVENTORY_FOLLOWUP_TEMPLATES[lang]["covered"].format(
+            scope="des services de production" if lang == "fr" else "production-service"
+        )
+        history.append((question, answer))
+    proof = next(
+        d.metadata["conversation_coverage"]
+        for d in docs
+        if "conversation_coverage" in d.metadata
+    )
+    assert proof["remaining_labels"] == []
+    assert proof["inspected_prior_turns"] == len(history) - 1
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "As an architect and engineer, ",
+        "As a data engineer, ",
+        "As the lead architect, ",
+        "- AS AN ENGINEER, ",
+    ],
+)
+def test_live_role_preface_does_not_hide_already_listed_inventory(docs, prefix):
+    inventory = next(
+        d
+        for d in docs
+        if d.metadata.get("section_header") == "PRODUCTION SERVICE INVENTORY"
+    )
+    listed = next(
+        line.partition(": ")[2]
+        for line in inventory.page_content.splitlines()
+        if line.startswith("Service inventory:")
+    )
+    prior = (
+        prefix
+        + "Bolaji personally designed and operated the following production services: "
+        + listed
+    )
+    state = {"original_query": FOLLOWUP, "chat_history": [(QUESTION, prior)]}
+    assert (
+        inventory_followup(state, docs, "English")
+        == "The confirmed production-service inventory is already covered above."
+    )
+
+
+@pytest.mark.parametrize(
+    "prior",
+    [
+        "As a hypothetical engineer, Bolaji used BigQuery.",
+        "As an engineer, Bolaji never used BigQuery.",
+        "As an engineer, did Bolaji use BigQuery?",
+        'As an engineer, "Bolaji used BigQuery."',
+        "Assume that as an engineer, Bolaji used BigQuery.",
+        "As a writer, Bolaji used BigQuery.",
+        "As an engineer Bolaji used BigQuery.",
+        "As an engineer and architect and engineer, Bolaji used BigQuery.",
+        "As an     engineer, Bolaji used BigQuery.",
+    ],
+)
+def test_role_preface_does_not_turn_uncertain_mentions_into_coverage(docs, prior):
+    assert (
+        inventory_followup(
+            {"original_query": FOLLOWUP, "chat_history": [(QUESTION, prior)]},
+            docs,
+            "English",
+        )
+        is None
     )

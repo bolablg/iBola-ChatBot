@@ -286,15 +286,16 @@ def test_synthetic_unknown_or_denied_role_is_not_an_affirmative_role_claim(answe
 def test_synthetic_bounded_budget_repair_preserves_known_outcome_and_final_verification():
     repaired = "At Gozem, Bolaji's FinOps work recorded a 42.57% Google Cloud cost reduction in one quarter. The retrieved evidence does not establish department-budget ownership, investment amount, planning horizon, approval authority or rejected options."
     verifier = Mock()
-    verifier.invoke.side_effect = [
-        critic_report(is_grounded=True),
-        critic_report(is_grounded=True),
-    ]
+    from tests.review_fixtures import review_sequence, scripted_review
+
+    verifier.invoke.side_effect = review_sequence(
+        [scripted_review(is_grounded=True), scripted_review(is_grounded=True)]
+    )
     repair = Mock()
     repair.invoke.return_value = GeneratedAnswer(answer=repaired, confidence=0.8)
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is CriticReport else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(BUDGET, initial(BUDGET)))
@@ -313,7 +314,7 @@ def test_synthetic_rejection_still_withholds_the_original_tool_status_text():
     repair.invoke.return_value = GeneratedAnswer(answer=answer, confidence=1)
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is CriticReport else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(STATUS, answer))
@@ -332,7 +333,7 @@ def test_synthetic_single_project_repair_cannot_inherit_a_wrong_cdc_role(valid):
     )
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is CriticReport else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state(PIPELINE, initial(PIPELINE)))

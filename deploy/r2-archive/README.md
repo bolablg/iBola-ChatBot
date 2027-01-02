@@ -1,5 +1,14 @@
 # Private conversation archive backend
 
+The current complete-session implementation is v2. It maintains one JSON object
+per conversation and a durable SQLite event journal in the existing coordinator.
+See [complete session archives](../../docs/COMPLETE_SESSION_ARCHIVES.md) for its
+record contents, durability contract, deployment configuration and owner commands.
+V2 does not evict completed conversations, does not use a calendar activation
+expiry, and has a separately authenticated streamed download for large sessions.
+The v1 sections below document the preserved older format and accounting model;
+their earlier inactive-deployment statements describe that historical candidate.
+
 This is local source for the existing `ibola-state` Worker and private Standard
 R2 bucket. It archives anonymous conversations for owner analysis. It does not
 store visitor login accounts or supply chat restoration. No hosted change is
@@ -118,7 +127,7 @@ evidence that the account is on a free plan.
 
 ## Later deployment checklist
 
-Deployment is not authorized by this goal. When separately instructed:
+For a deployment authorized by the owner, verify these controls:
 
 1. Keep project `intelytix`, Gemini, Secret Manager and the original Cloud Run
    release pipeline. Verify the existing Cloudflare account and namespace IDs.

@@ -1,3 +1,5 @@
+from tests.review_fixtures import scripted_review
+
 """Relationships missed in the v1.2.7 actual-prefix live recruiter replay."""
 
 import json
@@ -23,9 +25,8 @@ CASES = json.loads(
     (Path(__file__).parent / "fixtures/live_scope_relationships.json").read_text()
 )
 GOOD = {
-    "recruiter-adi-05-t5": "Bolaji a été le premier recrutement data en 2019. L'équipe initiale a grandi jusqu'à 4 personnes pendant sa période de Global Data Analyst. L'équipe est ensuite passée de 4 à plus de 14 personnes durant le mandat Head of Data, d'octobre 2022 à mars 2025. Le périmètre couvre cinq marchés opérationnels africains. Singapour était uniquement le siège de l'entreprise.",
     "recruiter-sda-05-t2": "Bolaji architected and led the Gozem Data Hub; its documented stack includes AWS EC2. The retrieved inventory lists AWS S3 and streaming tools. Personal production operation of EC2, S3, Pub/Sub, Dataflow, Spark, Apache NiFi and Lakeflow is not established by this evidence. Personal Kafka architecture delivery is not documented.",
-    "recruiter-sde-03-t4": "At Gozem, batch workloads averaged approximately 5 TB of daily upserts into existing modeled tables. A separate streaming workload averaged 45 million telemetry and operational events per day. That is not an individual MongoDB CDC pipeline count, throughput ceiling, sub-second latency or availability guarantee. Those CDC measurements are not established. The Vodun Days command center provided minute-level Operations visibility; that is a separate system.",
+    "recruiter-sde-03-t4": "At Gozem, batch workloads averaged approximately 5 TB of daily upserts into existing modeled tables. A separate streaming workload averaged 45 million telemetry and operational events per day. That is not an individual MongoDB CDC pipeline count, throughput ceiling, end-to-end latency or availability guarantee. Those CDC measurements are not established. The Vodun Days command center provided minute-level Operations visibility; that is a separate system.",
 }
 
 
@@ -322,35 +323,6 @@ def test_present_operation_is_not_cleared_by_another_tools_unknown():
     )
 
 
-def test_verification_restoration_language_comes_from_original_user_message():
-    from app.graph.nodes import _detect_reply_language
-
-    llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = critic_report(
-        is_grounded=True
-    )
-    with (
-        patch("app.graph.nodes._get_llm", return_value=llm),
-        patch(
-            "app.graph.nodes._detect_reply_language", wraps=_detect_reply_language
-        ) as detect,
-    ):
-        result = verify_grounding_node(
-            {
-                "original_query": "And AWS S3?",
-                "query": "Quels services a-t-il personnellement exploites en production ?",
-                "answer": "Personal AWS S3 production operation is unverified.",
-                "agent_type": "professional",
-                "user_language": "en",
-                "context_documents": [Document(page_content="Inventory: AWS S3.")],
-            }
-        )
-    assert result["grounding_checked"]
-    assert detect.call_args_list and all(
-        c.args[0] == "And AWS S3?" for c in detect.call_args_list
-    )
-
-
 def test_explicit_personal_production_stack_keeps_its_tools_and_project():
     source = Document(
         page_content="At Rintio, Bolaji built a production Hadoop and Apache Spark data stack with Elasticsearch to process agricultural data."
@@ -364,14 +336,6 @@ def test_explicit_personal_production_stack_keeps_its_tools_and_project():
         [source],
         q,
     )
-
-
-def test_actual_french_neutral_hiring_repair_is_accepted():
-    case = next(c for c in CASES if "adi" in c["id"])
-    answer = GOOD[case["id"]].replace(
-        "le premier recrutement data", "la première embauche data"
-    )
-    assert not constraint_failures(answer, documents(case), case["question"])
 
 
 def test_actual_supported_implementation_repair_keeps_unknown_production_setting():
@@ -590,30 +554,6 @@ def test_review_unrelated_systems_and_old_referents_do_not_force_streaming_metri
     )
 
 
-@pytest.mark.parametrize(
-    "evidence",
-    [
-        "He never led a clinical analytics team.",
-        "He did not lead a clinical analytics team.",
-    ],
-)
-def test_review_french_clinical_limit_and_negated_support(evidence):
-    from app.services.evidence_policy import preserve_requested_evidence
-
-    doc = Document(
-        page_content=evidence, metadata={"source": "11_leadership_style.txt"}
-    )
-    q = "What clinical leadership is documented?"
-    assert "clinical_domain_not_established" in constraint_failures(
-        "He led a data team.", [doc], q
-    )
-    answer, ids = preserve_requested_evidence(
-        "Il a dirigé une équipe data.", [doc], q, "French"
-    )
-    assert ids == ["clinical_domain_not_established"]
-    assert not constraint_failures(answer, [doc], q)
-
-
 def test_additional_review_role_claims_and_true_adjacent_role_context():
     doc = Document(
         page_content="Global Data Analyst: he led the cloud migration of 10+ TB.",
@@ -652,14 +592,6 @@ def test_additional_review_contracted_clinical_denial_and_coordinated_operation(
         [doc],
         "Which services did he personally operate in production?",
     )
-
-
-def test_actual_french_recrue_repair_keeps_hiring_status():
-    case = next(c for c in CASES if "adi" in c["id"])
-    answer = GOOD[case["id"]].replace(
-        "le premier recrutement data", "la première recrue data"
-    )
-    assert not constraint_failures(answer, documents(case), case["question"])
 
 
 def test_actual_published_tools_row_and_missing_setting_recovery():
@@ -718,13 +650,8 @@ def test_missing_setting_recovery_requires_exact_independent_verification(
         weak, restored = preserve_requested_evidence(weak, docs, question, "en")
         assert "requested_personal_production_scope" in restored
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = critic_report(
-        is_grounded=approved,
-        checked_limits=(
-            (("personal production operation of Pub/Sub and Dataflow", 1),)
-            if approved
-            else ()
-        ),
+    llm.with_structured_output.return_value.invoke.side_effect = scripted_review(
+        is_grounded=approved
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(

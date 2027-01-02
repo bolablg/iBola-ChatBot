@@ -98,8 +98,6 @@ class SearchSettings(BaseSettings):
     generation_context_docs: int = 5
     # Near-duplicate filter applied when assembling the generation context.
     context_dedup_overlap: float = 0.8
-    # Multilingual cross-encoder: the bot serves French users, so the
-    # English-only MS MARCO models are not acceptable defaults.
     reranker_model: str = "BAAI/bge-reranker-v2-m3"
 
 
@@ -111,13 +109,22 @@ class HandoffSettings(BaseSettings):
 
 
 class ArchiveSettings(BaseSettings):
-    """Private analytics archives, inactive until explicitly configured."""
+    """Private session archives, inactive until explicitly configured."""
 
     model_config = SettingsConfigDict(env_prefix="ARCHIVE_", hide_input_in_errors=True)
     enabled: bool = False
     auth_key: SecretStr | None = None
+    session_enabled: bool = False
+    identity_key: SecretStr | None = None
     worker_version: str = ""
     timeout_seconds: float = Field(default=1.8, ge=0.1, le=2.0)
+    # ``worker`` remains available for rollback. ``gcs`` writes one
+    # generation-checked JSON object per conversation directly from Cloud Run.
+    storage_backend: Literal["worker", "gcs"] = "worker"
+    bucket: str = ""
+    prefix: str = "ibola/archives/v3/sessions"
+    project_id: str = ""
+    credentials_path: str = ""
 
 
 @lru_cache(maxsize=1)

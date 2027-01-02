@@ -46,6 +46,7 @@ class TestEvidenceInvariant:
         service.workflow = Mock()
         service.workflow.invoke.return_value = {
             "answer": "Bolaji was Data Director at Gozem through July 2026.",
+            "grounding_checked": True,
             "agent_type": "professional",
             "confidence": 0.9,
             "redirect_count": 0,
@@ -98,7 +99,7 @@ class TestDeterministicPathsCarryNoProfileFacts:
     """Contact/pleasantry/lead shortcuts must contain zero profile facts."""
 
     def test_contact_response_has_no_profile_facts(self):
-        for lang in ("en", "fr"):
+        for lang in ("en",):
             for ctype in ("email", "booking"):
                 resp = AgenticRAGService._contact_response(
                     "s1", lang, [], contact_type=ctype
@@ -197,7 +198,6 @@ class TestLegacyPathsRetired:
             "verify_grounding",
             "structured_output_recovery",
             "out_of_scope",
-            "translate",
         ):
             assert name in prompts.PROMPT_VERSIONS, f"unversioned prompt: {name}"
 

@@ -324,7 +324,7 @@ def test_flagged_case_list_is_bounded_and_deduplicated(report):
     assert text.count("recruiter-example-") == 10
 
 
-def test_workflow_conditions_preserve_gates_and_make_dispatch_validation_only():
+def test_workflow_uses_only_standard_feature_staging_main_deployment():
     root = Path(__file__).resolve().parents[1]
     workflow = yaml.safe_load((root / ".github/workflows/deploy.yml").read_text())
     assert workflow.get("on", workflow.get(True))["workflow_dispatch"]["inputs"][
@@ -334,6 +334,8 @@ def test_workflow_conditions_preserve_gates_and_make_dispatch_validation_only():
         "production_smoke",
     ]
     assert "github.event_name" in workflow["concurrency"]["group"]
+    assert workflow["concurrency"]["cancel-in-progress"] is True
+    assert "candidate-release" not in workflow["jobs"]
     for name in ("security-scan", "create-prod-pr", "merge-to-staging", "deploy"):
         assert "github.event_name == 'push'" in workflow["jobs"][name]["if"]
     for name in ("nightly-eval", "weekly-prod-smoke"):

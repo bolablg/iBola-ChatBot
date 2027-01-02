@@ -16,7 +16,6 @@ from app.graph.state import CriticReport, GeneratedAnswer
 from app.services.evidence_policy import (
     _record_limit_subject,
     constraint_failures,
-    describe_constraints,
     documentation_limits,
     prepare_evidence,
     retained_facet_indices,
@@ -31,9 +30,24 @@ FIXTURE = json.loads(
 )
 CASES = {c["id"]: c for c in FIXTURE["cases"]}
 SPARK = CASES["recruiter-sde-03-t2"]
-TEAM = CASES["recruiter-adi-05-t5"]
-HUB = CASES["skill-004-fr"]
-ECHO = "superseded_growth_interval_echo"
+HUB = {
+    "question": "What is the Gozem Data Hub?",
+    "answer": "Bolaji designed a central data and AI platform.",
+    "lang": "en",
+    "evidence": [
+        {
+            "source": "10_apps_and_projects.txt",
+            "section": "GOZEM DATA HUB",
+            "content_preview": next(
+                line
+                for line in Path("data/10_apps_and_projects.txt")
+                .read_text()
+                .splitlines()
+                if "served over 700 people" in line
+            ),
+        }
+    ],
+}
 ADOPTION = "platform_definition_adoption_scope_missing"
 
 
@@ -118,35 +132,10 @@ def test_valid_gap_cannot_hide_adjacent_affirmative_production_claim():
     )
 
 
-def test_absolute_golden_interval_prohibition_stays_unchanged_for_the_exact_denial():
-    row = next(r for r in load_golden() if r["id"] == TEAM["id"])
-    assert not check_facts(TEAM["answer"], row, result=TEAM)[0]
-    assert ECHO in constraint_failures(TEAM["answer"], docs(TEAM), TEAM["question"])
-    assert "without echoing" in describe_constraints([ECHO])
-    assert ECHO not in constraint_failures(TEAM["answer"], [], TEAM["question"])
-    assert ECHO not in constraint_failures(
-        TEAM["answer"], docs(TEAM), "Which programming language?"
-    )
-
-
-@pytest.mark.parametrize(
-    "case,good,rule",
-    [
-        (
-            TEAM,
-            "Bolaji a été la première embauche data en 2019. L'équipe initiale a atteint 4 personnes pendant Global Data Analyst de novembre 2019 à septembre 2022. Elle est ensuite passée de 4 à plus de 14 professionnels durant Head of Data, octobre 2022 à mars 2025. Elle soutenait cinq marchés opérationnels africains. Singapour était uniquement le siège social.",
-            ECHO,
-        ),
-        (
-            HUB,
-            "Le Gozem Data Hub est la plateforme centrale de données et d'IA que Bolaji a architecturée. Elle servait plus de 700 personnes, dont des employés, agents terrain et partenaires, dans cinq pays africains à la fin de son mandat.",
-            ADOPTION,
-        ),
-    ],
-)
-def test_exact_missing_or_editorial_detail_requires_bounded_repair_and_final_verification(
-    case, good, rule
-):
+def test_exact_missing_or_editorial_detail_requires_bounded_repair_and_final_verification():
+    case = HUB
+    rule = ADOPTION
+    good = "Bolaji designed the Gozem Data Hub. The platform served over 700 people, including employees, field agents and external partners."
     assert rule in constraint_failures(case["answer"], docs(case), case["question"])
     assert rule not in constraint_failures(good, docs(case), case["question"])
     verifier = Mock()
@@ -155,7 +144,7 @@ def test_exact_missing_or_editorial_detail_requires_bounded_repair_and_final_ver
     repair.invoke.return_value = GeneratedAnswer(answer=good, confidence=0.9)
     llm = Mock()
     llm.with_structured_output.side_effect = lambda schema: (
-        verifier if schema is CriticReport else repair
+        verifier if issubclass(schema, CriticReport) else repair
     )
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = nodes.verify_grounding_node(
@@ -184,7 +173,6 @@ def test_exact_missing_or_editorial_detail_requires_bounded_repair_and_final_ver
         "The Hub served over 700 people, all are employees.",
         "The Hub served over 700 people, all of whom were employees.",
         "The Hub served over 700 people, employees only.",
-        "Le Hub servait plus de 700 personnes, uniquement des employés.",
     ],
 )
 def test_platform_bound_population_and_activity_remain_distinct(bad):
@@ -200,7 +188,6 @@ def test_platform_bound_population_and_activity_remain_distinct(bad):
     [
         "The Hub served over 700 people, including internal employees, field agents and external partners.",
         "The Hub served over 700 internal and external stakeholders.",
-        "Le Hub servait plus de 700 personnes, dont des employés, agents terrain et partenaires.",
     ],
 )
 def test_neutral_or_explicitly_mixed_adoption_population_stays_supported(good):
@@ -334,7 +321,7 @@ def test_routing_setting_changes_cache_namespace_and_effective_provenance(monkey
             "professional",
         ),
         ("What is tomorrow's weather?", "out_of_scope", 0, "out_of_scope"),
-        ("Who operated that pipeline?", "out_of_scope", 90, "professional"),
+        ("Who operated that pipeline?", "out_of_scope", 90, "out_of_scope"),
         ("What is tomorrow's weather?", "professional", 15, "out_of_scope"),
     ],
 )
@@ -370,8 +357,9 @@ def test_low_guard_preserves_intent_routing_and_request_question(
         str(calls[0]["config"].thinking_config.thinking_level).lower().endswith("low")
     )
     assert "Classify the request's intent" in calls[0]["config"].system_instruction
-    assert query in calls[0]["contents"]
-    assert "Classify the request's intent" not in calls[0]["contents"]
+    assert calls[0]["contents"][0].role == "user"
+    assert query in calls[0]["contents"][0].parts[0].text
+    assert "Classify the request's intent" not in calls[0]["contents"][0].parts[0].text
 
 
 def test_retrieval_retry_changes_only_the_search_query(monkeypatch):
@@ -388,4 +376,5 @@ def test_retrieval_retry_changes_only_the_search_query(monkeypatch):
     state = {"query": resolved, "original_query": question}
     retried = {**state, **nodes.rewrite_query_node(state)}
     assert retried["rewritten_query"] == search_query
-    assert nodes._verification_scope(retried) == f"{question}\n{resolved}"
+    assert nodes._verification_scope(retried) == question
+    assert retried["query"] == resolved

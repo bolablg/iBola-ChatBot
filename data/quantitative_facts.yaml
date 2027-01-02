@@ -7,11 +7,6 @@ facts:
     metric_patterns:
       en:
         - '^(?!.*\b(?:caus\w*|generat\w*|attribut\w*)\b)(?=.*__percentage__)(?=.*\brecommend\w*)(?=.*\bdelivered\s+orders\b)(?=.*\bfirst\s+month\b)(?=.*\b(?:associated|linked|observed|share)\b).*'
-      fr:
-        - '^(?!.*\b(?:caus\w*|gener\w*|provoqu\w*|attribu\w*)\b)(?=.*__percentage__)(?=.*\brecommand\w*)(?=.*\bcommandes\s+livrees\b)(?=.*\bpremier\s+mois\b)(?=.*\b(?:associe\w*|lie\w*|observe\w*|part)\b).*'
-    clause_continuations:
-      fr:
-        - 'au cours du premier mois suivant leur deploiement'
     supporting_quotes:
       12_product_analytics.txt:
         - recommendations were associated with approximately 12% of delivered orders in the first month after deployment.

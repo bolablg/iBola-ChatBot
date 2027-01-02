@@ -60,9 +60,7 @@ _REDACTIONS = (
         re.I,
     ),
     re.compile(r"(?<!\w)\+\d[\d ()-]{7,22}\d(?!\w)"),
-    re.compile(
-        r"\b(?:phone|telephone|téléphone|mobile)\s*[:=]\s*[\d ()+-]{7,25}\d", re.I
-    ),
+    re.compile(r"\b(?:\w*phone|mobile)\s*[:=]\s*[\d ()+-]{7,25}\d", re.I),
 )
 _IP_CANDIDATE = re.compile(
     r"(?<!\w)(?:\d{1,3}(?:\.\d{1,3}){3}|[A-Fa-f0-9]*:[A-Fa-f0-9:]+)(?!\w)"
@@ -73,9 +71,9 @@ class ArchiveRecordError(ValueError):
     """A bounded reason code, never a copy of rejected content."""
 
 
-def redact_text(value: str) -> tuple[str, int]:
+def redact_text(value: str, *, max_length=50_000) -> tuple[str, int]:
     """Minimize known credentials/contact data; this is not perfect anonymization."""
-    if type(value) is not str or len(value) > 50_000:
+    if type(value) is not str or len(value) > max_length:
         raise ArchiveRecordError("invalid_text")
     count = 0
     for pattern in _REDACTIONS:
@@ -142,7 +140,7 @@ class ArchiveTurn(_Frozen):
     endpoint: ArchiveEndpoint
     question: Annotated[str, Field(max_length=50_000)]
     answer: Annotated[str, Field(max_length=50_000)]
-    language: Literal["en", "fr", "unknown"]
+    language: Literal["en", "unknown"]
     agent_type: Literal[
         "professional",
         "education",
@@ -326,7 +324,7 @@ def build_archive_turn(
     method = result.get("verification_method")
     language = result.get("language")
     language = language.casefold() if type(language) is str else "unknown"
-    language = {"english": "en", "french": "fr"}.get(language, language)
+    language = "en" if language in {"en", "english"} else "unknown"
     errors = result.get("workflow_errors", ())
     record = ArchiveTurn(
         conversation_id=conversation,
@@ -336,7 +334,7 @@ def build_archive_turn(
         endpoint=endpoint,
         question=question,
         answer=answer,
-        language=language if language in {"en", "fr"} else "unknown",
+        language=language,
         agent_type=agent,
         grounding_checked=result.get("grounding_checked") is True,
         verification_method=(

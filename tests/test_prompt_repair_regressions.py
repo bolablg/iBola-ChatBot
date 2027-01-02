@@ -177,9 +177,10 @@ def test_model_question_keeps_latest_request_and_reference_resolution_distinct()
     raw_scope = evidence_policy.request_scope(state)
     data = json.loads(question_context(state, []))
     assert data["latest_request"] == state["original_query"]
-    assert data["resolved_query"] == state["query"]
+    assert data["resolved_query"] == ""
     assert data["reference_question"] == state["chat_history"][0][0]
-    assert "Unsupported claim" not in json.dumps(data)
+    assert data["conversation_coverage"][0]["answer"] == "Unsupported claim"
+    assert "Unsupported claim" not in json.dumps(data["coverage_rules"])
     assert evidence_policy.request_scope(state) == raw_scope
     state["original_query"] = state["query"] = "What languages does Bolaji speak?"
     assert json.loads(question_context(state, []))["reference_question"] == ""
@@ -206,7 +207,11 @@ def test_coverage_hints_require_exact_source_section_and_support():
         hints = coverage_rules([doc], "What population?")
         assert hints[0]["evidence_refs"] == [1]
         assert hints[0]["supporting_text"] == [
-            {"evidence_ref": 1, "text": doc.page_content}
+            {
+                "evidence_ref": 1,
+                "text": doc.page_content,
+                "matched_text": "participant count",
+            }
         ]
         for change in (
             {"source": "unrelated.txt"},
@@ -258,10 +263,11 @@ def test_preservation_rechecks_each_changed_answer_but_caches_identical_text():
 
 def test_wire_label_description_preserves_strict_local_validation():
     wire = CriticReport.provider_json_schema()
-    assert (
-        wire["$defs"]["QuestionCoverage"]["properties"]["requirement"]["description"]
-        == CRITIC_COVERAGE_LABEL_DESCRIPTION
-    )
+    for branch in wire["$defs"]["QuestionCoverage"]["anyOf"]:
+        assert (
+            branch["properties"]["requirement"]["description"]
+            == CRITIC_COVERAGE_LABEL_DESCRIPTION
+        )
     with pytest.raises(ValueError):
         GeneratedAnswer(answer="", unknown_details=("Was a launch budget documented?",))
     with pytest.raises(ValueError):
@@ -439,7 +445,6 @@ def test_single_case_scope_cannot_remove_requested_or_unverified_context():
     [
         ("What are his skills?", True),
         ("What are his skills?\nWhat are Bolaji's main professional skills?", True),
-        ("Quelles sont ses compétences professionnelles ?", True),
         ("What other skills does he have?\nWhat are his skills?", False),
         ("Which tools support those skills?\nWhat are his skills?", False),
         ("What are his SQL skills?", False),
@@ -473,10 +478,7 @@ def test_broad_skills_facet_retains_only_the_requested_editorial_overview(
             if selected[i].metadata.get("required_facet")
             == "main_professional_capabilities"
         )
-        assert (
-            doc.metadata["section_header"]
-            == "MAIN PROFESSIONAL CAPABILITIES, IN EDITORIAL ORDER:"
-        )
+        assert doc.metadata["section_header"] == "CORE SKILLS AND CAPABILITIES:"
         wrong = doc.model_copy(
             update={
                 "metadata": {
@@ -488,18 +490,14 @@ def test_broad_skills_facet_retains_only_the_requested_editorial_overview(
         assert not evidence_policy.retained_facet_indices([wrong], query)
 
 
-@pytest.mark.parametrize("language", ["English", "French"])
+@pytest.mark.parametrize("language", ["English"])
 def test_requested_on_call_limit_is_registered_before_independent_review(language):
     doc = Document(
         page_content="Remote work is documented.",
         metadata={"source": "00_identity.txt"},
     )
     limits = []
-    query = (
-        "Quelles sont ses disponibilités pour les astreintes ?"
-        if language == "French"
-        else "What is confirmed about on-call willingness?"
-    )
+    query = "What is confirmed about on-call willingness?"
     answer, restored = preserve_requested_evidence(
         "Remote work is documented.", [doc], query, language, limit_sentences=limits
     )

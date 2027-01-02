@@ -14,11 +14,15 @@ from app.services.evidence_policy import (
     constraint_failures,
     policy_data,
     prepare_evidence,
+    preserve_requested_evidence,
 )
 from scripts.run_eval import check_facts
 from tests.review_fixtures import (
     captured_critic_report,
     critic_report,
+    in_requested_critic_format,
+    reviewed_answer,
+    scripted_review,
     structured_sdk_response,
 )
 
@@ -68,16 +72,22 @@ def sdk(monkeypatch, responses):
     llm._max_output_tokens = 750
     llm._thinking_budget = None
     llm._thinking_level = "low"
-    generate = Mock(
-        side_effect=[
-            structured_sdk_response(
-                captured_critic_report(r).model_dump()
-                if isinstance(r, dict) and "is_grounded" in r
-                else r
+    pending = iter(responses)
+
+    def respond(**kwargs):
+        from langchain_core.messages import HumanMessage
+
+        item = next(pending)
+        if callable(item):
+            content = "\n".join(
+                part.text for turn in kwargs["contents"] for part in turn.parts
             )
-            for r in responses
-        ]
-    )
+            item = item([HumanMessage(content=content)])
+        elif isinstance(item, dict) and "is_grounded" in item and "claims" not in item:
+            item = captured_critic_report(item)
+        return in_requested_critic_format(structured_sdk_response(item), kwargs)
+
+    generate = Mock(side_effect=respond)
     llm._client = SimpleNamespace(models=SimpleNamespace(generate_content=generate))
     monkeypatch.setattr(nodes, "_get_llm", lambda **kwargs: llm)
     return generate
@@ -193,67 +203,44 @@ def test_nominal_record_limit_cannot_swallow_actions_conditions_or_neighboring_c
     )
 
 
-@pytest.mark.parametrize(
-    "grounded,on_topic", [(True, True), (False, True), (True, False)]
-)
-def test_actual_french_second_correction_needs_a_third_independent_approval(
-    monkeypatch, grounded, on_topic
-):
-    c = CASES["skill-003-fr"]
-    generate = sdk(
-        monkeypatch,
-        [
-            response(c, 4),
-            {"answer": response(c, 5)["corrected_answer"]},
-            critic_report(
-                is_grounded=grounded, addresses_question=on_topic
-            ).model_dump(),
-        ],
-    )
-    result = nodes.verify_grounding_node(state(c))
-    assert generate.call_count == 3
-    assert result["grounding_checked"] is (grounded and on_topic)
-    if grounded and on_topic:
-        assert result["answer"] == response(c, 5)["corrected_answer"]
-        assert result["answer"] in str(generate.call_args.kwargs["contents"])
-    else:
-        assert result["answer"] != response(c, 5)["corrected_answer"]
-    assert nodes._grounding_provider_calls.get() is None
-
-
 @pytest.mark.parametrize("mutation", ["empty", "unchanged", "whitespace", "invalid"])
 def test_empty_unchanged_or_invalid_editor_output_cannot_escape_final_gate(
     monkeypatch, mutation
 ):
-    c = CASES["skill-003-fr"]
-    second = dict(response(c, 5))
-    second["corrected_answer"] = {
+    c = CASES["recruiter-sda-05-t2"]
+    repair = {
         "empty": "",
-        "unchanged": response(c, 4)["corrected_answer"],
-        "whitespace": response(c, 4)["corrected_answer"].replace(" ", "  "),
+        "unchanged": state(c)["answer"],
+        "whitespace": state(c)["answer"].replace(" ", "  "),
         "invalid": "Bolaji has never used Spark Structured Streaming.",
     }[mutation]
     generate = sdk(
         monkeypatch,
         [
-            response(c, 4),
-            {"answer": second["corrected_answer"]},
+            critic_report(is_grounded=False).model_dump(),
+            {"answer": repair},
             critic_report(is_grounded=False).model_dump(),
         ],
     )
     result = nodes.verify_grounding_node(state(c))
     assert not result["grounding_checked"]
-    assert generate.call_count == (3 if mutation in {"unchanged", "whitespace"} else 2)
+    assert generate.call_count == (2 if mutation in {"empty", "invalid"} else 3)
     assert result["reasoning_steps"][-1].action == "withheld"
 
 
 def test_parse_recovery_consumes_the_spare_verifier_call(monkeypatch):
-    c = CASES["skill-003-fr"]
-    generate = sdk(monkeypatch, [response(c, 4), response(c, 5)])
-    original = generate.side_effect
-    generate.side_effect = iter(
-        [SimpleNamespace(parsed=None, text="not JSON"), *list(original)]
+    c = CASES["recruiter-sda-05-t2"]
+    generate = sdk(
+        monkeypatch, [critic_report(is_grounded=False).model_dump(), response(c, 5)]
     )
+    original = generate.side_effect
+
+    def malformed_first(**kwargs):
+        if generate.call_count == 1:
+            return SimpleNamespace(parsed=None, text="not JSON")
+        return original(**kwargs)
+
+    generate.side_effect = malformed_first
     result = nodes.verify_grounding_node(state(c))
     assert not result["grounding_checked"] and generate.call_count == 2
 
@@ -295,21 +282,27 @@ def test_captured_scope_phrasing_retains_exact_final_independent_verification(
     c = PHRASING[cid]
     responses = [response(c, 4)]
     if cid == "recruiter-hda-01-t1":
-        assert not constraint_failures(response(c, 5)["answer"], docs(c), c["question"])
+        completed, changes = preserve_requested_evidence(
+            response(c, 5)["answer"], docs(c), c["question"], "en"
+        )
+        assert changes == ["department_budget_authority_unestablished"]
+        assert not constraint_failures(completed, docs(c), c["question"])
         responses += [
             response(c, 5),
-            critic_report(
-                checked_limits=(
-                    ("manager layers and direct-report counts", 1),
-                    ("clinical-domain leadership", 2),
-                )
-            ),
+            scripted_review(is_grounded=True),
         ]
     generate = sdk(monkeypatch, responses)
     result = nodes.verify_grounding_node(state(c))
     assert result["grounding_checked"]
     assert generate.call_count == (3 if cid == "recruiter-hda-01-t1" else 1)
-    assert result["answer"] in str(generate.call_args.kwargs["contents"])
+    if cid == "recruiter-hda-01-t1":
+        assert result["answer"] == completed
+    checked = "\n".join(
+        part.text
+        for turn in generate.call_args.kwargs["contents"]
+        for part in turn.parts
+    )
+    assert reviewed_answer(checked) == result["answer"]
     assert check_facts(
         result["answer"], c["golden_assertions"], result={**c, **result}
     )[0]

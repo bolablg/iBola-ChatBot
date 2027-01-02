@@ -13,7 +13,6 @@ from langchain_core.documents import Document
 from app.graph.nodes import (
     _format_history,
     _sanitize_answer,
-    _validate_answer_language,
     condense_query_node,
     generate_node,
 )
@@ -117,49 +116,6 @@ class TestCondenseFirst:
         assert "650+ people" in text  # not truncated at 60-80 chars
 
 
-class TestLanguageValidator:
-    def test_mismatch_detected(self):
-        assert not _validate_answer_language(
-            "Bolaji était Data Director chez Gozem jusqu'en juillet 2026, où il"
-            " dirigeait toute la fonction données du groupe.",
-            "English",
-            "en",
-        )
-
-    def test_match_passes(self):
-        assert _validate_answer_language(
-            "Bolaji was Data Director at Gozem through July 2026.", "English", "en"
-        )
-
-    def test_generate_retries_on_language_mismatch(self):
-        wrong = GeneratedAnswer(
-            answer=(
-                "Bolaji était le Data Director chez Gozem et il dirigeait toute la "
-                "fonction données du groupe avec une équipe de quatorze personnes."
-            ),
-            confidence=0.9,
-        )
-        right = GeneratedAnswer(
-            answer="Bolaji was Data Director at Gozem through July 2026.",
-            confidence=0.9,
-        )
-        llm = Mock()
-        llm.with_structured_output.return_value.invoke.side_effect = [wrong, right]
-        state = {
-            "query": "What was his latest role?",
-            "user_language": "en",
-            "graded_documents": [
-                Document(page_content="Data Director...", metadata={})
-            ],
-            "chat_history": [],
-            "reasoning_steps": [],
-        }
-        with patch("app.graph.nodes._get_llm", return_value=llm):
-            result = generate_node(state)
-        assert "Data Director at Gozem" in result["answer"]
-        assert llm.with_structured_output.return_value.invoke.call_count == 2
-
-
 class TestPolicyAsData:
     def test_generation_prompt_carries_date_and_selected_profile_evidence(self):
         captured = {}
@@ -188,7 +144,7 @@ class TestPolicyAsData:
 
     @pytest.mark.parametrize(
         "publications",
-        [["First article", "Deuxième article"], ["Updated article"], []],
+        [["First article", "Second article"], ["Updated article"], []],
         ids=["multiple-publications", "changed-publication", "no-publications"],
     )
     def test_public_facts_block_renders_generated_yaml(

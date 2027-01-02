@@ -29,17 +29,11 @@ def partial():
             "en",
         ),
         (
-            "Pourquoi a-t-il choisi BigQuery ?",
-            "La raison de ce choix BigQuery n'est pas documentée.",
-            "fr",
-        ),
-        (
             "What production services did he personally operate?",
             "His production operation responsibility is not documented.",
             "en",
         ),
         ("What is his notice period?", "His notice period is not specified.", "en"),
-        ("Quel est son préavis ?", "Son préavis n'est pas précisé.", "fr"),
         (
             "Has he used Power BI in production?",
             "His Power BI production experience is not documented.",
@@ -59,7 +53,7 @@ def test_only_relevant_verified_gaps_offer_optional_draft_and_calendar(
     email, booking = offer["links"]
     assert email["url"].startswith("mailto:hello@bolablg.com?")
     assert booking["url"] == "https://calendar.app.google/KYm4B5iL5j3HRxav9"
-    assert offer["dismiss_text"] == ("Pas maintenant" if lang == "fr" else "Not now")
+    assert offer["dismiss_text"] == "Not now"
 
 
 @pytest.mark.parametrize(
@@ -116,7 +110,7 @@ def test_no_offer_on_declines_technical_errors_existing_contact_or_ended_chat(
 
 @pytest.mark.parametrize(
     "refusal",
-    ["No outreach or booking.", "Do not email him.", "Pas de contact ni rendez-vous."],
+    ["No outreach or booking.", "Do not email him."],
 )
 def test_current_and_historical_user_refusals_suppress_the_offer(partial, refusal):
     question = "What production work did he do?"
@@ -241,12 +235,6 @@ def test_service_appends_metadata_without_contact_side_effects(monkeypatch):
             "There is no evidence of Kafka experience because he has never used Kafka.",
         ),
         ("Has he used Python?", "His Kafka production experience is not documented."),
-        (
-            "Quel est son mot de passe de production ?",
-            "Son mot de passe de production n'est pas documenté.",
-        ),
-        ("Quelles technologies a-t-il utilisées ?", "Son préavis n'est pas précisé."),
-        ("Quel est son préavis ?", "Sa production n'est pas documentée."),
     ],
 )
 def test_reviewed_false_positive_gaps_are_suppressed(partial, question, answer):
@@ -255,7 +243,7 @@ def test_reviewed_false_positive_gaps_are_suppressed(partial, question, answer):
         contextual_handoff(
             partial,
             question,
-            language="fr" if question.startswith("Quel") else "en",
+            language="en",
             enabled=True,
         )
         is None
@@ -267,7 +255,6 @@ def test_reviewed_false_positive_gaps_are_suppressed(partial, question, answer):
     [
         "I do not want to be contacted",
         "No emails, please",
-        "Ne souhaite pas être contacté",
     ],
 )
 def test_direct_contact_preferences_survive_history(partial, refusal):
@@ -280,32 +267,8 @@ def test_direct_contact_preferences_survive_history(partial, refusal):
 
 
 @pytest.mark.parametrize(
-    "question,answer",
-    [
-        (
-            "Quelle expérience de production est documentée ?",
-            "Son expérience de production n'est pas documentée.",
-        ),
-        (
-            "Quelles responsabilités personnelles de production a-t-il ?",
-            "Sa responsabilité personnelle de production n'est pas documentée.",
-        ),
-    ],
-)
-def test_french_professional_topic_pairs(partial, question, answer):
-    partial["answer"] = answer
-    assert contextual_handoff(partial, question, language="fr", enabled=True)
-
-
-@pytest.mark.parametrize(
     "question,answer,lang",
     [
-        ("Pourquoi a-t-il choisi BigQuery ?", "Son préavis n'est pas précisé.", "fr"),
-        (
-            "Quelles responsabilités personnelles de production a-t-il ?",
-            "Son préavis n'est pas précisé.",
-            "fr",
-        ),
         (
             "What production services did he personally operate?",
             "His notice period is not documented.",
@@ -316,11 +279,6 @@ def test_french_professional_topic_pairs(partial, question, answer):
             "His production responsibility is not documented.",
             "en",
         ),
-        (
-            "Quelle expérience de Python est documentée ?",
-            "Son expérience de Kafka n'est pas documentée.",
-            "fr",
-        ),
     ],
 )
 def test_topic_pairs_do_not_borrow_a_different_missing_detail(
@@ -328,38 +286,6 @@ def test_topic_pairs_do_not_borrow_a_different_missing_detail(
 ):
     partial["answer"] = answer
     assert contextual_handoff(partial, question, language=lang, enabled=True) is None
-
-
-def test_french_question_overrides_browser_default_for_handoff(monkeypatch):
-    from langchain_core.documents import Document
-
-    from app.graph.service import AgenticRAGService
-
-    graph = Mock()
-    graph.invoke.return_value = {
-        "answer": "Sa responsabilité personnelle de production n'est pas documentée.",
-        "agent_type": "professional",
-        "grounding_checked": True,
-        "context_documents": [
-            Document(
-                page_content="La responsabilité de conception est confirmée. L'exploitation n'est pas établie.",
-                metadata={"source": "20_owner_confirmed_production_scope.txt"},
-            )
-        ],
-    }
-    monkeypatch.setattr("app.graph.service.create_rag_workflow", lambda: graph)
-    settings = get_settings().model_copy(
-        update={"handoff": HandoffSettings(enabled=True)}
-    )
-    monkeypatch.setattr("app.settings.get_settings", lambda: settings)
-    service = AgenticRAGService()
-    monkeypatch.setattr(service, "_record_trace", lambda **kwargs: None)
-    result = service.process_query(
-        "Quelles responsabilités personnelles de production a-t-il ?",
-        session_id="fr-default-en",
-        user_language="en",
-    )
-    assert result["actions"][0]["heading"] == "Besoin de précisions ?"
 
 
 @pytest.mark.parametrize(
@@ -377,7 +303,6 @@ def test_french_question_overrides_browser_default_for_handoff(monkeypatch):
             "At Gozem, has he used Python?",
             "His Kafka production experience at Gozem is not documented.",
         ),
-        ("Quel est son préavis ?", "Il est faux que son préavis n'est pas précisé."),
     ],
 )
 def test_final_review_negations_and_employer_context_are_not_gaps(
