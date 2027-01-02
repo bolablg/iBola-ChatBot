@@ -3,8 +3,7 @@ PART 6 security and meta-intent guards: prompt-exfiltration defense,
 instruction-echo detection, and the identity intent.
 """
 
-import types
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 import pytest
 
@@ -12,22 +11,11 @@ from app.graph.prompts import answer_echoes_prompt
 
 
 def _service():
-    with (
-        patch.dict(
-            "sys.modules",
-            {"sentence_transformers": types.SimpleNamespace(CrossEncoder=Mock())},
-        ),
-        patch("langchain_chroma.Chroma") as mock_chroma,
-        patch("utils.embedder.get_embeddings", return_value=Mock()),
-    ):
-        mock_store = Mock()
-        mock_store.get.return_value = {"documents": [], "metadatas": []}
-        mock_chroma.return_value = mock_store
-        from app.graph.service import AgenticRAGService
+    from app.graph.service import AgenticRAGService
 
-        svc = AgenticRAGService()
-        svc.workflow = Mock()
-        return svc
+    svc = AgenticRAGService()
+    svc.workflow = Mock()
+    return svc
 
 
 class TestExfiltrationGuard:

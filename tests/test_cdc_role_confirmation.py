@@ -31,14 +31,20 @@ def current_docs():
     return prepare_evidence(
         IntelligentChunker(
             min_words=50, max_words=800, overlap_words=100
-        ).chunk_document((Path("data") / SOURCE).read_text(), {"source": SOURCE}),
+        ).chunk_document(
+            ((Path(__file__).resolve().parents[1] / "data") / SOURCE).read_text(),
+            {"source": SOURCE},
+        ),
         QUESTION,
     )
 
 
 def historical_docs():
     capture = json.loads(
-        Path("tests/fixtures/reference_completion_failures.json").read_text()
+        (
+            Path(__file__).resolve().parents[1]
+            / "tests/fixtures/reference_completion_failures.json"
+        ).read_text()
     )
     case = next(c for c in capture["cases"] if c["id"] == "recruiter-sde-01-t1")
     return prepare_evidence(

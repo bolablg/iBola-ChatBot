@@ -1,0 +1,9 @@
+{
+  "status": "target_inspected_no_verified_equivalences",
+  "mappings": [],
+  "candidate_alignment_file": "target_corpus_alignment.json",
+  "legacy_id_format": "filename.txt::index",
+  "target_id_format": "doc_id__index",
+  "note": "No exact equivalence between old and new chunk boundaries established. Candidate IDs exist in the target local cache, but are not relevance labels.",
+  "runtime_limitation": "app/tools.py search_knowledge_base returns title/source_type/source_url/score/snippet, without doc_id or chunk_id. Score by source_url/title or expose IDs in the new project before ID-based retrieval evaluation."
+}

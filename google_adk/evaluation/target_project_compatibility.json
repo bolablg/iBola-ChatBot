@@ -1,0 +1,65 @@
+{
+  "target_project": "ibola-agent",
+  "checked_at_utc": "2026-12-07T00:03:32.539198+00:00",
+  "checked_files": [
+    {
+      "file": "tests/eval/datasets/README.md",
+      "sha256": "d5eeaff5fb286270ac54ce5c699257f7cb0b6b64424b5dd34a0e76713245be8d"
+    },
+    {
+      "file": "tests/eval/datasets/basic-dataset.json",
+      "sha256": "4b8dc69d5da1ba3892ba5fbe7673b81078eaf2291f8df3618a354fd5d9bace66"
+    },
+    {
+      "file": "tests/eval/eval_config.yaml",
+      "sha256": "8e34821af216f113cae27dc9211298fbcc2a7b9bde9ffdc0ab932c63067b2b73"
+    },
+    {
+      "file": "tests/eval/response_quality.py",
+      "sha256": "17138422d2cc21e83b9f56f6b7158b037438f26999c48b568226b011bab30c76"
+    },
+    {
+      "file": "pyproject.toml",
+      "sha256": "f6871c19dfc356f8fea57a4e2216a2dc88522ebceb7f0d42633edea794a7ff1d"
+    },
+    {
+      "file": "app/tools.py",
+      "sha256": "8d92be45a9561e7421eef6854f337e29284d3ab028b82dbd27d3a5659581643a"
+    },
+    {
+      "file": "kb/sync/models.py",
+      "sha256": "0e526e0e74e767f300e74560cd1e9384a6796fb837031516fc0f7facd93ce7b9"
+    },
+    {
+      "file": "kb/sync/chunker.py",
+      "sha256": "b05db5453b34cd1f3f46938c0670a0729aefdd7d83e8bc796210a7638a1448cc"
+    },
+    {
+      "file": "kb/sync/local_connector.py",
+      "sha256": "cc0880f1c99abfc1ee32e2caf9067e923c08656c4fc1dd6ed4919cc4ba66efe6"
+    },
+    {
+      "file": "kb/sync/site_connector.py",
+      "sha256": "3a2a15caf5eaee8f082853aa3d33ecfbbd38e115dc699fd9eadfa05a7dbb8c25"
+    }
+  ],
+  "agents_cli_dataset": "portfolio.agents-cli.json",
+  "cases": 165,
+  "single_prompt_cases": 139,
+  "continued_conversation_cases": 26,
+  "new_project_install_destination": "tests/eval/datasets/portfolio-imported.json",
+  "run_from_target_root": "agents-cli eval run --dataset tests/eval/datasets/portfolio-imported.json --metrics custom_response_quality",
+  "native_adk_alternative": "adk eval ./app PATH_TO_BUNDLE/portfolio.evalset.json --config_file_path PATH_TO_BUNDLE/test_config.json",
+  "path_policy": "Old source paths are relative provenance within source_snapshot.zip. Neither runner dataset contains old absolute paths or requires the original project.",
+  "reference_policy": "Old reference answers retained, not re-certified against the target corpus. Alignment candidates do not verify factual agreement or completeness.",
+  "configured_metric": {
+    "name": "custom_response_quality",
+    "threshold": 4.0,
+    "scale": "1 to 5",
+    "constraints_enforced_deterministically": false
+  },
+  "history_policy": "agents-cli uses continued-conversation events containing original assistant history. Native ADK replays history user prompts and regenerates previous replies.",
+  "source_id_policy": "No old source/chunk IDs injected as target expectations. Source mapping remains reviewable in separate sidecars.",
+  "target_files_modified": false,
+  "agent_run_or_external_calls_performed": false
+}

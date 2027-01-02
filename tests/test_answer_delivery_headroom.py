@@ -1,5 +1,3 @@
-from tests.review_fixtures import in_requested_critic_format, structured_sdk_response
-
 """Real truncation envelopes with explicitly synthetic SDK recovery controls."""
 
 import json
@@ -19,7 +17,11 @@ from app.graph.state import (
     GeneratedAnswer,
     GuardrailScoring,
 )
-from tests.review_fixtures import critic_report
+from tests.review_fixtures import (
+    critic_report,
+    in_requested_critic_format,
+    structured_sdk_response,
+)
 
 CAPTURE = json.loads(
     (Path(__file__).parent / "fixtures/answer_delivery_failures.json").read_text()

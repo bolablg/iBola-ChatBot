@@ -1,9 +1,7 @@
-import json
-import logging
 import os
 import time
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -166,7 +164,6 @@ async def archive_unavailable_handler(request: Request, exc: ArchiveUnavailable)
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     """Global exception handler for all endpoints."""
-    import traceback
     from datetime import datetime
 
     error_details = {

@@ -22,7 +22,6 @@ from app.services.evidence_policy import (
 )
 from app.services.service_inventory import inventory_followup, scoped_inventory_draft
 from pipeline.chunker import IntelligentChunker
-from scripts.run_eval import check_facts
 from tests.review_fixtures import critic_report, reviewed_answer
 
 QUESTION = "Which production services did he personally design and operate?"

@@ -1,6 +1,5 @@
 """A geographic scope record must retain the operating-market/HQ distinction."""
 
-import json
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -11,7 +10,6 @@ from app.graph.nodes import verify_grounding_node
 from app.graph.state import CriticReport
 from app.services.evidence_policy import (
     constraint_failures,
-    prepare_evidence,
     preserve_requested_evidence,
 )
 from tests.review_fixtures import critic_report, reviewed_answer
@@ -24,7 +22,7 @@ QUERY = "Clarify team growth and countries without adding undocumented facts."
 def geography_doc(**metadata):
     section = "GEOGRAPHIC SCOPE"
     text = (
-        Path("data/19_owner_confirmed_scope.txt")
+        (Path(__file__).resolve().parents[1] / "data/19_owner_confirmed_scope.txt")
         .read_text()
         .split(section + "\n\n")[1]
         .split("\n\n")[0]

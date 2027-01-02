@@ -1,4 +1,3 @@
-import types
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -7,12 +6,6 @@ from langchain_core.documents import Document
 
 def _import_agentic_modules():
     with (
-        patch.dict(
-            "sys.modules",
-            {
-                "sentence_transformers": types.SimpleNamespace(CrossEncoder=Mock()),
-            },
-        ),
         patch("langchain_chroma.Chroma") as mock_chroma,
         patch("utils.embedder.get_embeddings", return_value=Mock()),
     ):

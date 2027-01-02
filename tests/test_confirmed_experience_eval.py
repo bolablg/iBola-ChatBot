@@ -8,9 +8,19 @@ import pytest
 from app.services.evidence_policy import documentation_limits
 from scripts.run_eval import _confirmed_experience_limit, check_facts
 
-CASE = json.loads(Path("tests/fixtures/confirmed_experience_limit.json").read_text())
+CASE = json.loads(
+    (
+        Path(__file__).resolve().parents[1]
+        / "tests/fixtures/confirmed_experience_limit.json"
+    ).read_text()
+)
 TARGET = "Spark Structured Streaming"
-LIVE_CASE = json.loads(Path("tests/fixtures/live_deployment_limit.json").read_text())
+LIVE_CASE = json.loads(
+    (
+        Path(__file__).resolve().parents[1]
+        / "tests/fixtures/live_deployment_limit.json"
+    ).read_text()
+)
 
 
 def test_actual_grounded_http_answer_satisfies_the_unchanged_unknown_assertion():

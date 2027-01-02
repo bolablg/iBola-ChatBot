@@ -4,18 +4,13 @@
 # Testing
 pytest==9.0.3
 pytest-asyncio==1.4.1
-pytest-mock==3.11.1
 pytest-cov==4.1.0
-pytest-html==4.1.1
 
 # Code Quality
 black==26.10.1
 isort==5.13.2
 flake8==7.1.0
 mypy==1.11.1
-
-# Performance Testing
-locust==2.15.1
 
 # Development Tools
 pre-commit==3.4.0
@@ -28,6 +23,5 @@ bandit==1.9.4
 # dependency scan remains pip-audit; static analysis remains Bandit.
 msgpack>=1.2.3,<2
 
-# Documentation
-mkdocs==1.6.1
-mkdocs-material==9.7.7
+# Safe XML parsing for structured prompt assertions
+defusedxml==0.7.1

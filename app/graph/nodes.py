@@ -43,7 +43,6 @@ from app.graph.state import (
     CondensedQuery,
     CriticReport,
     GeneratedAnswer,
-    GradeDocuments,
     GuardrailScoring,
     QueryRewrite,
     ReasoningStep,
@@ -1449,7 +1448,6 @@ def generate_node(state: dict) -> dict:
 
 # Keep failed verification concise and respect requests for no outreach.
 def _insufficient_answer(state: dict) -> str:
-    language = "English"
     lang = "en"
     return INSUFFICIENT_EVIDENCE_ANSWERS[lang].format(
         contact_email=config.CONTACT_EMAIL

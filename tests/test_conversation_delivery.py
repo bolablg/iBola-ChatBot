@@ -1,24 +1,16 @@
 import asyncio
 import json
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import Mock
 
 import pytest
 
 
 @pytest.fixture
-def conversation_service(monkeypatch):
-    from app import history_store
+def conversation_service(monkeypatch, isolated_routes):
     from app.routes import streaming
 
     service = Mock(session_data={})
     monkeypatch.setattr(streaming, "_agentic_service", service)
-    monkeypatch.setattr(history_store, "_redis_client", None)
-    monkeypatch.setattr(history_store, "_firestore_client", None)
-    monkeypatch.setattr(history_store, "_chat_histories", {})
-    monkeypatch.setattr(
-        streaming.cache_service, "get_cached_response", AsyncMock(return_value=None)
-    )
-    monkeypatch.setattr(streaming.cache_service, "set_cached_response", AsyncMock())
     return service
 
 

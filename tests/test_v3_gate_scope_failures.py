@@ -10,7 +10,6 @@ from app.services.evidence_policy import (
     constraint_failures,
     describe_constraints,
     prepare_evidence,
-    preserve_requested_evidence,
 )
 
 CASES = {

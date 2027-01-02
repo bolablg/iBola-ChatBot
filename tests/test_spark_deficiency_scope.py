@@ -14,7 +14,12 @@ from app.services.evidence_policy import constraint_failures
 from scripts.run_eval import check_facts
 from tests.review_fixtures import critic_report
 
-CASE = json.loads(Path("tests/fixtures/spark_deficiency_failure.json").read_text())
+CASE = json.loads(
+    (
+        Path(__file__).resolve().parents[1]
+        / "tests/fixtures/spark_deficiency_failure.json"
+    ).read_text()
+)
 RESULT = CASE["captured_result"]
 ROW = CASE["golden_assertions"]
 RULE = "deficiency_requires_same_tool_evidence"

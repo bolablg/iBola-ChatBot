@@ -1,69 +1,114 @@
-"""
-CRITICAL API endpoint tests.
-Only the most essential API tests to validate basic functionality.
-"""
+"""HTTP contracts with a real graph, scripted provider, and isolated state."""
 
-import os
-import sys
-from unittest.mock import patch
+from unittest.mock import Mock
 
-from fastapi.testclient import TestClient
+import pytest
 
-# Add project root to path
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-# Mock the config validation before importing the app
-with patch("config.validate_config"):
-    from app.main import app
-
-client = TestClient(app)
+pytestmark = pytest.mark.integration
 
 
-class TestCriticalAPI:
-    """CRITICAL: Test only the most essential API endpoints."""
+def test_health_reports_deterministic_metrics(test_client, monkeypatch):
+    import psutil
 
-    def test_health_endpoint_works(self):
-        """CRITICAL: Test that health endpoint responds."""
-        response = client.get("/health")
-        assert response.status_code in [200, 503]  # 503 acceptable if services down
-        if response.status_code == 200:
-            data = response.json()
-            assert "status" in data
-
-    def test_welcome_endpoint_basic(self):
-        """CRITICAL: Test welcome endpoint basic functionality."""
-        welcome_data = {
-            "session_id": "api_test_001",
-            "browser_language": "en-US",
-        }
-        response = client.post("/welcome", json=welcome_data)
-        assert response.status_code == 200
-
-        result = response.json()
-        assert "welcome_messages" in result
-
-    def test_chat_endpoint_basic(self):
-        """CRITICAL: Test chat endpoint accepts requests and returns proper format."""
-        chat_data = {
-            "user_input": "Hi",
-            "session_id": "api_test_002",
-            "user_language": "en",
-        }
-
-        response = client.post("/chat", json=chat_data)
-
-        assert response.status_code == 200, (
-            f"Chat endpoint returned {response.status_code}, expected 200. "
-            f"Body: {response.text[:300]}"
-        )
-
-        result = response.json()
-        assert "answer" in result
-        assert "agent_type" in result
-        assert (
-            len(result["answer"]) > 0
-        ), "Chat response must contain a non-empty answer"
+    cpu = Mock(return_value=12.5)
+    monkeypatch.setattr(psutil, "cpu_percent", cpu)
+    response = test_client.get("/health")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["status"] == "healthy"
+    assert data["system"]["cpu_usage"] == "12.5%"
+    cpu.assert_called_once_with(interval=1)
 
 
-# ===== END OF CRITICAL API TESTS =====
-# All additional API tests have been removed to focus on core functionality
+def test_welcome_returns_localized_messages(test_client):
+    response = test_client.post(
+        "/welcome", json={"session_id": "welcome-test", "browser_language": "en-US"}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["welcome_messages"]
+    assert data["detected_language"] == "en"
+    assert data["session_id"] == "welcome-test"
+
+
+@pytest.mark.parametrize("path", ["/chat", "/ask-agentic", "/ask"])
+def test_knowledge_routes_deliver_verified_graph_result(
+    test_client, grounded_workflow, path
+):
+    from app.history_store import get_history
+
+    record, script = grounded_workflow
+    response = test_client.post(
+        path,
+        json={
+            "user_input": record.question,
+            "session_id": "api-graph",
+            "stream": False,
+        },
+    )
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["answer"] == record.answer
+    assert data["agent_type"] == ("simple_rag" if path == "/ask" else "professional")
+    assert data["confidence"] == 0.9
+    assert data["grounding_checked"] is True
+    assert data["evidence"][0]["source"] == record.document.metadata["source"]
+    assert data["evidence"][0]["retrieval_score"] == 0.9
+    assert len(script.calls) == 4
+    assert get_history("api-graph") == [(record.question, record.answer)]
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"user_input": " ", "session_id": "valid"},
+        {"user_input": "Hello", "session_id": "bad/id"},
+        {"user_input": "x" * 1001, "session_id": "valid"},
+    ],
+)
+def test_invalid_chat_is_rejected_before_graph_execution(test_client, payload):
+    response = test_client.post("/chat", json=payload)
+    assert response.status_code == 422
+    assert response.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    "origin,allowed",
+    [("https://www.bolablg.com", True), ("https://example.invalid", False)],
+)
+def test_cors_preflight_obeys_origin_boundary(test_client, origin, allowed):
+    response = test_client.options(
+        "/chat", headers={"Origin": origin, "Access-Control-Request-Method": "POST"}
+    )
+    assert response.status_code == (200 if allowed else 400)
+    assert response.headers.get("access-control-allow-origin") == (
+        origin if allowed else None
+    )
+
+
+@pytest.mark.parametrize(
+    "path,key",
+    [("/cache/stats", "cache_stats"), ("/rate-limit/stats", "rate_limit_stats")],
+)
+def test_monitoring_stats_contract(test_client, path, key):
+    response = test_client.get(path)
+    assert response.status_code == 200
+    assert isinstance(response.json()[key], dict)
+    assert response.json()["timestamp"]
+
+
+def test_rate_limit_returns_429_and_retry_header(test_client, monkeypatch):
+    from app import main
+    from app.services.rate_limiting import RateLimiter
+
+    monkeypatch.setenv("DISABLE_RATE_LIMITING", "false")
+    limiter = RateLimiter()
+    limiter.endpoint_limits["/chat"]["per_minute"] = 1
+    monkeypatch.setattr(main, "rate_limiter", limiter)
+    # Validation still consumes the first admitted request, without invoking a graph.
+    assert test_client.post("/chat", json={}).status_code == 422
+    response = test_client.post("/chat", json={})
+    assert response.status_code == 429
+    assert 1 <= int(response.headers["retry-after"]) <= 60
+    assert response.json()["error"] == "Rate limit exceeded"

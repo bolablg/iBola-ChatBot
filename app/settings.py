@@ -7,12 +7,11 @@ This is the modern replacement for the flat config.py module.
 
 from __future__ import annotations
 
-import os
 from functools import lru_cache
 from pathlib import Path
 from typing import List, Literal, Optional
 
-from pydantic import AliasChoices, Field, SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from config import CALENDAR_BOOKING_URL
@@ -36,11 +35,7 @@ class LLMSettings(BaseSettings):
     generation_thinking_budget: int = 256
     verifier_model_name: str = "gemini-3.5-flash-lite"
     verifier_thinking_level: Literal["minimal", "low", "medium", "high"] = "low"
-    guardrail_temperature: float = 0.0
-    grading_temperature: float = 0.0
-    rewrite_temperature: float = 0.3
     generation_temperature: float = 0.7
-    guardrail_threshold: int = 60
     max_retrieval_attempts: int = 2
     # Claim-level grounding verifier after generate (fail closed on
     # unsupported profile claims). One extra temperature-0 call per turn.
@@ -143,9 +138,7 @@ class CacheSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="CACHE_")
 
     response_ttl: int = 1800  # 30 minutes
-    session_ttl: int = 3600  # 1 hour
     language_ttl: int = 7200  # 2 hours
-    redis_url: Optional[str] = None
 
 
 class TracingSettings(BaseSettings):
@@ -181,10 +174,28 @@ class AppSettings(BaseSettings):
         env_file=str(_PROJECT_ROOT / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
+        hide_input_in_errors=True,
     )
 
     # --- API keys ---
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
+
+    # Reviewed native-JSON scope excludes LangSmith tracing and remote clients.
+    langsmith_tracing: bool = Field(
+        default=False, alias="LANGSMITH_TRACING", exclude=True
+    )
+    langchain_tracing: bool = Field(
+        default=False, alias="LANGCHAIN_TRACING", exclude=True
+    )
+    langchain_tracing_v2: bool = Field(
+        default=False, alias="LANGCHAIN_TRACING_V2", exclude=True
+    )
+    langsmith_api_key: SecretStr | None = Field(
+        default=None, alias="LANGSMITH_API_KEY", exclude=True, repr=False
+    )
+    langchain_api_key: SecretStr | None = Field(
+        default=None, alias="LANGCHAIN_API_KEY", exclude=True, repr=False
+    )
 
     # --- GCP ---
     gcp_project_id: str = Field(default="", alias="GCP_PROJECT_ID")
@@ -220,10 +231,6 @@ class AppSettings(BaseSettings):
         alias="ALLOWED_ORIGIN_REGEX",
     )
 
-    # --- Session ---
-    session_timeout_minutes: int = Field(default=30, alias="SESSION_TIMEOUT_MINUTES")
-    max_redirect_count: int = Field(default=3, alias="MAX_REDIRECT_COUNT")
-
     # --- Languages ---
     supported_languages: List[str] = Field(
         default=["en"],
@@ -240,6 +247,29 @@ class AppSettings(BaseSettings):
     cache: CacheSettings = Field(default_factory=CacheSettings)
     handoff: HandoffSettings = Field(default_factory=HandoffSettings)
     tracing: TracingSettings = Field(default_factory=TracingSettings)
+
+    @model_validator(mode="after")
+    def validate_serialization_configuration(self):
+        from app.services.serialization_policy import validate_serialization_policy
+
+        validate_serialization_policy(
+            {
+                "LANGSMITH_TRACING": str(self.langsmith_tracing),
+                "LANGCHAIN_TRACING": str(self.langchain_tracing),
+                "LANGCHAIN_TRACING_V2": str(self.langchain_tracing_v2),
+                "LANGSMITH_API_KEY": (
+                    self.langsmith_api_key.get_secret_value()
+                    if self.langsmith_api_key
+                    else ""
+                ),
+                "LANGCHAIN_API_KEY": (
+                    self.langchain_api_key.get_secret_value()
+                    if self.langchain_api_key
+                    else ""
+                ),
+            }
+        )
+        return self
 
     @field_validator("gemini_api_key")
     @classmethod

@@ -5,9 +5,9 @@ All LLM calls that require deterministic parsing use Pydantic structured outputs
 
 import unicodedata
 from copy import deepcopy
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Dict, List, Literal, Optional, Tuple
+from typing import Any, Dict, List, Literal, Tuple
 
 from langchain_core.documents import Document
 from pydantic import (
@@ -79,15 +79,6 @@ class GuardrailScoring(BaseModel):
             "question is already English."
         ),
     )
-
-
-class GradeDocuments(BaseModel):
-    """Binary relevance grading for a retrieved document — temperature 0.0."""
-
-    is_relevant: bool = Field(
-        description="True if the document helps answer the query."
-    )
-    reasoning: str = Field(default="", description="Brief explanation.")
 
 
 class BatchGradeResult(BaseModel):
@@ -353,50 +344,6 @@ class ReasoningStep(BaseModel):
     node: str
     action: str
     detail: str = ""
-
-
-# ---------------------------------------------------------------------------
-# Graph State — passed through every node
-# ---------------------------------------------------------------------------
-
-
-@dataclass
-class GraphState:
-    """Mutable state passed through the LangGraph workflow."""
-
-    # --- Input ---
-    query: str = ""
-    chat_history: List[Tuple[str, str]] = field(default_factory=list)
-    session_id: str = ""
-    user_language: str = "en"
-
-    # --- Routing ---
-    category: AgentCategory = AgentCategory.PROFESSIONAL
-    guardrail_score: int = 50
-    routing_destination: RoutingDestination = RoutingDestination.RETRIEVE
-
-    # --- Retrieval ---
-    documents: List[Document] = field(default_factory=list)
-    graded_documents: List[Document] = field(default_factory=list)
-
-    # --- Generation ---
-    answer: str = ""
-    confidence: float = 0.0
-
-    # --- Control flow ---
-    retrieval_attempts: int = 0
-    max_retrieval_attempts: int = 2
-    rewritten_query: str = ""
-
-    # --- Metadata ---
-    agent_type: str = "professional"
-    reasoning_steps: List[ReasoningStep] = field(default_factory=list)
-    actions: List[Dict[str, Any]] = field(default_factory=list)
-    redirect_count: int = 0
-    should_end_chat: bool = False
-
-    # --- Request context (for logging) ---
-    request_info: Dict[str, Any] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------

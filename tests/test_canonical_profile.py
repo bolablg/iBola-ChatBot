@@ -197,7 +197,9 @@ class TestNoStaleCodePaths:
     """Code-level guards: wrong answers must not be reachable from code."""
 
     def test_no_canned_profile_answers_in_service(self):
-        source = Path("app/graph/service.py").read_text(encoding="utf-8")
+        source = (
+            Path(__file__).resolve().parents[1] / "app/graph/service.py"
+        ).read_text(encoding="utf-8")
         assert "Head of Data at Gozem" not in source
         assert "_welcome_prompt_response" not in source
 

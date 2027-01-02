@@ -1,7 +1,5 @@
 """Boundaries demonstrated by the focused release's native evaluation."""
 
-import json
-import re
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -23,7 +21,6 @@ from app.services.evidence_policy import (
     constraint_failures,
     experience_resolution_failures,
 )
-from scripts.run_eval import load_golden
 from tests.review_fixtures import critic_report, reviewed_answer
 
 ROOT = Path(__file__).resolve().parents[1]

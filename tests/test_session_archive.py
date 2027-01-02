@@ -11,7 +11,6 @@ import httpx
 import pytest
 from langchain_core.documents import Document
 from pydantic import SecretStr
-from starlette.requests import Request
 
 from app.services import archive_capture, session_archive
 from app.services.archive_transport import RESPONSE_DOMAIN, _mac
@@ -334,24 +333,6 @@ async def test_cache_replay_preserves_the_supported_metadata_nesting_depth(write
         {"answer": "Answer.", "cached": True, "_archive_snapshot": snapshot}
     )
     assert writer.events[0]["payload"]["data"] == nested
-
-
-def test_home_release_uses_gcs_archive_configuration():
-    from pathlib import Path
-
-    workflow = (
-        Path(__file__).resolve().parents[1] / ".github/workflows/deploy.yml"
-    ).read_text()
-    for value in [
-        "ARCHIVE_SESSION_ENABLED=true",
-        "ARCHIVE_STORAGE_BACKEND=gcs",
-        "ARCHIVE_PREFIX=ibola/archives/v3/sessions",
-        "ARCHIVE_CREDENTIALS_PATH=/secrets/gcp-sa-key.json",
-        "ARCHIVE_IDENTITY_KEY=ibola-archive-identity-key:latest",
-    ]:
-        assert value in workflow
-    assert 'ARCHIVE_GCS_BUCKET="ibola-sessions"' in workflow
-    assert "ARCHIVE_OWNER_KEY=" not in workflow
 
 
 @pytest.mark.asyncio

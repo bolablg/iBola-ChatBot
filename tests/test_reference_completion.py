@@ -314,7 +314,11 @@ def test_restored_reference_requires_verification_of_the_actual_final_text(accep
 
 
 def test_ci_profile_warmups_send_both_request_optouts_without_changing_flow():
-    workflow = yaml.safe_load(Path(".github/workflows/deploy.yml").read_text())
+    workflow = yaml.safe_load(
+        (
+            Path(__file__).resolve().parents[1] / ".github/workflows/deploy.yml"
+        ).read_text()
+    )
     commands = []
     for job in workflow["jobs"].values():
         for step in job.get("steps", []):

@@ -227,7 +227,6 @@ def test_json_sse_legacy_and_simple_routes_pass_request_local_preference_and_byp
     header,
     quiet,
 ):
-    from app import history_store
     from app.routes import streaming
 
     instance = Mock(session_data={})
@@ -236,9 +235,6 @@ def test_json_sse_legacy_and_simple_routes_pass_request_local_preference_and_byp
         "agent_type": "professional",
     }
     monkeypatch.setattr(streaming, "_agentic_service", instance)
-    monkeypatch.setattr(history_store, "_redis_client", None)
-    monkeypatch.setattr(history_store, "_firestore_client", None)
-    monkeypatch.setattr(history_store, "_chat_histories", {})
     read = AsyncMock(return_value=None)
     write = AsyncMock()
     monkeypatch.setattr(streaming.cache_service, "get_cached_response", read)
@@ -262,7 +258,6 @@ def test_json_sse_legacy_and_simple_routes_pass_request_local_preference_and_byp
 
 
 def test_quiet_request_cannot_replay_a_cached_sent_claim(test_client, monkeypatch):
-    from app import history_store
     from app.routes import streaming
 
     instance = Mock(session_data={})
@@ -271,9 +266,6 @@ def test_quiet_request_cannot_replay_a_cached_sent_claim(test_client, monkeypatc
         "agent_type": "lead_capture",
     }
     monkeypatch.setattr(streaming, "_agentic_service", instance)
-    monkeypatch.setattr(history_store, "_redis_client", None)
-    monkeypatch.setattr(history_store, "_firestore_client", None)
-    monkeypatch.setattr(history_store, "_chat_histories", {})
     read = AsyncMock(return_value={"answer": "Your message has been sent."})
     monkeypatch.setattr(streaming.cache_service, "get_cached_response", read)
     monkeypatch.setattr(streaming.cache_service, "set_cached_response", AsyncMock())

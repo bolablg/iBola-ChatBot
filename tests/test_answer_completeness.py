@@ -9,7 +9,12 @@ from app.graph.answer_completeness import (
     preserve_primary_language,
     preserve_requested_degrees,
 )
-from tests.review_fixtures import critic_report, reviewed_answer
+from tests.review_fixtures import (
+    critic_report,
+    review_sequence,
+    reviewed_answer,
+    scripted_review,
+)
 
 
 @pytest.fixture
@@ -113,7 +118,6 @@ def test_final_verifier_correction_remains_final(
     primary_language_doc, verifier_drops_language
 ):
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import CriticReport
 
     llm = Mock()
     llm.with_structured_output.return_value.invoke.return_value = critic_report(
@@ -272,7 +276,7 @@ def test_completion_status_cannot_leak_from_unrecognized_credential_heading(
 
 def test_degree_completion_does_not_override_verifier_correction():
     from app.graph.nodes import verify_grounding_node
-    from app.graph.state import CriticReport
+    from app.graph.state import CriticReport, GeneratedAnswer
 
     document = Document(
         page_content=(
@@ -281,13 +285,26 @@ def test_degree_completion_does_not_override_verifier_correction():
         ),
         metadata={"source": "06_education.txt"},
     )
+    revision = "He holds a Master of Science in Statistics from University."
+    critic = Mock()
+    critic.invoke.side_effect = review_sequence(
+        [
+            scripted_review(
+                is_grounded=False,
+                unsupported_claims=["Unsupported doctoral degree"],
+            ),
+            scripted_review(is_grounded=True),
+        ]
+    )
+    reviser = Mock()
+    reviser.invoke.return_value = GeneratedAnswer(answer=revision)
     llm = Mock()
-    llm.with_structured_output.return_value.invoke.return_value = critic_report(
-        is_grounded=False, issues=["degree"]
+    llm.with_structured_output.side_effect = lambda schema, **kwargs: (
+        critic if issubclass(schema, CriticReport) else reviser
     )
     state = {
         "query": "What degree does he hold?",
-        "answer": "I do not have details on the degree.",
+        "answer": "He holds a doctoral degree in Statistics.",
         "context_documents": [document],
         "agent_type": "professional",
         "user_language": "en",
@@ -296,9 +313,17 @@ def test_degree_completion_does_not_override_verifier_correction():
     }
     with patch("app.graph.nodes._get_llm", return_value=llm):
         result = verify_grounding_node(state)
-    assert result["grounding_checked"] is False
-    assert "Data Director" not in result["answer"]
-    assert llm.with_structured_output.return_value.invoke.call_count == 2
+    assert result["grounding_checked"] is True
+    assert result["answer"] == revision
+    assert "doctoral" not in result["answer"]
+    assert critic.invoke.call_count == 2
+    reviser.invoke.assert_called_once()
+    assert reviewed_answer(critic.invoke.call_args.args[0][-1].content) == revision
+    assert [
+        step.action
+        for step in result["reasoning_steps"]
+        if step.node in {"critic", "reviser"}
+    ] == ["rejected", "revised", "revision_approved"]
 
 
 def test_does_not_add_degrees_when_not_requested_or_not_retrieved():

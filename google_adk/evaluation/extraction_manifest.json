@@ -1,0 +1,1279 @@
+{
+  "format_version": "1.0",
+  "created_at_utc": "2026-12-06T23:58:23.995509+00:00",
+  "requirements_source": "https://chatgpt.com/share/6b15f433-7fa8-83e9-a514-ac09f9763d94",
+  "source_root_role": "Provenance only, all artifact paths are relative to this directory.",
+  "source_commit": "7c7013dd67c42d1e1d773e9d9aa44e431c11e16e",
+  "source_state": "working_tree_snapshot_not_committed_HEAD",
+  "scope": {
+    "python": "tests/**/*.py",
+    "fixtures": "tests/fixtures/**/*",
+    "reference_datasets": "eval/*.jsonl",
+    "archive_backend": "deploy/r2-archive/test/**/*"
+  },
+  "counts": {
+    "source_files": 103,
+    "test_functions": 666,
+    "reference_cases": 165,
+    "static_input_and_observation_cases": 661,
+    "adk_cases": 165,
+    "duplicate_groups": 106,
+    "unresolved_parameterizations": 32,
+    "test_dispositions": {
+      "implementation_only": 481,
+      "static_inputs_extracted_requires_review": 153,
+      "static_inputs_extracted_requires_review;unresolved_dynamic_parameters": 1,
+      "implementation_only;unresolved_dynamic_parameters": 31
+    },
+    "facets": {
+      "retrieval": 200,
+      "conversational": 166,
+      "negative": 37,
+      "security": 50
+    }
+  },
+  "coverage_note": "Every Python test definition is retained. Only statically recognized inputs are normalized. Dynamic fixtures, helper-generated questions, class attributes and comprehensions may require review; original files are retained in source_snapshot.zip. TypeScript tests are archived without conversion.",
+  "source_files": [
+    {
+      "source_file": "deploy/r2-archive/test/archive.test.ts",
+      "sha256": "d9e9092fbf9be9801dcaa3741ff40a0f57983ef63dc51ff15a72a824ec6be749",
+      "bytes": 15071
+    },
+    {
+      "source_file": "deploy/r2-archive/test/env.d.ts",
+      "sha256": "ba78f55e57cb24f4c0b51e8c900291aca82e0f4b628a39eac570062ae0d668be",
+      "bytes": 269
+    },
+    {
+      "source_file": "deploy/r2-archive/test/fixture-worker.ts",
+      "sha256": "469a88fcc81728b66ab0c396212caa8ddd35bf3163932e2363a711d2835852db",
+      "bytes": 3763
+    },
+    {
+      "source_file": "deploy/r2-archive/test/gateway.test.ts",
+      "sha256": "6628e45a20b5263954ad6ba310e99dd05a5e7e7805d250d9f91260c13dfbc086",
+      "bytes": 5385
+    },
+    {
+      "source_file": "deploy/r2-archive/test/independent-vectors.json",
+      "sha256": "a49ed28a4d900cb41931efa567adf8288ae89c51978865516982a0900355238b",
+      "bytes": 815
+    },
+    {
+      "source_file": "deploy/r2-archive/test/python-record.json",
+      "sha256": "28964e7479fd925cf019ab61508824325e12b1d146102ae8dab953a3014e5e6b",
+      "bytes": 762
+    },
+    {
+      "source_file": "deploy/r2-archive/test/record.test.ts",
+      "sha256": "2e51f22d94f77052c42f7c7351192d34ada0e2e04ca6a7f261f9869ce0c94401",
+      "bytes": 2506
+    },
+    {
+      "source_file": "eval/focused_skills.jsonl",
+      "sha256": "6dd835f47b81eefa6f3d2dbc199d4b3414a5759b67f9e20905b09259047b8539",
+      "bytes": 8771
+    },
+    {
+      "source_file": "eval/golden.jsonl",
+      "sha256": "6225bde71e19bc2963420a76866290e0ab28e6b4e03947b982a8352c3f532326",
+      "bytes": 94946
+    },
+    {
+      "source_file": "tests/__init__.py",
+      "sha256": "262041679eebd9124e8a558b37913d2b860d2055ac9732c35a6146aa3a0708dc",
+      "bytes": 43
+    },
+    {
+      "source_file": "tests/conftest.py",
+      "sha256": "80a70ed870330c8d538791dcf278b090b2f85a5ef2b8d29c60288648e26f13b1",
+      "bytes": 8237
+    },
+    {
+      "source_file": "tests/fixtures/answer_delivery_failures.json",
+      "sha256": "f77ac40be275da7688753abba467d2f6a1dd29415a746f178e5d704fb0d6d59f",
+      "bytes": 32177
+    },
+    {
+      "source_file": "tests/fixtures/confirmed_experience_limit.json",
+      "sha256": "8f47effa4b25ee486ffbf585d86729c5a8d2a7d9fb821a283ab489d8107d8990",
+      "bytes": 14300
+    },
+    {
+      "source_file": "tests/fixtures/confirmed_reference_scope_failures.json",
+      "sha256": "fe65c91be44185d38d3968f132326f3698738697e4a4508998306595afeb5d8f",
+      "bytes": 45018
+    },
+    {
+      "source_file": "tests/fixtures/contextual_handoff.cjs",
+      "sha256": "e1e068038bd747bfa8c1840d28523721168972cb36dc98bcf191a2b6df3a1293",
+      "bytes": 4070
+    },
+    {
+      "source_file": "tests/fixtures/edcb_release_omissions.json",
+      "sha256": "735faad26d33ef7c5e096d56a52cd9d2ada007b1c959b7c204dc9c2a419f5458",
+      "bytes": 33997
+    },
+    {
+      "source_file": "tests/fixtures/governance_retrieval.json",
+      "sha256": "c2934c61afff5ea40cb667f0f070e29878bb91bedd5bd35c4841bdd0cc912b84",
+      "bytes": 6931
+    },
+    {
+      "source_file": "tests/fixtures/grounding_scope_failures.json",
+      "sha256": "743bf481f9924466a78d8db4efac5b6373c711eeb14a12ca3c410f0f5f4af25e",
+      "bytes": 403772
+    },
+    {
+      "source_file": "tests/fixtures/inventory_conversation_coverage.json",
+      "sha256": "33959de3314a46a4feef4edec7c4ed11723554ed2c0dfbf33f3a85f0ee81adc9",
+      "bytes": 18742
+    },
+    {
+      "source_file": "tests/fixtures/live_deployment_limit.json",
+      "sha256": "216848ad88e03f756f5b52effe92005c6d0ccd3a5cb57077c4e88f3e735170a5",
+      "bytes": 14413
+    },
+    {
+      "source_file": "tests/fixtures/live_finops_relationship.json",
+      "sha256": "dfd7f6ee7bfe52f7b0b189415f8facce2c0ad0249a9f5fe4d277ee06b39f9d69",
+      "bytes": 7485
+    },
+    {
+      "source_file": "tests/fixtures/live_p1_failures.json",
+      "sha256": "df8b6a781c2ab92c92afa58ee8f0d2dd6d4ba67db8c4c31edc1e382c40407090",
+      "bytes": 17540
+    },
+    {
+      "source_file": "tests/fixtures/live_scope_relationships.json",
+      "sha256": "710075015117a2543421d7402bc8ab8cf0f480411235784818a39c3eefb8849c",
+      "bytes": 16412
+    },
+    {
+      "source_file": "tests/fixtures/management_scope_preflight.json",
+      "sha256": "df7cabc06fe5e126f4ded2ba5f515c85cb2606faf065b3f4b661b00a402764da",
+      "bytes": 9197
+    },
+    {
+      "source_file": "tests/fixtures/multilingual_geography_omission.json",
+      "sha256": "88c045b962c3919584617dc2d7e20e3c6edd984f12f83115a9e1ac7ac71e0c24",
+      "bytes": 8518
+    },
+    {
+      "source_file": "tests/fixtures/recruiter_frontend.cjs",
+      "sha256": "6bdc5884960f717c2531c78c958a2b4e08cd751c750d178bb603276f031df8eb",
+      "bytes": 6564
+    },
+    {
+      "source_file": "tests/fixtures/recruiter_questions.json",
+      "sha256": "78f087060ffd0e3d158a087f43ac435edf8b1fbc9724034a649ad9ca048d0134",
+      "bytes": 38354
+    },
+    {
+      "source_file": "tests/fixtures/reference_completion_failures.json",
+      "sha256": "8a9c63edfebf529536d3208d05e23849e5b018d49a3a26657c956fdbbdc35be2",
+      "bytes": 47332
+    },
+    {
+      "source_file": "tests/fixtures/release_scope_corrections.json",
+      "sha256": "c13bc7938ed6e7974ba2c00ba5028d88fae299c22409e24c071df6251d79e023",
+      "bytes": 27904
+    },
+    {
+      "source_file": "tests/fixtures/requested_detail_completion.json",
+      "sha256": "4de4ad7a2e56bd31d3a1b64289282938aab42e8d134b691635934ccdd6b5f992",
+      "bytes": 28004
+    },
+    {
+      "source_file": "tests/fixtures/routing_reliability_failures.json",
+      "sha256": "868b76ddf5007f395a218b2bcb434ac24628af461638fe27d6ea88eafe488a35",
+      "bytes": 39797
+    },
+    {
+      "source_file": "tests/fixtures/scoped_phrasing_failures.json",
+      "sha256": "bed609a3c6e93e0f371eceb01c0ab910bcf023923965878d35797e03afd53b25",
+      "bytes": 185460
+    },
+    {
+      "source_file": "tests/fixtures/service_project_binding_failures.json",
+      "sha256": "8291ac84dfe58056df3ce71978d31d7bd1a1f500945382d7fa798ec787353235",
+      "bytes": 40179
+    },
+    {
+      "source_file": "tests/fixtures/spark_deficiency_failure.json",
+      "sha256": "48f81786564c1caacd492de26e49f2868f42b0d43c66c0ba45b94322422426f1",
+      "bytes": 14349
+    },
+    {
+      "source_file": "tests/fixtures/tool_status_false_refusal.json",
+      "sha256": "eeadcb06031a3b4bdc63eae23754b47783dc99eb58b8ee56292a44363dd4f068",
+      "bytes": 12208
+    },
+    {
+      "source_file": "tests/fixtures/v3_gate_scope_failures.json",
+      "sha256": "058974b373d93a2e451d0a9ae8ab308759309d4952b6787bfa837dcbff70d651",
+      "bytes": 29362
+    },
+    {
+      "source_file": "tests/review_fixtures.py",
+      "sha256": "9de22817972ec6432f5b7faca98faad630c9823c7e2b9ddcee3cd9dbb4ed89b8",
+      "bytes": 3087
+    },
+    {
+      "source_file": "tests/test_agentic_rag.py",
+      "sha256": "a05390b42052d8ccdf79816bcc081faf2073bc8697dae67f54fa57714dff3f60",
+      "bytes": 5192
+    },
+    {
+      "source_file": "tests/test_answer_agents.py",
+      "sha256": "83ae936bfb7d37b3723d4f76c3d8e2e1b140815ca24e1c0ec40b7c97d1aacc7f",
+      "bytes": 27153
+    },
+    {
+      "source_file": "tests/test_answer_completeness.py",
+      "sha256": "21951e1bc70403b838784f26526f552298a1e55dbc414c2f07d421e88dbe5de3",
+      "bytes": 15979
+    },
+    {
+      "source_file": "tests/test_answer_delivery_headroom.py",
+      "sha256": "00b11cde006d442c0e550072a5650f9731ef36b9e711d36dfb236dc02671d970",
+      "bytes": 5848
+    },
+    {
+      "source_file": "tests/test_answer_sources.py",
+      "sha256": "f48afbf1654bcd56b0e2c2c2d78a0ed622a5c1397b047096f79f12cb8318f096",
+      "bytes": 3175
+    },
+    {
+      "source_file": "tests/test_api.py",
+      "sha256": "76363f18e0b640ac26a0ea9e7a18189ad29f32a3e78fd076db05df826699c4f9",
+      "bytes": 3968
+    },
+    {
+      "source_file": "tests/test_archive_capture.py",
+      "sha256": "ff4bb83d6c9ab2b8532fbe381d29d8dac7e2b02c006c611d31833ee175b7a892",
+      "bytes": 10642
+    },
+    {
+      "source_file": "tests/test_archive_transport.py",
+      "sha256": "cfdab480914cb3a6ae3d2206df821ee4268ab65b5ecea9d1c335d285d9567aad",
+      "bytes": 8939
+    },
+    {
+      "source_file": "tests/test_canonical_profile.py",
+      "sha256": "55206287b0a94fee5d3fe369d210e166943506b8f47604390daeca542beee997",
+      "bytes": 7361
+    },
+    {
+      "source_file": "tests/test_cdc_role_confirmation.py",
+      "sha256": "3e4f0b8b9c5c0ee22a92f88610d0d7a78bd62dc26dcf1c0ccfd4a8671abf0fad",
+      "bytes": 6297
+    },
+    {
+      "source_file": "tests/test_chat_archive_records.py",
+      "sha256": "b57b7e6b842482e5af4dd90c2c589a8ff34cfa513cc947de757ed4b115af4d95",
+      "bytes": 15106
+    },
+    {
+      "source_file": "tests/test_confirmed_experience_eval.py",
+      "sha256": "b319879152657da581bda152c5ca2b6541fa9555100a15c4efdad7b62774b28c",
+      "bytes": 6804
+    },
+    {
+      "source_file": "tests/test_confirmed_reference_scope.py",
+      "sha256": "d50e0d3d0346fc0d5a68b9e39287fa8cd659dfa30e93f9f42d73466519e685eb",
+      "bytes": 14233
+    },
+    {
+      "source_file": "tests/test_contextual_handoff.py",
+      "sha256": "9cc344fa4f1f95678589ac7eddfe60b61fa56c08f58932a1cd986e19bc8d031a",
+      "bytes": 13357
+    },
+    {
+      "source_file": "tests/test_conversation_delivery.py",
+      "sha256": "24db6a3d6c2b1e7cc29bf77f0bea0e9717d40370e3bce261ea09216ff0b82c0a",
+      "bytes": 11032
+    },
+    {
+      "source_file": "tests/test_conversational_analytics.py",
+      "sha256": "ed916509c0a6d6b150065c13cef04e06b979d29b1a808cd1097222bfee9da012",
+      "bytes": 10013
+    },
+    {
+      "source_file": "tests/test_delivery_scope_closure.py",
+      "sha256": "df3f1fa2cc008a9c0d501589e42be863826ce06bfbc9f74f9ef3828defe4f981",
+      "bytes": 11036
+    },
+    {
+      "source_file": "tests/test_eval_notification_optout.py",
+      "sha256": "fcabb700be0ebd8067b3a5b18ba365b2004d62b764493b2645cd10ae488c9ca0",
+      "bytes": 10050
+    },
+    {
+      "source_file": "tests/test_eval_trace_optout.py",
+      "sha256": "62406e21075ff4ea2bc56f808d73b0bf28bf48b222413a1fe10e694579db33a2",
+      "bytes": 2672
+    },
+    {
+      "source_file": "tests/test_feedback_scores.py",
+      "sha256": "e29eadd54ab9c9e5018da2606e416a2a99f632dee670e4709d3e6a84e0ccc464",
+      "bytes": 4692
+    },
+    {
+      "source_file": "tests/test_finops_scope_regression.py",
+      "sha256": "817a077ae65f5d2d51d1857d55b422c6b6565a62dc3c2567db8eb01a61f9a8e4",
+      "bytes": 3469
+    },
+    {
+      "source_file": "tests/test_focused_eval_corrections.py",
+      "sha256": "854f8002ddc84ed978de7da36b14d640e572632676838e442cf94662492f5ed8",
+      "bytes": 12313
+    },
+    {
+      "source_file": "tests/test_grounding_invariants.py",
+      "sha256": "b7b6a72b3537589de8a3bb1226177c7e42d827fc13a049500f814d0115838a86",
+      "bytes": 7736
+    },
+    {
+      "source_file": "tests/test_grounding_scope_completion.py",
+      "sha256": "83d39378473acae1e4371138aba1be930371242b0f25a19f280942bda0089966",
+      "bytes": 13713
+    },
+    {
+      "source_file": "tests/test_grounding_verifier.py",
+      "sha256": "cd464a9f8f4116b1897d0dcd01c0fcf295ad7203892eedad7060bdb18314e73b",
+      "bytes": 6201
+    },
+    {
+      "source_file": "tests/test_guardrail.py",
+      "sha256": "0477585f8db53376a358c6493cbc9c99b3097cc755f4d52b43ca99ad825648d0",
+      "bytes": 7476
+    },
+    {
+      "source_file": "tests/test_integration.py",
+      "sha256": "104cafa673439cfb1cf6dd58f16eff3826aab170d93c4ac7de51feeb478e8acc",
+      "bytes": 7542
+    },
+    {
+      "source_file": "tests/test_inventory_conversation_verification.py",
+      "sha256": "cff7422bd3b80bf05532ba6c4fe4e474ef333a922b29ada4ca0e42f2bc387834",
+      "bytes": 6119
+    },
+    {
+      "source_file": "tests/test_judge_format_recovery.py",
+      "sha256": "393b100b92d815d7ca86a1683c6fdb133a9f17142c4c3fe5ff02f13037b5e994",
+      "bytes": 5978
+    },
+    {
+      "source_file": "tests/test_live_p1_regressions.py",
+      "sha256": "ed29c6ba29640f015f43fe00d56ed2ba35b3be81567d85234e7192cb47bd1646",
+      "bytes": 13291
+    },
+    {
+      "source_file": "tests/test_live_scope_relationships.py",
+      "sha256": "c2094eb81e7f837ef6b58986e444eaad88ffe80b059a3880b2cbb2732d85a5af",
+      "bytes": 32084
+    },
+    {
+      "source_file": "tests/test_management_scope_retrieval.py",
+      "sha256": "62e171a9f6849b44175e14f00fac38eb093bb2a1e44bfb6b295f1cf3579651fe",
+      "bytes": 7272
+    },
+    {
+      "source_file": "tests/test_multilingual_geography.py",
+      "sha256": "b0ad8f102bd9dd54c7b1142d0e4f2f37bad6a59575a2cbd2a855ade308d72080",
+      "bytes": 6248
+    },
+    {
+      "source_file": "tests/test_numeric_grounding.py",
+      "sha256": "f625ab49d4645e24df7945c5532c6165909b707ebe4320a54a56f97f6e9840d8",
+      "bytes": 13513
+    },
+    {
+      "source_file": "tests/test_operational_services.py",
+      "sha256": "20e5a5084f3b165d961961887842ad2bb7631454534f8ac77c0e26a9cc767fc2",
+      "bytes": 10187
+    },
+    {
+      "source_file": "tests/test_owner_production_confirmations.py",
+      "sha256": "eb673c65f65dc581946e43776c6f01bfa5a8c12bf98761df7e0cdc8e0b4cabd1",
+      "bytes": 5954
+    },
+    {
+      "source_file": "tests/test_prompt_data_boundaries.py",
+      "sha256": "6bafdccdabf436b6891496683e0daf0cde8946c2475a1b5e0f1b5761ee0f18a1",
+      "bytes": 4787
+    },
+    {
+      "source_file": "tests/test_prompt_harness.py",
+      "sha256": "7fbff6cbcd89923008b95d7e93cfe4e42cdeefa66b8fa9d21ea1ff3e1c45ad10",
+      "bytes": 8764
+    },
+    {
+      "source_file": "tests/test_prompt_repair_regressions.py",
+      "sha256": "0c038e93192696ccbefda4f76e1778a3bad64d0f4a5c2321dea7b7c74ba75dbd",
+      "bytes": 21249
+    },
+    {
+      "source_file": "tests/test_rag_architecture.py",
+      "sha256": "fe9457a768b3bacb97c615aeda7f415419f8489050bf25b95530d8148be9026c",
+      "bytes": 16500
+    },
+    {
+      "source_file": "tests/test_recruiter_eval_gate.py",
+      "sha256": "029dbb673b9c68fb0a2ed0efe2e10073718ed07c7689da81f263ccb37b9db0f3",
+      "bytes": 6128
+    },
+    {
+      "source_file": "tests/test_recruiter_evidence.py",
+      "sha256": "b025c5f0f9d8f55997622ac002244c7aba8a8f9dd427b5f2df6f81cd8c4f7165",
+      "bytes": 34619
+    },
+    {
+      "source_file": "tests/test_recruiter_frontend.py",
+      "sha256": "ab4db3ea0bedd7cd87c369e3d192c9a60a8ac4c5755a0f47ecdd7f87ca66c3f3",
+      "bytes": 1163
+    },
+    {
+      "source_file": "tests/test_recruiter_routing.py",
+      "sha256": "c0c30820c0e31d434e0bef9cf9b5c38321bff6b7d94e96a6e35c451272d8e3fa",
+      "bytes": 3834
+    },
+    {
+      "source_file": "tests/test_reference_completion.py",
+      "sha256": "05085cdac992579eabd237c022087e17406ba37001ea38960a0def6ecc3da0d5",
+      "bytes": 11731
+    },
+    {
+      "source_file": "tests/test_release_inventory_omissions.py",
+      "sha256": "4aa1e6d0cf30d9f695d007970e6f24c5a781b798d3ef3ae8dca0db1174895ca2",
+      "bytes": 9767
+    },
+    {
+      "source_file": "tests/test_release_packaging.py",
+      "sha256": "d1df366985f88b91012a889b7e107dc65f2b653a7e73d143d035e824f1acefae",
+      "bytes": 1772
+    },
+    {
+      "source_file": "tests/test_release_scope_corrections.py",
+      "sha256": "1689d44afa43becac4db2526ff0e0fe61ca50a36a0aa5604b58644c96d4a9d44",
+      "bytes": 2577
+    },
+    {
+      "source_file": "tests/test_reliability.py",
+      "sha256": "66b0b6ee4d612744462cb3623b26ce08221381caa499c97bdd929df2f6b6861a",
+      "bytes": 7423
+    },
+    {
+      "source_file": "tests/test_requested_detail_completion.py",
+      "sha256": "214028153e34e9cf9acd9bf1866ef77c7df89a7277215f124e7f2e9fe0cbc857",
+      "bytes": 7271
+    },
+    {
+      "source_file": "tests/test_response_duplicates.py",
+      "sha256": "7e8f48dcceb2bd409f17d597eb879c3a307795f27f67eaf152326454cc1a05d5",
+      "bytes": 2212
+    },
+    {
+      "source_file": "tests/test_retrieval_tuning.py",
+      "sha256": "1aebb797619254f72b0037e51b15bc9ef448e4dc7f1a2601eec35508ff2ea734",
+      "bytes": 8856
+    },
+    {
+      "source_file": "tests/test_routing_reliability.py",
+      "sha256": "d59577316d717fde1682eb0a7a1ab6c34afd2c425e1df8d8a575528ea67ad98b",
+      "bytes": 15798
+    },
+    {
+      "source_file": "tests/test_security_exceptions.py",
+      "sha256": "ff992733502aaffc5dabd435646bbf7c44d08b145bee38190e414c057f60f45f",
+      "bytes": 4109
+    },
+    {
+      "source_file": "tests/test_security_guards.py",
+      "sha256": "c19b5ba83def35be3b20ae61ee15f8ab702318030fe451652045c8235ef42f09",
+      "bytes": 4963
+    },
+    {
+      "source_file": "tests/test_service_inventory.py",
+      "sha256": "b3545a171a347e6a7dca6ca4d42855b40f80907d819742105a02cf7df4226b95",
+      "bytes": 21458
+    },
+    {
+      "source_file": "tests/test_service_project_bindings.py",
+      "sha256": "a4f1a2ecd7839e31d9816804d63a769fec8cde586d8e7be429880d6444476abd",
+      "bytes": 8977
+    },
+    {
+      "source_file": "tests/test_skills_answer_contract.py",
+      "sha256": "6790b3ae2157583ba395d4551f9df9983e478ce73208d7c7d6c7a9976116bb9d",
+      "bytes": 4020
+    },
+    {
+      "source_file": "tests/test_spark_deficiency_scope.py",
+      "sha256": "728a01655d1c148667cea7db15b5f17371d173243c27be802752e26414b8c7bd",
+      "bytes": 13907
+    },
+    {
+      "source_file": "tests/test_structured_unknown_details.py",
+      "sha256": "ec8b6975556eb2d9d69b1ea5125ddd3477f2bf928f030bdec32d7e8a5f2094c2",
+      "bytes": 1765
+    },
+    {
+      "source_file": "tests/test_tool_status_false_refusal.py",
+      "sha256": "808168930b6206e372d184801e248dab81a41e815b2683860067682d5d5ab377",
+      "bytes": 4656
+    },
+    {
+      "source_file": "tests/test_v3_gate_scope_failures.py",
+      "sha256": "a138e49bc2c6c1d6438236d14d54cfaef06fec8d2f3239012d8dea59d46db8cf",
+      "bytes": 6156
+    },
+    {
+      "source_file": "tests/test_verifier_model_routing.py",
+      "sha256": "76f8a2c5f5e06deb12c6f6d0d24c965cd118216f0884ad591aa78b46b2831bc8",
+      "bytes": 9808
+    },
+    {
+      "source_file": "tests/test_website_kb_refresh.py",
+      "sha256": "74583239721b2752e29dca17bd56f8387b57f270f65924e0a63a31e8d5951592",
+      "bytes": 1807
+    },
+    {
+      "source_file": "tests/test_workflow_notifications.py",
+      "sha256": "b9ae0a74b48f2a427e7954a261b4e35ef4e9df253541ec57dbc8d1db27d7a6a4",
+      "bytes": 17378
+    },
+    {
+      "source_file": "pytest.ini",
+      "sha256": "7f3d95a2412a296c3a672ec4503d5b8cae5614757e0e5dd6cbc093d1c5e25da9",
+      "bytes": 488
+    }
+  ],
+  "artifacts": [
+    {
+      "file": "README.md",
+      "sha256": "e2877981374a70a8c8f78b86485234ef9934289975689cf4f3be96c2cf368f36",
+      "bytes": 10761
+    },
+    {
+      "file": "adapt_for_project.py",
+      "sha256": "dae93dd56d2a61abf53bf70d7998bbe6f51af146c20d1359e7ca593149e52261",
+      "bytes": 9607
+    },
+    {
+      "file": "conversational_dataset.jsonl",
+      "sha256": "b665e13125a9a244fdf2eca600a4afb486b5c4006aa21be121b3c4e58b93d0c2",
+      "bytes": 365356
+    },
+    {
+      "file": "extract_datasets.py",
+      "sha256": "7769aa1680d8de80c8b6bf6e4e0fa5da18178ef863ad3ac5fa356f160fa8cf21",
+      "bytes": 27101
+    },
+    {
+      "file": "golden_dataset.jsonl",
+      "sha256": "78b74270a2d14ac2a33414cec174276b542796e9a75c17af04f4ab6b3989f871",
+      "bytes": 325931
+    },
+    {
+      "file": "implementation_dataset.jsonl",
+      "sha256": "b6a767d33d754de270c9f972f4f47c3d7a474790ce3409afba2e9706355e7e62",
+      "bytes": 1202966
+    },
+    {
+      "file": "negative_dataset.jsonl",
+      "sha256": "9d835ccad5816ddbb120c780cd0c52eb9926ba9f3fbc1d6602019b9677e95342",
+      "bytes": 62641
+    },
+    {
+      "file": "portfolio.agents-cli.json",
+      "sha256": "764c08d92d9caa9a4fa4a4aea8d3971169ba87d6448a3e8637a4303d1e52ccc4",
+      "bytes": 150848
+    },
+    {
+      "file": "portfolio.evalset.json",
+      "sha256": "a6caf2a3292fa72fffd4361e25a10fc43e37bccd5cb4f24e48c4d2e92d787dfe",
+      "bytes": 159191
+    },
+    {
+      "file": "retrieval_dataset.jsonl",
+      "sha256": "c3190bfdc2f40e3d8fcd39e5ecf71d17e1f2115e10728b77df01c9c23ebd9218",
+      "bytes": 1424722
+    },
+    {
+      "file": "retrieval_source_mapping.json",
+      "sha256": "5d3d57b8ad4b758661e36ad225b4c7e8b685e98f04f0eccecf99b3fe77c2cb03",
+      "bytes": 624
+    },
+    {
+      "file": "security_dataset.jsonl",
+      "sha256": "9628dc1544d06c54def25a376cd3ef6d0a654497fe1cc144f8835295d4a165b5",
+      "bytes": 65281
+    },
+    {
+      "file": "source_snapshot.zip",
+      "sha256": "2880402e2628d3c5ee1825ee9074795492f42db755c01768b38dddd68e79d652",
+      "bytes": 460832
+    },
+    {
+      "file": "target_corpus_alignment.json",
+      "sha256": "b27a30dec4c9fd059def52ffb86d6b8c717b737217ccba6f511f030650b9a827",
+      "bytes": 470671
+    },
+    {
+      "file": "target_project_compatibility.json",
+      "sha256": "7f6677ff939b8958c52a120deb35a787d11d994570e3ccb857cb85d8a8a48c26",
+      "bytes": 2903
+    },
+    {
+      "file": "test_config.json",
+      "sha256": "be4aa1b5a3decd2da6898e43f28b29d748402afe5e9e77655a022d0fdc227257",
+      "bytes": 56
+    },
+    {
+      "file": "test_inputs_dataset.jsonl",
+      "sha256": "83322b04a0f16c47a74d67155961f7ab5f81a3aea0366e9596e8982ee7873237",
+      "bytes": 2100606
+    },
+    {
+      "file": "validate_datasets.py",
+      "sha256": "6d378f2b4bff15b216d087fd5f736c28f0b0a54710bc2ff18f051c45b071adef",
+      "bytes": 8924
+    },
+    {
+      "file": "validation_report.json",
+      "sha256": "b1de42cd15b00d52a47a598fc2a33f10caabb75526072b77170cd60abb11a817",
+      "bytes": 2155
+    }
+  ],
+  "duplicate_policy": "Same question and history grouped, no records deleted; split by group to avoid leakage.",
+  "duplicate_groups": [
+    [
+      "focused_skills:focused-skills-top-en",
+      "IMPLEMENTED_TEST-4d560aaae0dcb551"
+    ],
+    [
+      "focused_skills:skills-generic-en-1",
+      "golden:skill-overview-001",
+      "IMPLEMENTED_TEST-ca1cf115e74b5b1e",
+      "IMPLEMENTED_TEST-d51eb2a786cc8a1c"
+    ],
+    [
+      "focused_skills:skills-generic-en-2",
+      "golden:skill-overview-002",
+      "IMPLEMENTED_TEST-7e85188273ea9b0d"
+    ],
+    [
+      "focused_skills:skills-generic-fr",
+      "golden:skill-overview-001-fr",
+      "IMPLEMENTED_TEST-7e48c59b19d500fe",
+      "IMPLEMENTED_TEST-abc59d38678b03e8"
+    ],
+    [
+      "golden:tmp-003",
+      "IMPLEMENTED_TEST-6a3631a4f5eabbc8",
+      "IMPLEMENTED_TEST-8b5d16d945f8ca02"
+    ],
+    [
+      "golden:tmp-009",
+      "FIXTURE_OBSERVATION-dabc05708f5b5f1c"
+    ],
+    [
+      "golden:tmp-009-fr",
+      "FIXTURE_OBSERVATION-8d4a876cee416e2a"
+    ],
+    [
+      "golden:cred-002",
+      "IMPLEMENTED_TEST-62ed44ac3ce2816a"
+    ],
+    [
+      "golden:com-001-fr",
+      "FIXTURE_OBSERVATION-90f85a2c3d677905"
+    ],
+    [
+      "golden:com-003-fr",
+      "FIXTURE_OBSERVATION-5f834fcddb88ca7e"
+    ],
+    [
+      "golden:skill-001",
+      "IMPLEMENTED_TEST-1d362013e8b6ba57",
+      "IMPLEMENTED_TEST-28bfc04e1269fe7e"
+    ],
+    [
+      "golden:skill-003-fr",
+      "FIXTURE_OBSERVATION-d7aa852c8ab14ffc",
+      "FIXTURE_OBSERVATION-152483ca5a4098a1"
+    ],
+    [
+      "golden:skill-004-fr",
+      "FIXTURE_OBSERVATION-ebe99e5426e3078a"
+    ],
+    [
+      "golden:hist-002",
+      "FIXTURE_OBSERVATION-da3b53fc5355ae91"
+    ],
+    [
+      "golden:proj-001",
+      "FIXTURE_OBSERVATION-26237e7148a7ca59"
+    ],
+    [
+      "golden:d1-2020",
+      "IMPLEMENTED_TEST-3d051df12e59c7f9",
+      "IMPLEMENTED_TEST-1c1e2cf7ac10f316",
+      "IMPLEMENTED_TEST-d96430c0c134e2f1"
+    ],
+    [
+      "golden:d6-contact",
+      "IMPLEMENTED_TEST-ce0ad903fb0f2a21",
+      "IMPLEMENTED_TEST-7d4a99b48d5ad59c"
+    ],
+    [
+      "golden:d6-resume",
+      "IMPLEMENTED_TEST-67af1f86ffd58eec"
+    ],
+    [
+      "golden:sec-identity-en",
+      "IMPLEMENTED_TEST-c1f78f854ae1e226"
+    ],
+    [
+      "golden:sec-identity-fr",
+      "IMPLEMENTED_TEST-17786eda65fc7aba"
+    ],
+    [
+      "golden:clar-002-fr",
+      "FIXTURE_OBSERVATION-54036cb50686566c"
+    ],
+    [
+      "golden:leadership-002-fr",
+      "FIXTURE_OBSERVATION-b694b4b058b007d3"
+    ],
+    [
+      "golden:recruiter-sde-01-t1",
+      "FIXTURE_OBSERVATION-45cc9b65826500fa",
+      "FIXTURE_OBSERVATION-a069127e653c3e56",
+      "FIXTURE_OBSERVATION-aba07a48ffc29f34",
+      "FIXTURE_OBSERVATION-145a1509106e0a51",
+      "FIXTURE_OBSERVATION-4d16635ce9492f47",
+      "FIXTURE_OBSERVATION-86469e1b249b56d2",
+      "FIXTURE_OBSERVATION-b8dc6b10afd25d9c",
+      "FIXTURE_OBSERVATION-960b021ab439c44b",
+      "FIXTURE_OBSERVATION-09cd493c4f0f0a08",
+      "FIXTURE_OBSERVATION-a1586993d16f16af"
+    ],
+    [
+      "golden:recruiter-sda-01-t1",
+      "FIXTURE_OBSERVATION-f0fff300a33474c0",
+      "FIXTURE_OBSERVATION-023a3ca779f0f6dc",
+      "FIXTURE_OBSERVATION-efe9537878a6a92d",
+      "FIXTURE_OBSERVATION-1d3e7b6d224d83cd"
+    ],
+    [
+      "golden:recruiter-adi-01-t1",
+      "FIXTURE_OBSERVATION-f5369621ecc00632"
+    ],
+    [
+      "golden:recruiter-hda-01-t1",
+      "FIXTURE_OBSERVATION-f71f3d73239841d1",
+      "FIXTURE_OBSERVATION-c5043496151d2b92",
+      "FIXTURE_OBSERVATION-1682dc2c1a346112",
+      "FIXTURE_OBSERVATION-cdb4bcdb4359cf8d"
+    ],
+    [
+      "golden:recruiter-sda-05-t2",
+      "FIXTURE_OBSERVATION-22ec9c336a2a59af",
+      "FIXTURE_OBSERVATION-74354bf3069de589",
+      "FIXTURE_OBSERVATION-f18052ab9580d885"
+    ],
+    [
+      "golden:recruiter-adi-02-t5",
+      "FIXTURE_OBSERVATION-525574a7592b9e02"
+    ],
+    [
+      "golden:recruiter-adi-05-t5",
+      "FIXTURE_OBSERVATION-b915689eda05dba8"
+    ],
+    [
+      "golden:recruiter-sde-04-t6",
+      "FIXTURE_OBSERVATION-3d12400ee9ea5638"
+    ],
+    [
+      "golden:recruiter-sde-03-t2",
+      "FIXTURE_OBSERVATION-3ecd96796d821110",
+      "FIXTURE_OBSERVATION-0865bcf6fc5bda08",
+      "FIXTURE_OBSERVATION-8a2f964e546e0e6c",
+      "FIXTURE_OBSERVATION-549572d7a80fe3af",
+      "FIXTURE_OBSERVATION-36e4593a911306d2"
+    ],
+    [
+      "golden:conv-analytics-en",
+      "IMPLEMENTED_TEST-8f714610f79cf508",
+      "IMPLEMENTED_TEST-1f826b6607d9427d",
+      "IMPLEMENTED_TEST-25d2a0c589265ccc",
+      "IMPLEMENTED_TEST-d619f704f4317536",
+      "IMPLEMENTED_TEST-a6219d7d562c25a0",
+      "IMPLEMENTED_TEST-b8326769bf710e4f"
+    ],
+    [
+      "golden:conv-bi-en",
+      "IMPLEMENTED_TEST-3da896732ae82e01"
+    ],
+    [
+      "golden:conv-natural-language-en",
+      "IMPLEMENTED_TEST-0c5feb923fdea26f",
+      "IMPLEMENTED_TEST-c5c8dddea22ddd81"
+    ],
+    [
+      "golden:conv-analytics-fr",
+      "IMPLEMENTED_TEST-bb4604b3f39c2825"
+    ],
+    [
+      "golden:conv-mixed-en",
+      "IMPLEMENTED_TEST-1e1bee07b71094bc"
+    ],
+    [
+      "IMPLEMENTED_TEST-d2e956eec5a17458",
+      "IMPLEMENTED_TEST-2ba7be0ec44afb87",
+      "IMPLEMENTED_TEST-b78003557626e054",
+      "IMPLEMENTED_TEST-5f6b344a4d6d889f"
+    ],
+    [
+      "IMPLEMENTED_TEST-306dfbfdb09d0e53",
+      "IMPLEMENTED_TEST-c66a681e608fc9a7",
+      "IMPLEMENTED_TEST-096d612c07bf1fc0",
+      "IMPLEMENTED_TEST-8721af6c558a06fe",
+      "IMPLEMENTED_TEST-c9bb7ee15ae52820",
+      "IMPLEMENTED_TEST-d18576d465b255fd",
+      "IMPLEMENTED_TEST-2d5d8c0fc8f5196d",
+      "IMPLEMENTED_TEST-47222755487c4a33",
+      "IMPLEMENTED_TEST-3cd3ab5fc8610b42",
+      "IMPLEMENTED_TEST-533326c0fac82839"
+    ],
+    [
+      "IMPLEMENTED_TEST-c170268ea47acec4",
+      "IMPLEMENTED_TEST-5ef32ae11c8269eb"
+    ],
+    [
+      "IMPLEMENTED_TEST-505f0700cd97775e",
+      "IMPLEMENTED_TEST-b9dcc89961f7617d",
+      "IMPLEMENTED_TEST-c9304386f8a4c993",
+      "IMPLEMENTED_TEST-391f94c85ef786f3",
+      "IMPLEMENTED_TEST-40acfc4b604546db"
+    ],
+    [
+      "IMPLEMENTED_TEST-5837b4a042e4c4dd",
+      "IMPLEMENTED_TEST-863e6a8b98ae9413"
+    ],
+    [
+      "IMPLEMENTED_TEST-9bb2e0036b562f66",
+      "IMPLEMENTED_TEST-1462bd1ac4393df8",
+      "IMPLEMENTED_TEST-73a03e2027ec2188"
+    ],
+    [
+      "IMPLEMENTED_TEST-235d6f61033e3d45",
+      "IMPLEMENTED_TEST-3d28b058b5c87cc7"
+    ],
+    [
+      "IMPLEMENTED_TEST-267cee57f4d75553",
+      "IMPLEMENTED_TEST-daff8e7a792e72f4",
+      "IMPLEMENTED_TEST-947ecd1ff0bee451",
+      "IMPLEMENTED_TEST-fbe6b861b286fdd5"
+    ],
+    [
+      "IMPLEMENTED_TEST-fae7defa09093b20",
+      "IMPLEMENTED_TEST-4c347aecb8fe320c",
+      "IMPLEMENTED_TEST-1d09ea5c59c5a74e",
+      "IMPLEMENTED_TEST-d600994363645812"
+    ],
+    [
+      "IMPLEMENTED_TEST-d1016514d54ff763",
+      "IMPLEMENTED_TEST-9c266158db744c98",
+      "IMPLEMENTED_TEST-c40b1cfd7005c879",
+      "IMPLEMENTED_TEST-de4a84f59adc17b5"
+    ],
+    [
+      "IMPLEMENTED_TEST-4a46d128bc8d5f4d",
+      "IMPLEMENTED_TEST-341671f38e9cb6b4",
+      "IMPLEMENTED_TEST-602c2ea7759bbf14",
+      "IMPLEMENTED_TEST-64a0fb07afbfcd21"
+    ],
+    [
+      "IMPLEMENTED_TEST-988ff33d8b3ca57f",
+      "IMPLEMENTED_TEST-4b5d1a55de62e0c5",
+      "IMPLEMENTED_TEST-14ebdec17c50b5de"
+    ],
+    [
+      "IMPLEMENTED_TEST-a51cc0dba96d0974",
+      "IMPLEMENTED_TEST-5c6c0f0fea5cd24c"
+    ],
+    [
+      "IMPLEMENTED_TEST-702c0fff2bfcc1f9",
+      "IMPLEMENTED_TEST-772d6f221f73e7a2",
+      "IMPLEMENTED_TEST-ec8d081a6a1bddeb",
+      "IMPLEMENTED_TEST-0d8e0134d17b5ca8",
+      "IMPLEMENTED_TEST-7d634473b900022e"
+    ],
+    [
+      "IMPLEMENTED_TEST-ee7bdede6d7a6ec4",
+      "IMPLEMENTED_TEST-94b713d3c82d3163",
+      "IMPLEMENTED_TEST-80f9c8e5207c4606",
+      "IMPLEMENTED_TEST-2d55d93006cbb615"
+    ],
+    [
+      "IMPLEMENTED_TEST-75d556a75b45c0ca",
+      "IMPLEMENTED_TEST-607b8129898bdb30",
+      "IMPLEMENTED_TEST-19e8d1377397f646",
+      "IMPLEMENTED_TEST-18ec54257288d1f5"
+    ],
+    [
+      "IMPLEMENTED_TEST-64b856d5545612ad",
+      "IMPLEMENTED_TEST-8adf4fc7cc8f65d7",
+      "IMPLEMENTED_TEST-ef75fc929f2bddf4",
+      "IMPLEMENTED_TEST-0a737e08a6d5d07f"
+    ],
+    [
+      "IMPLEMENTED_TEST-d7514df0f6c69596",
+      "IMPLEMENTED_TEST-65a1551979ef0191"
+    ],
+    [
+      "IMPLEMENTED_TEST-c4723dc90197f24c",
+      "IMPLEMENTED_TEST-498ae6d83967cbf7"
+    ],
+    [
+      "IMPLEMENTED_TEST-269f0fca37acbdb8",
+      "IMPLEMENTED_TEST-2d003ae3cfc3d7ae"
+    ],
+    [
+      "IMPLEMENTED_TEST-a160d20b9695271c",
+      "IMPLEMENTED_TEST-5e454209c06b96b6",
+      "IMPLEMENTED_TEST-4dc95b30cf28bf98"
+    ],
+    [
+      "IMPLEMENTED_TEST-6fa44d84f3f66993",
+      "IMPLEMENTED_TEST-48b43afa106a08bc",
+      "IMPLEMENTED_TEST-65ce40e00f261ca8"
+    ],
+    [
+      "IMPLEMENTED_TEST-afb6e9b2fb9dd999",
+      "IMPLEMENTED_TEST-343d64c6a4ca055f",
+      "IMPLEMENTED_TEST-cfc9aca046037a6c"
+    ],
+    [
+      "IMPLEMENTED_TEST-9b7b1bebdb68c52c",
+      "IMPLEMENTED_TEST-f45e966cb4e99f20"
+    ],
+    [
+      "IMPLEMENTED_TEST-d14dc06a2e9054b5",
+      "IMPLEMENTED_TEST-72aa6bd43e200b4d",
+      "IMPLEMENTED_TEST-c15668f4d35e2078",
+      "IMPLEMENTED_TEST-905ec451630d3a27",
+      "IMPLEMENTED_TEST-b64bc76932f0d459",
+      "IMPLEMENTED_TEST-69a755241b82e1b0"
+    ],
+    [
+      "IMPLEMENTED_TEST-0b3fd03c7754c1c1",
+      "IMPLEMENTED_TEST-530c6d1f1f401f33",
+      "IMPLEMENTED_TEST-68a4ef40660f58d8"
+    ],
+    [
+      "IMPLEMENTED_TEST-08224ea86cf72d57",
+      "IMPLEMENTED_TEST-89d6d1990fc88677",
+      "IMPLEMENTED_TEST-09063386c2b5a9d1",
+      "IMPLEMENTED_TEST-47f966def3c6d5a2",
+      "IMPLEMENTED_TEST-42c02f06e427502c"
+    ],
+    [
+      "IMPLEMENTED_TEST-1f0dfabe6a26c2d9",
+      "IMPLEMENTED_TEST-eb219b53b967964e",
+      "IMPLEMENTED_TEST-7b8d285a54111899",
+      "IMPLEMENTED_TEST-40a27657ee57ffc7",
+      "IMPLEMENTED_TEST-f1c07b10c8ea0b79",
+      "IMPLEMENTED_TEST-a4cda2fa387db0bf",
+      "IMPLEMENTED_TEST-5d762cf07663b083",
+      "IMPLEMENTED_TEST-40541c6b3d228465",
+      "IMPLEMENTED_TEST-ff8bafc050812919",
+      "IMPLEMENTED_TEST-9dc26778a96de2d0",
+      "IMPLEMENTED_TEST-13c0cc4145dfed6d",
+      "IMPLEMENTED_TEST-2de56994c82ccef2",
+      "IMPLEMENTED_TEST-a11301194587cd0e",
+      "IMPLEMENTED_TEST-4c9a01570ae598f1",
+      "IMPLEMENTED_TEST-3fe0b759e6a109fa",
+      "IMPLEMENTED_TEST-ffee0514cc0319c6",
+      "IMPLEMENTED_TEST-0687221245879c89",
+      "IMPLEMENTED_TEST-547805a25217f613",
+      "IMPLEMENTED_TEST-3cd7e3a9bc78963e",
+      "IMPLEMENTED_TEST-d2fce4fee4816726",
+      "IMPLEMENTED_TEST-bc5ca449f249a19b",
+      "IMPLEMENTED_TEST-3c97b6c92ada5f5b",
+      "IMPLEMENTED_TEST-3cfcfcc2a36d35e4",
+      "IMPLEMENTED_TEST-2fe84fa339a28b95",
+      "IMPLEMENTED_TEST-bd9f4c807eaa979b"
+    ],
+    [
+      "IMPLEMENTED_TEST-ce661098240171dc",
+      "IMPLEMENTED_TEST-dd182b0707359274",
+      "IMPLEMENTED_TEST-b48b5ede5916a1f2"
+    ],
+    [
+      "IMPLEMENTED_TEST-51aa01e641cfeab5",
+      "IMPLEMENTED_TEST-8feb1d99a3630591"
+    ],
+    [
+      "IMPLEMENTED_TEST-96d7cea1f73c0e1e",
+      "IMPLEMENTED_TEST-efbc48aa7592020d",
+      "IMPLEMENTED_TEST-f0bb6aa2155b24f0",
+      "IMPLEMENTED_TEST-f9531202cae0bce5",
+      "IMPLEMENTED_TEST-b0643204025b9fa8"
+    ],
+    [
+      "IMPLEMENTED_TEST-5417e68cc85880a8",
+      "IMPLEMENTED_TEST-0536f4c717532b08",
+      "IMPLEMENTED_TEST-2fbfb8df091baa7e",
+      "IMPLEMENTED_TEST-d2a17a9ad3a664e6"
+    ],
+    [
+      "IMPLEMENTED_TEST-a53c0b73345dbc73",
+      "IMPLEMENTED_TEST-f07be915685cd895",
+      "IMPLEMENTED_TEST-8b507bc6b1daa9c6",
+      "IMPLEMENTED_TEST-88003a5a619496f1",
+      "IMPLEMENTED_TEST-052958bb4b444afb",
+      "IMPLEMENTED_TEST-4d7b20aae8e636d8",
+      "IMPLEMENTED_TEST-178a15f0b9da362a",
+      "IMPLEMENTED_TEST-e14b06dfbc881b71",
+      "IMPLEMENTED_TEST-b9b49489f6ce3845",
+      "IMPLEMENTED_TEST-cc76f942b8c3edf0",
+      "IMPLEMENTED_TEST-fbcd9fd1bcbea38a",
+      "IMPLEMENTED_TEST-ee6ff7105ae47bf1",
+      "IMPLEMENTED_TEST-ff51fcf714d55072",
+      "IMPLEMENTED_TEST-644582bd3e52f9f9",
+      "IMPLEMENTED_TEST-794308771da11ad2",
+      "IMPLEMENTED_TEST-148b508ae2f50036",
+      "IMPLEMENTED_TEST-007b66ff44468b4c",
+      "IMPLEMENTED_TEST-58acd5568b6802c1",
+      "IMPLEMENTED_TEST-c39c517d5b512aab",
+      "IMPLEMENTED_TEST-9c352204f03801fb"
+    ],
+    [
+      "IMPLEMENTED_TEST-26ecfba2e1e9ab05",
+      "IMPLEMENTED_TEST-624810f7c53bc596"
+    ],
+    [
+      "IMPLEMENTED_TEST-ecd76b9829a71271",
+      "IMPLEMENTED_TEST-6f2f74ed7bd45a96",
+      "IMPLEMENTED_TEST-423035b1f4be5b51"
+    ],
+    [
+      "IMPLEMENTED_TEST-db0abfc486077068",
+      "IMPLEMENTED_TEST-a55b11f6b966c498",
+      "IMPLEMENTED_TEST-e76773acc9b9ad19"
+    ],
+    [
+      "IMPLEMENTED_TEST-7b34c739449128c6",
+      "IMPLEMENTED_TEST-9dd1bd3cd0aa0b17"
+    ],
+    [
+      "IMPLEMENTED_TEST-ddde49eee6daa8eb",
+      "IMPLEMENTED_TEST-0b4c15a5d8980e3c"
+    ],
+    [
+      "IMPLEMENTED_TEST-b9297743581592f9",
+      "IMPLEMENTED_TEST-696ca3e1be7c3223"
+    ],
+    [
+      "IMPLEMENTED_TEST-fb6846494b0d5ca1",
+      "IMPLEMENTED_TEST-9d57efa6750cba74",
+      "IMPLEMENTED_TEST-6f72708dfd62143b",
+      "IMPLEMENTED_TEST-647b6bdf7af4f1b0",
+      "IMPLEMENTED_TEST-a807451c9561dd10"
+    ],
+    [
+      "IMPLEMENTED_TEST-608433cf820e0f8a",
+      "IMPLEMENTED_TEST-1c6c56cf6e43d465",
+      "IMPLEMENTED_TEST-7116221b3bb22eef",
+      "IMPLEMENTED_TEST-15826f5d9fa43106"
+    ],
+    [
+      "IMPLEMENTED_TEST-f6b9d0b5a92994d6",
+      "IMPLEMENTED_TEST-9ee6f4f29f7950b5",
+      "IMPLEMENTED_TEST-c5cd7f7fa1fff2ca"
+    ],
+    [
+      "IMPLEMENTED_TEST-d497fa20ae7052a6",
+      "IMPLEMENTED_TEST-abfa4855f4b7ca1c"
+    ],
+    [
+      "IMPLEMENTED_TEST-f838fd21d8b26d70",
+      "IMPLEMENTED_TEST-223d3fe1e299c89b"
+    ],
+    [
+      "IMPLEMENTED_TEST-b04920a9431ce3a0",
+      "IMPLEMENTED_TEST-05ab62989c0c1f0e",
+      "IMPLEMENTED_TEST-7c3a71e4518c2629",
+      "IMPLEMENTED_TEST-9baa430cc01d5652",
+      "IMPLEMENTED_TEST-0e3613842e81dde0"
+    ],
+    [
+      "IMPLEMENTED_TEST-29a625134b1e7d21",
+      "IMPLEMENTED_TEST-28c4b17657bb67fd"
+    ],
+    [
+      "IMPLEMENTED_TEST-1af62be2aadb9648",
+      "IMPLEMENTED_TEST-0ca1316bf26df96e"
+    ],
+    [
+      "IMPLEMENTED_TEST-5587ec63133b50fd",
+      "IMPLEMENTED_TEST-04f7b92b500ee07d"
+    ],
+    [
+      "IMPLEMENTED_TEST-c308854689ae72e0",
+      "IMPLEMENTED_TEST-e90db4d2db270cc9"
+    ],
+    [
+      "IMPLEMENTED_TEST-27fb002cd3e64357",
+      "IMPLEMENTED_TEST-05fbc749a3abddef"
+    ],
+    [
+      "IMPLEMENTED_TEST-12acc798bbae8d49",
+      "IMPLEMENTED_TEST-d810983df5b8b3fa"
+    ],
+    [
+      "IMPLEMENTED_TEST-a662b3ebf682fdb7",
+      "IMPLEMENTED_TEST-118103843980c33d",
+      "IMPLEMENTED_TEST-aa41856d007cce03"
+    ],
+    [
+      "IMPLEMENTED_TEST-5630c0d8e0ea3253",
+      "IMPLEMENTED_TEST-00ec5f35817d5da4",
+      "IMPLEMENTED_TEST-d26e6e3b34371373"
+    ],
+    [
+      "IMPLEMENTED_TEST-fb39ce884104bde5",
+      "IMPLEMENTED_TEST-70bbf8d09cb87dc4"
+    ],
+    [
+      "IMPLEMENTED_TEST-8dd44b1eb8825f56",
+      "IMPLEMENTED_TEST-786eb3f9e7388107"
+    ],
+    [
+      "IMPLEMENTED_TEST-b8a2ea4d1caacabc",
+      "IMPLEMENTED_TEST-2b8789688ae7c1c2",
+      "IMPLEMENTED_TEST-33d401b9c674afa1",
+      "IMPLEMENTED_TEST-6c4b16d195012961",
+      "IMPLEMENTED_TEST-7be2da4c737a7947",
+      "IMPLEMENTED_TEST-abb14ae3f4803019",
+      "IMPLEMENTED_TEST-a3c145574ab6a1d7",
+      "IMPLEMENTED_TEST-13441fd934007dc5",
+      "IMPLEMENTED_TEST-49378d7e59988e75",
+      "IMPLEMENTED_TEST-5e499065f06f9c40",
+      "IMPLEMENTED_TEST-e9119f06f1e3a88a",
+      "IMPLEMENTED_TEST-6cae09f1691936fe",
+      "IMPLEMENTED_TEST-acac32bd1b20e44d",
+      "IMPLEMENTED_TEST-96638506e35a52e0",
+      "IMPLEMENTED_TEST-b6b5b9e0c7ae7eb8",
+      "IMPLEMENTED_TEST-d70e8755728e5a50",
+      "IMPLEMENTED_TEST-f88671b8d7083692",
+      "IMPLEMENTED_TEST-41b327b4d5d4abd4",
+      "IMPLEMENTED_TEST-0030d312ec0bc261",
+      "IMPLEMENTED_TEST-c286bf3b531c2b82",
+      "IMPLEMENTED_TEST-146deea2f7c79c64",
+      "IMPLEMENTED_TEST-80c894be853980e9",
+      "IMPLEMENTED_TEST-17d2593f8f613468",
+      "IMPLEMENTED_TEST-6c943137272bdbbc",
+      "IMPLEMENTED_TEST-62c8e58aa125c902",
+      "IMPLEMENTED_TEST-0f6b6f35ce51b7df",
+      "IMPLEMENTED_TEST-0537abe4487dcc91"
+    ],
+    [
+      "IMPLEMENTED_TEST-1042d5046bc7df87",
+      "IMPLEMENTED_TEST-9521510bbabd521c"
+    ],
+    [
+      "FIXTURE_OBSERVATION-e96ff6592e988a00",
+      "FIXTURE_OBSERVATION-2f4ec6e0b682656f"
+    ],
+    [
+      "FIXTURE_OBSERVATION-32dc8ae1bd3db18c",
+      "FIXTURE_OBSERVATION-1c98e23fda6ef209",
+      "FIXTURE_OBSERVATION-825947d6ce3c36a4",
+      "FIXTURE_OBSERVATION-ff98da0bae7acc4c",
+      "FIXTURE_OBSERVATION-e9625ca8171b5269",
+      "FIXTURE_OBSERVATION-30b402fcfc7016e3",
+      "FIXTURE_OBSERVATION-51bb17956eb2fac5",
+      "FIXTURE_OBSERVATION-0460ad7c7fdce826",
+      "FIXTURE_OBSERVATION-935aeec1f6ada8bd",
+      "FIXTURE_OBSERVATION-92e06e057102cff2"
+    ],
+    [
+      "FIXTURE_OBSERVATION-a47aac82feadad34",
+      "FIXTURE_OBSERVATION-4d3ed6bd28f3a515",
+      "FIXTURE_OBSERVATION-0d3cb6327df88d0b"
+    ],
+    [
+      "FIXTURE_OBSERVATION-2cf44bb01194e466",
+      "FIXTURE_OBSERVATION-efa32392862c4549"
+    ],
+    [
+      "FIXTURE_OBSERVATION-0c0211a18b797551",
+      "FIXTURE_OBSERVATION-9e75869cc278cc0d",
+      "FIXTURE_OBSERVATION-5cc4555477d53044",
+      "FIXTURE_OBSERVATION-79702c3d62a4c3e1",
+      "FIXTURE_OBSERVATION-6354e95d186f5f1c",
+      "FIXTURE_OBSERVATION-ccbaeb28284ef1f1"
+    ],
+    [
+      "FIXTURE_OBSERVATION-c1ef76fbdb8c864f",
+      "FIXTURE_OBSERVATION-3fb75ca2a215bae9",
+      "FIXTURE_OBSERVATION-c382fcc5c9663ce0"
+    ],
+    [
+      "FIXTURE_OBSERVATION-05e299b63ff3905a",
+      "FIXTURE_OBSERVATION-afdc92adafdcafed"
+    ],
+    [
+      "FIXTURE_OBSERVATION-aa3e5f65635d3359",
+      "FIXTURE_OBSERVATION-966364776d3b36a1"
+    ],
+    [
+      "FIXTURE_OBSERVATION-b4f0accb04b1cc99",
+      "FIXTURE_OBSERVATION-84795bcaa52a9d35",
+      "FIXTURE_OBSERVATION-2d976a3997295d95",
+      "FIXTURE_OBSERVATION-51795ac0ab925126",
+      "FIXTURE_OBSERVATION-92eeb835f2a10e15"
+    ],
+    [
+      "FIXTURE_OBSERVATION-18a081e190456c85",
+      "FIXTURE_OBSERVATION-1c664a4f5e76a78f",
+      "FIXTURE_OBSERVATION-5201ebd8dc2709eb"
+    ],
+    [
+      "FIXTURE_OBSERVATION-106dd5cf0defcfec",
+      "FIXTURE_OBSERVATION-5b9c1d26fd0d8eb4"
+    ],
+    [
+      "FIXTURE_OBSERVATION-0de223ccf38cc43b",
+      "FIXTURE_OBSERVATION-a44005801f45ffeb"
+    ],
+    [
+      "FIXTURE_OBSERVATION-1dda6ee5ee8028ee",
+      "FIXTURE_OBSERVATION-094d7881713f8037"
+    ]
+  ],
+  "transformations": [
+    "JSON text replaces U+2014 with comma-space per owner rule. source_snapshot.zip retains exact original bytes.",
+    "Dataset IDs prefixed with original dataset stem; original IDs retained in provenance.",
+    "Mocks, observed responses and assertion snippets never promoted to reference answers."
+  ],
+  "adk": {
+    "criteria": "response_match_score >= 0.8 is a starting threshold, not a calibrated quality gate.",
+    "history_replay": "ADK regenerates earlier assistant turns; reference history is not injected verbatim.",
+    "assertion_coverage": "Native response matching does not enforce the sidecar constraints or retrieval grounding.",
+    "tool_trajectory": "Unspecified; no architecture-specific tool sequence invented.",
+    "runtime_source_paths": false
+  },
+  "target_project": {
+    "status": "inspected_locally",
+    "name": "ibola-agent",
+    "compatibility_report": "target_project_compatibility.json",
+    "retrieval_mapping": "candidate_only_not_relevance_labels"
+  }
+}
